@@ -782,9 +782,9 @@
   var taskById = (id) => S.tasks.find((t2) => t2.id === id);
   var isLive = (l) => !!l && (l.status ?? "active") === "active";
   var activeLists = () => S.lists.filter(isLive);
-  var folderBoards = (status2) => {
-    const key = status2 === "archived" ? "archivedAt" : "deletedAt";
-    return S.lists.filter((l) => l.status === status2).sort((a, b) => b[key] - a[key]);
+  var folderBoards = (status3) => {
+    const key = status3 === "archived" ? "archivedAt" : "deletedAt";
+    return S.lists.filter((l) => l.status === status3).sort((a, b) => b[key] - a[key]);
   };
   var boardCardCount = (listId) => S.tasks.filter((t2) => t2.listId === listId && t2.status === "active").length;
   var active = () => {
@@ -794,9 +794,9 @@
   var tasksOf = (listId) => active().filter((t2) => t2.listId === listId);
   var openCount = (listId) => tasksOf(listId).filter((t2) => !t2.done).length;
   var isGone = (x) => x.status === "deleted" || x.listId !== void 0 && listById(x.listId)?.status === "deleted";
-  function folderTasks(status2) {
-    const key = status2 === "archived" ? "archivedAt" : "deletedAt";
-    return S.tasks.filter((t2) => t2.status === status2).sort((a, b) => b[key] - a[key]);
+  function folderTasks(status3) {
+    const key = status3 === "archived" ? "archivedAt" : "deletedAt";
+    return S.tasks.filter((t2) => t2.status === status3).sort((a, b) => b[key] - a[key]);
   }
   var tagged = () => [...S.tasks, ...S.notes].filter((x) => !isGone(x));
   var allTags = () => normalizeTags([...S.labels, ...tagged().flatMap((x) => x.tags)]);
@@ -820,9 +820,9 @@
   function noteTitle(n) {
     return n.title.trim() || toText(n.body).split("\n").find((l) => l.trim())?.trim() || (n.checklist || []).map((c) => c.text.trim()).find(Boolean) || "Untitled";
   }
-  function folderNotes(status2) {
-    const key = status2 === "archived" ? "archivedAt" : "deletedAt";
-    return S.notes.filter((n) => n.status === status2).sort((a, b) => b[key] - a[key]);
+  function folderNotes(status3) {
+    const key = status3 === "archived" ? "archivedAt" : "deletedAt";
+    return S.notes.filter((n) => n.status === status3).sort((a, b) => b[key] - a[key]);
   }
   var meetingById = (id) => S.meetings.find((m) => m.id === id);
   var activeMeetings = () => S.meetings.filter((m) => m.status === "active");
@@ -835,9 +835,9 @@
     }
     return ms;
   }
-  function folderMeetings(status2) {
-    const key = status2 === "archived" ? "archivedAt" : "deletedAt";
-    return S.meetings.filter((m) => m.status === status2).sort((a, b) => b[key] - a[key]);
+  function folderMeetings(status3) {
+    const key = status3 === "archived" ? "archivedAt" : "deletedAt";
+    return S.meetings.filter((m) => m.status === status3).sort((a, b) => b[key] - a[key]);
   }
   var actionCounts = (m) => ({
     proposed: m.actions.filter((a) => a.status === "proposed").length,
@@ -845,7 +845,7 @@
   });
   var minutesStale = (m) => !!(m.minutes && m.transcript && m.transcript.updatedAt > m.minutes.transcriptUpdatedAt);
   var meetingIsEmpty = (m) => !m.recording && !m.transcript && !m.title.trim();
-  var folderCount = (status2) => folderTasks(status2).length + folderNotes(status2).length + folderMeetings(status2).length + folderBoards(status2).length;
+  var folderCount = (status3) => folderTasks(status3).length + folderNotes(status3).length + folderMeetings(status3).length + folderBoards(status3).length;
   var tagUseCounts = (name) => ({
     tasks: S.tasks.filter((t2) => !isGone(t2) && t2.tags.some((x) => sameTag(x, name))).length,
     notes: S.notes.filter((n) => n.status !== "deleted" && n.tags.some((x) => sameTag(x, name))).length
@@ -1295,11 +1295,11 @@
     commit();
     return prev;
   }
-  function restoreAction(id, actionId, status2 = "proposed") {
+  function restoreAction(id, actionId, status3 = "proposed") {
     const m = meetingById(id);
     const a = actionOf(m, actionId);
     if (!a || a.status !== "dismissed") return;
-    a.status = status2 === "added" && a.taskId ? "added" : "proposed";
+    a.status = status3 === "added" && a.taskId ? "added" : "proposed";
     touchMeeting(m);
     commit();
   }
@@ -1727,14 +1727,14 @@
     commit();
   }
   var canRemoveList = (id) => activeLists().some((l) => l.id !== id);
-  function binList(id, status2) {
+  function binList(id, status3) {
     const l = listById(id);
-    if (!l || l.status === status2 || isLive(l) && !canRemoveList(id)) return null;
+    if (!l || l.status === status3 || isLive(l) && !canRemoveList(id)) return null;
     const prev = { status: l.status ?? "active", archivedAt: l.archivedAt ?? null };
     const now2 = Date.now();
-    l.status = status2;
-    l.archivedAt = status2 === "archived" ? now2 : null;
-    l.deletedAt = status2 === "deleted" ? now2 : null;
+    l.status = status3;
+    l.archivedAt = status3 === "archived" ? now2 : null;
+    l.deletedAt = status3 === "deleted" ? now2 : null;
     if (S.currentList === id) S.currentList = activeLists()[0].id;
     if (UI.screen === "detail" && taskById(UI.detailId)?.listId === id) {
       UI.detailId = null;
@@ -3728,8 +3728,8 @@
   // src/agesignal.js
   var ADULT = 18;
   var plugin4 = () => {
-    const cap = globalThis.Capacitor;
-    return cap?.isNativePlatform?.() ? cap.Plugins?.AgeSignals || null : null;
+    const cap2 = globalThis.Capacitor;
+    return cap2?.isNativePlatform?.() ? cap2.Plugins?.AgeSignals || null : null;
   };
   var platform = () => globalThis.Capacitor?.getPlatform?.() || "web";
   function read3(r) {
@@ -5029,11 +5029,11 @@ ${title.toLowerCase()}`);
     return items;
   }
   function lifecycle(r, now2) {
-    const status2 = pick(r.status, STATUSES, "active");
+    const status3 = pick(r.status, STATUSES, "active");
     return {
-      status: status2,
-      archivedAt: status2 === "archived" ? time(r.archivedAt) ?? now2 : null,
-      deletedAt: status2 === "deleted" ? time(r.deletedAt) ?? now2 : null
+      status: status3,
+      archivedAt: status3 === "archived" ? time(r.archivedAt) ?? now2 : null,
+      deletedAt: status3 === "deleted" ? time(r.deletedAt) ?? now2 : null
       // never null: purgeDeleted() would drop it at once
     };
   }
@@ -6965,7 +6965,7 @@ ${title.toLowerCase()}`);
     const p = S.plan;
     const current4 = p.tier;
     const paid = PAID_TIERS.includes(current4);
-    const status2 = !p.checkedAt ? "Not checked yet" : current4 === "free" ? "Free · the AI steps need a plan" : current4 === "tester" ? "Tester · allowance resets daily" : `Renews ${p.renewsAt ? fmtDate(p.renewsAt, S.dateFormat) : "monthly"}`;
+    const status3 = !p.checkedAt ? "Not checked yet" : current4 === "free" ? "Free · the AI steps need a plan" : current4 === "tester" ? "Tester · allowance resets daily" : `Renews ${p.renewsAt ? fmtDate(p.renewsAt, S.dateFormat) : "monthly"}`;
     const bars = p.checkedAt && current4 !== "free" ? `
     ${bar("Audio", p.audioSecondsLeft, p.audioSecondsTotal, `${fmtDuration(p.audioSecondsLeft * 1e3)} of ${fmtDuration(p.audioSecondsTotal * 1e3)}`)}
     ${bar("Summaries", p.summariesLeft, p.summariesTotal, `${p.summariesLeft} of ${p.summariesTotal}`)}` : "";
@@ -6974,7 +6974,7 @@ ${title.toLowerCase()}`);
   <div class="card plan-current">
     <div class="plan-head">
       <span class="plan-name">${planName(current4)}</span>
-      <span class="hint">${esc(status2)}</span>
+      <span class="hint">${esc(status3)}</span>
     </div>
     ${bars}
     <div class="plan-actions">
@@ -9679,6 +9679,425 @@ ${xref}
     });
   }
 
+  // src/speech.js
+  var LANG = "en-US";
+  var PAUSE_MS = 1500;
+  var FIRST_WORD_MS = 5e3;
+  var STOP_GRACE_MS = 3e3;
+  var cap = () => globalThis.Capacitor;
+  var plugin6 = () => cap()?.Plugins?.SpeechRecognition;
+  var native3 = () => !!cap()?.isNativePlatform?.();
+  var BrowserSR = () => globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
+  var browserOnDevice = (SR) => !!SR && typeof SR.available === "function" && "processLocally" in (SR.prototype || {});
+  function engine() {
+    if (native3()) return typeof plugin6()?.start === "function" ? "native" : "none";
+    return browserOnDevice(BrowserSR()) ? "browser" : "none";
+  }
+  async function status2() {
+    const kind = engine();
+    if (kind === "none") return { engine: kind, state: "none", permission: null };
+    if (kind === "native") {
+      const p = plugin6();
+      let permission = "prompt", onDevice = false;
+      try {
+        permission = (await p.checkPermissions())?.speechRecognition || "prompt";
+      } catch {
+      }
+      try {
+        onDevice = !!(await p.isOnDeviceRecognitionAvailable({ language: LANG }))?.available;
+      } catch {
+        onDevice = false;
+      }
+      return { engine: kind, state: onDevice ? "ready" : "unavailable", permission };
+    }
+    let answer3 = "unavailable";
+    try {
+      answer3 = await BrowserSR().available({ langs: [LANG], processLocally: true });
+    } catch {
+      answer3 = "unavailable";
+    }
+    const state3 = answer3 === "available" ? "ready" : ["downloadable", "downloading"].includes(answer3) ? answer3 : "unavailable";
+    return { engine: kind, state: state3, permission: null };
+  }
+  async function askPermission() {
+    if (engine() !== "native") return "granted";
+    try {
+      return (await plugin6().requestPermissions())?.speechRecognition || "denied";
+    } catch {
+      return "denied";
+    }
+  }
+  async function installBrowserPack() {
+    const SR = BrowserSR();
+    if (typeof SR?.install !== "function") return false;
+    try {
+      return !!await SR.install({ langs: [LANG], processLocally: true });
+    } catch {
+      return false;
+    }
+  }
+  function makeSession({ pauseMs: pauseMs2 = PAUSE_MS, firstWordMs = FIRST_WORD_MS, onWords, onEnd, stopEngine, now: now2 = () => Date.now(), timers = globalThis }) {
+    const startedAt = now2();
+    let text2 = "", firstAt = null, how = null, stopping = false, done2 = false, timer2 = null, grace = null;
+    const clear = () => {
+      if (timer2) timers.clearTimeout(timer2);
+      timer2 = null;
+    };
+    const stop = (why) => {
+      if (done2 || stopping) return;
+      how = why;
+      stopping = true;
+      clear();
+      try {
+        stopEngine();
+      } catch {
+      }
+      grace = timers.setTimeout(() => finish6(), STOP_GRACE_MS);
+    };
+    const arm2 = (ms, why) => {
+      clear();
+      timer2 = timers.setTimeout(() => stop(why), ms);
+    };
+    const finish6 = (extra = {}) => {
+      if (done2) return;
+      done2 = true;
+      clear();
+      if (grace) timers.clearTimeout(grace);
+      const end = now2();
+      onEnd?.({
+        text: text2,
+        how: extra.how || how || (text2 ? "device" : "no_words"),
+        firstWordMs: firstAt === null ? null : firstAt - startedAt,
+        totalMs: end - startedAt,
+        ...extra.code ? { code: extra.code, message: extra.message || "" } : {}
+      });
+    };
+    arm2(firstWordMs, "no_words");
+    return {
+      /** the words so far (each engine sends the whole sentence each time) */
+      heard(t2) {
+        if (done2) return;
+        const s = String(t2 ?? "").replace(/\s+/g, " ").trim();
+        if (!s || s === text2) return;
+        text2 = s;
+        if (firstAt === null) firstAt = now2();
+        onWords?.(text2);
+        if (!stopping) arm2(pauseMs2, "pause");
+      },
+      tap: () => stop("tap"),
+      cancel() {
+        if (!done2) {
+          how = "cancelled";
+          stop("cancelled");
+          finish6({ how: "cancelled" });
+        }
+      },
+      ended: () => finish6(),
+      failed: (code, message) => finish6(text2 && stopping ? {} : { how: "error", code: String(code || "unknown"), message }),
+      get done() {
+        return done2;
+      }
+    };
+  }
+  function listen({ pauseMs: pauseMs2 = PAUSE_MS, firstWordMs = FIRST_WORD_MS, hints: hints2 = [], onWords, onEnd } = {}) {
+    const kind = engine();
+    let stopEngine = () => {
+    }, cleanup = () => {
+    };
+    const session2 = makeSession({
+      pauseMs: pauseMs2,
+      firstWordMs,
+      onWords,
+      stopEngine: () => stopEngine(),
+      onEnd: (r) => {
+        cleanup();
+        onEnd?.(r);
+      }
+    });
+    if (kind === "native") startNative2(session2, hints2, (s, c) => {
+      stopEngine = s;
+      cleanup = c;
+    });
+    else if (kind === "browser") startBrowser(session2, (s, c) => {
+      stopEngine = s;
+      cleanup = c;
+    });
+    else session2.failed("none", "This device has no speech recognition that stays on the device.");
+    return { tap: () => session2.tap(), cancel: () => session2.cancel() };
+  }
+  async function startNative2(session2, hints2, wire) {
+    const p = plugin6();
+    const handles = [];
+    wire(() => {
+      p.stop().catch(() => {
+      });
+    }, () => {
+      handles.forEach((h) => h?.remove?.());
+      try {
+        p.forceStop?.().catch?.(() => {
+        });
+      } catch {
+      }
+    });
+    try {
+      const on = async (name, fn) => {
+        handles.push(await p.addListener(name, fn));
+      };
+      await on("partialResults", (e) => session2.heard(e?.accumulatedText || [e?.accumulated, e?.matches?.[0]].filter(Boolean).join(" ")));
+      await on("listeningState", (e) => {
+        if (e?.state === "stopped" || e?.status === "stopped") session2.ended();
+      });
+      await on("error", (e) => session2.failed(e?.code, e?.message));
+      if (session2.done) return;
+      await p.start({
+        language: LANG,
+        partialResults: true,
+        useOnDeviceRecognition: true,
+        // never anything else (decision 64)
+        maxResults: 1,
+        addPunctuation: false,
+        contextualStrings: [...new Set(hints2.map((h) => String(h).trim()).filter(Boolean))].slice(0, 100),
+        keepListeningMs: 6e4
+        // Android 13+: listen across pauses; the app's timer ends it
+      });
+    } catch (e) {
+      session2.failed(e?.code || codeOf(e?.message), e?.message);
+    }
+  }
+  function startBrowser(session2, wire) {
+    const SR = BrowserSR();
+    let r;
+    try {
+      r = new SR();
+      r.lang = LANG;
+      r.processLocally = true;
+      if (r.processLocally !== true) throw Object.assign(new Error("This browser cannot keep speech on the device."), { code: "not_local" });
+      r.interimResults = true;
+      r.continuous = true;
+      r.maxAlternatives = 1;
+    } catch (e) {
+      session2.failed(e?.code || "unavailable", e?.message);
+      return;
+    }
+    r.onresult = (e) => {
+      let t2 = "";
+      for (const res of e.results) t2 += `${res[0]?.transcript || ""} `;
+      session2.heard(t2);
+    };
+    r.onerror = (e) => {
+      if (e.error !== "aborted" && e.error !== "no-speech") session2.failed(e.error, e.message);
+    };
+    r.onend = () => session2.ended();
+    wire(() => r.stop(), () => {
+      r.onresult = r.onerror = r.onend = null;
+      try {
+        r.abort();
+      } catch {
+      }
+    });
+    try {
+      r.start();
+    } catch (e) {
+      session2.failed("start_failed", e?.message);
+    }
+  }
+  var codeOf = (msg = "") => /permission|denied/i.test(msg) ? "denied" : /on-device/i.test(msg) ? "ON_DEVICE_RECOGNITION_UNAVAILABLE" : "start_failed";
+  function messageFor(code) {
+    const c = String(code || "");
+    if (/denied|not-allowed|service-not-allowed|PERMISSION/i.test(c)) return "Speech or the microphone is not allowed for Stack'd.";
+    if (/ON_DEVICE|UNSUPPORTED_LOCALE|language-not-supported|unavailable|not_local|none/i.test(c)) return "This device cannot recognise English speech without the internet.";
+    if (/audio-capture|AUDIO/i.test(c)) return "The microphone could not be used. Is another app using it?";
+    if (/network/i.test(c)) return "Speech recognition tried to go online and was stopped.";
+    return "Listening stopped because of an error.";
+  }
+
+  // src/ui/voicetest.js
+  var PAUSES = [500, 1e3, 1500];
+  var SAY = [
+    "Add buy milk to Home with high priority for tomorrow",
+    "New task call the dentist on Friday at 3 pm",
+    "Add pay rent to Work, in Backlog, due the 5th, every month",
+    "Add a note about the dentist: ask for the x-ray",
+    "Add a board called Garden with columns Ideas, Buying and Planting",
+    "Mark buy milk as done",
+    "Move call the dentist to In Progress",
+    "Rename buy milk to buy oat milk",
+    "Remind me about pay rent the day before",
+    "Delete the board Garden"
+  ];
+  var ENGINE_NAME = { native: "The phone’s own speech recognition", browser: "This browser’s speech recognition", none: "None" };
+  var STATE_LINE = {
+    ready: "English works on this device without the internet.",
+    unavailable: "This device cannot recognise English without the internet. Typing would be used here.",
+    downloadable: "The browser can download its English speech pack (once).",
+    downloading: "The browser is downloading its English speech pack.",
+    none: "No speech recognition that stays on the device. Typing would be used here."
+  };
+  var HOW = { pause: "pause", tap: "tap", device: "ended by the device", no_words: "no words heard", error: "error", cancelled: "cancelled" };
+  var secs = (ms) => ms === null || ms === void 0 ? "–" : `${(ms / 1e3).toFixed(1)} s`;
+  var results = [];
+  var pauseMs = PAUSE_MS;
+  var voiceTestRowHTML = () => `
+      <span class="section-title list-label" id="settings-voicetest">Testing</span>
+      <div class="card list-card">
+        <button type="button" class="set-row set-nav" data-open-voicetest aria-haspopup="dialog">
+          <span class="lrow-icon">${icon("mic", 18)}</span>
+          <span class="set-text">
+            <span class="set-title">Voice test</span>
+            <span class="set-sub set-long">For the 1.7.0 test build only. Removed before the release.</span>
+          </span>
+          ${icon("chevronRight", 18)}
+        </button>
+      </div>`;
+  function bindVoiceTestRow(root) {
+    root.querySelector("[data-open-voicetest]")?.addEventListener("click", openVoiceTest);
+  }
+  var hints = () => [
+    ...activeLists().map((l) => l.name),
+    ...activeLists().flatMap((l) => lanesOf(l.id).map((x) => x.name)),
+    ...S.priorities.map((p) => p.name),
+    ...allTags()
+  ];
+  function openVoiceTest() {
+    let session2 = null, st = null, live = "";
+    const { ov, close } = overlay(`
+    <div class="sheet voicetest" role="dialog" aria-labelledby="vt-title">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <span class="section-title" id="vt-title">Voice test</span>
+        <button class="icon-btn" data-close aria-label="Close">${icon("x")}</button>
+      </div>
+      <p class="sheet-text">Say one sentence, wait, and see what the device heard. Nothing is saved or added. Try a few with airplane mode on.</p>
+      <div class="vt-status" data-status><span class="hint">Checking this device…</span></div>
+      <div class="chip-group">
+        <span class="microlabel">Stop after a pause of</span>
+        <div class="segmented solid" role="radiogroup" aria-label="Pause" data-pauses>
+          ${PAUSES.map((ms) => `<button class="seg" role="radio" data-pause="${ms}">${ms / 1e3} s</button>`).join("")}
+        </div>
+      </div>
+      <button class="btn btn-primary btn-block" data-listen disabled>${icon("mic", 18)} <span>Listen</span></button>
+      <div class="vt-live" data-live aria-live="polite"></div>
+      <details class="vt-say">
+        <summary>Ten sentences to say</summary>
+        <ol>${SAY.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>
+        <p class="hint">Use your own board, column and priority names where you can.</p>
+      </details>
+      <div data-results></div>
+    </div>`, { onClose: () => session2?.cancel() });
+    const q = (s) => ov.querySelector(s);
+    q("[data-close]").addEventListener("click", () => close());
+    const drawPauses = () => ov.querySelectorAll("[data-pause]").forEach((b) => {
+      const on = Number(b.dataset.pause) === pauseMs;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-checked", String(on));
+    });
+    q("[data-pauses]").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-pause]");
+      if (!b || session2) return;
+      pauseMs = Number(b.dataset.pause);
+      drawPauses();
+    });
+    const drawStatus = () => {
+      const perm = st.permission ? ` · Permission: ${esc(st.permission)}` : "";
+      q("[data-status]").innerHTML = `
+      <div class="vt-line"><span class="microlabel">Engine</span> ${esc(ENGINE_NAME[st.engine])}${perm}</div>
+      <div class="vt-line">${esc(STATE_LINE[st.state] || st.state)}</div>
+      ${st.state === "downloadable" ? '<button class="btn btn-secondary btn-sm" data-install>Download English speech</button>' : ""}`;
+      q("[data-install]")?.addEventListener("click", async () => {
+        q("[data-install]").disabled = true;
+        const ok = await installBrowserPack();
+        toast(ok ? "English speech is on this device" : "The English speech pack was not installed");
+        await refresh3();
+      });
+      q("[data-listen]").disabled = st.state !== "ready";
+    };
+    const refresh3 = async () => {
+      st = await status2();
+      drawStatus();
+    };
+    const drawResults = () => {
+      q("[data-results]").innerHTML = results.length ? `
+      <span class="microlabel">Heard</span>
+      <ol class="vt-results">${results.map((r) => `
+        <li><span class="vt-text">${r.text ? `“${esc(r.text)}”` : "<em>nothing</em>"}</span>
+          <span class="hint">Ended: ${esc(HOW[r.how] || r.how)}${r.code ? ` (${esc(r.code)})` : ""} · first word ${secs(r.firstWordMs)} · total ${secs(r.totalMs)} · pause ${r.pauseMs / 1e3} s</span></li>`).join("")}
+      </ol>
+      <div class="vt-actions">
+        <button class="btn btn-secondary btn-sm" data-copy>Copy results</button>
+        <button class="btn btn-secondary btn-sm" data-clear>Clear</button>
+      </div>` : "";
+      q("[data-copy]")?.addEventListener("click", copyResults);
+      q("[data-clear]")?.addEventListener("click", () => {
+        results.length = 0;
+        drawResults();
+      });
+    };
+    const setButton = (listening) => {
+      const b = q("[data-listen]");
+      b.querySelector("span").textContent = listening ? "Stop" : "Listen";
+      b.classList.toggle("btn-danger", listening);
+      ov.querySelectorAll("[data-pause]").forEach((x) => {
+        x.disabled = listening;
+      });
+    };
+    q("[data-listen]").addEventListener("click", async () => {
+      if (session2) {
+        session2.tap();
+        return;
+      }
+      if (st.engine === "native" && st.permission !== "granted") {
+        const p = await askPermission();
+        await refresh3();
+        if (p !== "granted") {
+          q("[data-live]").textContent = messageFor("denied");
+          return;
+        }
+      }
+      live = "";
+      q("[data-live]").textContent = "Listening…";
+      setButton(true);
+      buzz("LIGHT");
+      const usedPause = pauseMs;
+      session2 = listen({
+        pauseMs: usedPause,
+        hints: hints(),
+        onWords: (t2) => {
+          live = t2;
+          q("[data-live]").textContent = t2;
+        },
+        onEnd: (r) => {
+          session2 = null;
+          if (!ov.isConnected) return;
+          setButton(false);
+          if (r.how === "cancelled") return;
+          buzz("MEDIUM");
+          results.unshift({ ...r, pauseMs: usedPause, at: Date.now() });
+          q("[data-live]").textContent = r.how === "error" ? messageFor(r.code) : r.text ? "" : "Nothing was heard.";
+          drawResults();
+        }
+      });
+    });
+    async function copyResults() {
+      const lines2 = [
+        `Voice test · ${(/* @__PURE__ */ new Date()).toISOString().slice(0, 16).replace("T", " ")}`,
+        `Engine: ${ENGINE_NAME[st.engine]} · ${st.state}${st.permission ? ` · permission ${st.permission}` : ""} · ${navigator.userAgent}`,
+        ...[...results].reverse().map((r, i) => `${i + 1}. "${r.text}" — ${HOW[r.how] || r.how}${r.code ? ` (${r.code})` : ""}, first word ${secs(r.firstWordMs)}, total ${secs(r.totalMs)}, pause ${r.pauseMs / 1e3} s`)
+      ];
+      try {
+        await navigator.clipboard.writeText(lines2.join("\n"));
+        toast("Results copied");
+      } catch {
+        toast("Could not copy here. Take a screenshot instead.");
+      }
+    }
+    drawPauses();
+    drawResults();
+    refresh3().catch(() => {
+      st = { engine: engine(), state: "none", permission: null };
+      drawStatus();
+    });
+  }
+
   // src/ui/settings.js
   var THEME_LABEL = { light: "Light", dark: "Dark", system: "System" };
   var THEME_ICON = { light: "sun", dark: "moon", system: "monitor" };
@@ -9847,6 +10266,8 @@ ${xref}
           <span class="tag pc pc-green">On</span>
         </div>
       </div>
+
+      ${voiceTestRowHTML()}
     </div>
   </div>`;
   }
@@ -9887,6 +10308,7 @@ ${xref}
     bindScrollShadow();
     bindAccountSection(app);
     bindSharedSection(app);
+    bindVoiceTestRow(app);
     app.querySelectorAll("[data-theme-opt]").forEach((b) => b.addEventListener("click", () => setTheme(b.dataset.themeOpt)));
     app.querySelectorAll("[data-date-format]").forEach((b) => b.addEventListener("click", () => setDateFormat(b.dataset.dateFormat)));
     app.querySelectorAll("[data-prio]").forEach((row2) => {
@@ -11141,7 +11563,7 @@ ${xref}
   function readOnlyHTML(n) {
     const archived = n.status === "archived";
     const left = archived ? 0 : daysLeft(n.deletedAt, RETENTION_DAYS);
-    const status2 = archived ? `Archived ${fmtRelative(n.archivedAt)}` : left === 0 ? "Removed today" : `Removed in ${left} day${left === 1 ? "" : "s"}`;
+    const status3 = archived ? `Archived ${fmtRelative(n.archivedAt)}` : left === 0 ? "Removed today" : `Removed in ${left} day${left === 1 ? "" : "s"}`;
     const items = n.checklist ? sortedChecklist(n.checklist) : [];
     const hasTitle = !!n.title.trim();
     return `
@@ -11154,7 +11576,7 @@ ${xref}
     <div class="scroll-area">
       <div class="notice ${archived ? "notice-neutral" : ""}">
         ${icon(archived ? "archive" : "trash", 18)}
-        <span>${status2}. Restore it to edit.</span>
+        <span>${status3}. Restore it to edit.</span>
       </div>
       <div class="card note-ro" aria-label="${esc(noteTitle(n))}${n.color ? `, ${colorName(n.color)}` : ""}">
         ${colorBarHTML(n.color)}
@@ -12530,7 +12952,7 @@ ${xref}
   function readOnlyHTML2(m) {
     const archived = m.status === "archived";
     const left = archived ? 0 : daysLeft(m.deletedAt, RETENTION_DAYS);
-    const status2 = archived ? `Archived ${fmtRelative(m.archivedAt)}` : left === 0 ? "Removed today" : `Removed in ${left} day${left === 1 ? "" : "s"}`;
+    const status3 = archived ? `Archived ${fmtRelative(m.archivedAt)}` : left === 0 ? "Removed today" : `Removed in ${left} day${left === 1 ? "" : "s"}`;
     return `
   <div class="screen detail-screen is-readonly meeting-screen">
     <header class="page-head detail-top">
@@ -12541,7 +12963,7 @@ ${xref}
     <div class="scroll-area">
       <div class="notice ${archived ? "notice-neutral" : ""}">
         ${icon(archived ? "archive" : "trash", 18)}
-        <span>${status2}. Restore it to edit.</span>
+        <span>${status3}. Restore it to edit.</span>
       </div>
       <h1 class="note-ro-title ${m.title.trim() ? "" : "untitled"}">${esc(meetingTitle(m))}</h1>
       <span class="hint mdate">${esc(dateLine(m))}</span>
@@ -13048,7 +13470,7 @@ ${xref}
     const o = t2.origin || t2;
     const from = `${listById(o.listId)?.name || "Deleted board"} · ${laneName(o.listId, o.lane)}`;
     const left = archived ? 0 : daysLeft(t2.deletedAt, RETENTION_DAYS);
-    const status2 = archived ? `Archived ${fmtRelative(t2.archivedAt)}` : left === 0 ? "Removed today" : `Removed in ${left} day${left === 1 ? "" : "s"}`;
+    const status3 = archived ? `Archived ${fmtRelative(t2.archivedAt)}` : left === 0 ? "Removed today" : `Removed in ${left} day${left === 1 ? "" : "s"}`;
     const note = scheduleNote(t2);
     const row2 = (label, value) => `
         <div class="kv-row">
@@ -13065,7 +13487,7 @@ ${xref}
     <div class="scroll-area">
       <div class="notice ${archived ? "notice-neutral" : ""}">
         ${icon(archived ? "archive" : "trash", 18)}
-        <span>${status2} · from ${esc(from)}. Restore it to edit.</span>
+        <span>${status3} · from ${esc(from)}. Restore it to edit.</span>
       </div>
       <div class="detail-head">
         <div class="detail-title-row">

@@ -1,7 +1,10 @@
 # PRD: Stack'd Minimalist 1.7.0 — swipe back, a tidier Settings, import and export
 
-Status: **in progress, 2026-11-27.** Phases 1 to 7 of 8 are done and
-agreed; phase 8 is under way. Sixty-one decisions taken by the owner (§02). The decisions
+Status: **in progress, 2026-11-29.** Phases 1 to 7 are done and
+agreed; phase 8 (the release) is under way, with the accounts setup on hold
+at the owner's request. On 2026-11-29 the owner added part E, Add by voice
+(§14): a draft, nothing built, phases 9 to 12, done before phase 8 ends.
+Eighty-seven decisions taken by the owner (§02). The decisions
 still to take are listed by phase in §11 and are
 asked when their phase starts; each answer is recorded in §02. Branch:
 `release/1.7.0`, cut from `release/1.6.0` at `602b94c`.
@@ -21,6 +24,7 @@ the exported files) are done by the owner on one TestFlight build at the end.
 | B | Settings: the Theme and Date format toggles look the same; three text sizes; even spacing | Small |
 | C | Tasks get a description | Medium |
 | D | Settings › Data: Import and export, Backup, Remembered imports | Large |
+| E | Add by voice: say a sentence to add a task, a note or a board, to change a task, or to delete one. On the device, offline (§14) | Large |
 
 ## 02. Decisions taken (owner, 2026-11-26)
 
@@ -87,6 +91,32 @@ the exported files) are done by the owner on one TestFlight build at the end.
 | 59 | The legal pages' gaps | As Stack'd Finance: the controller is Stack'd Development Studio, contact hi@stackdplatform.com, with no postal address; the data protection authority is not named ("the one where you live"); no copyright agent line |
 | 60 | Email for sign-in codes | Stack'd Finance sends no email to its users, so there was none to reuse. Brevo, for the whole Stack'd family: a French company, data kept in the EU, a free plan of 300 emails a day. Added to the server before the version bump; the owner creates the account and sets its key in the Cloudflare dashboard |
 | 61 | The account emails' sender and foot | From "Stack'd <account@stackdplatform.com>", replies to hi@stackdplatform.com; the foot of each message says "Stack'd Development Studio · hi@stackdplatform.com" |
+| 62 | Adding by voice | Asked for on 2026-11-29: part of 1.7.0, as part E (§14). The accounts setup of phase 8 waits meanwhile |
+| 63 | How a spoken sentence is understood | Rules written into the app. No language model, no download, no server. The same on every device, offline. A sentence the rules cannot read is never guessed at |
+| 64 | Where speech becomes text | The device's own recognition, and only when it stays on the device. Where a device has none that works offline, the same box takes typing. No speech model is shipped in the app and no audio goes to a server |
+| 65 | Languages | English only in 1.7.0, like the app's own text |
+| 66 | Before anything is saved | A card shows what was understood, each part can be corrected, and Add or Cancel decides. Nothing is created, changed or deleted from the sentence alone |
+| 67 | What voice can do | Add (a task, a note, a board with its columns), simple changes to a task, and delete |
+| 68 | The tile's name | "Add by voice", the fifth tile of the "+" menu. Not "AI": there is no language model behind it |
+| 69 | Price | Free for everyone, signed in or not, with no allowance |
+| 70 | "A board about …" | Boards keep a name and columns only. The "about" part is not supported for boards in 1.7.0 |
+| 71 | Which devices matter for voice | All: the iPhone app, the website on a computer, and Android |
+| 72 | Android | Written now, with the iPhone part. Tried on a phone when the Android app is taken up again; 1.7.0 does not wait for it |
+| 73 | The plugin for speech on the phones | One from outside (Capgo's speech recognition plugin, for Capacitor 8, iPhone and Android), at one exact version, its source read first to be sure it never falls back to a server. If it cannot promise that, a plugin is written here instead and the owner is told |
+| 74 | "A note about X" | Title, then text: "a note about the dentist: ask for the x-ray" gives the title "The dentist" and the text "Ask for the x-ray". With nothing after it, X is the title and the text is empty |
+| 75 | More parts of a task by voice | A time, repeating, labels and a reminder, as well as board, column, priority and date |
+| 76 | No board said, or a board that does not exist | A modal asks for it: the person's boards to pick from, the closest names first (the open board first when none was said). It does not offer to create a board |
+| 77 | Changes to a task | Done and reopen; move to a column or to a board; date, time, repeating, priority, labels, reminder; rename. Notes and boards are not edited by voice |
+| 78 | What can be deleted | Tasks, notes and boards |
+| 79 | Tasks on shared boards | Included, for adding, changing and deleting |
+| 80 | The fifth tile | Under the four, across the full width, as one horizontal tile |
+| 81 | The text box in the panel | Always shown |
+| 82 | When listening stops | After a pause of 1.5 seconds, or at once on a tap. The phase 9 test page lets the owner try 0.5, 1 and 1.5 seconds on the phone and choose. It waits about 5 seconds for the first word. (0.5 s is the usual value for assistants that answer aloud; dictation waits 1 s or more) |
+| 83 | Feedback | A buzz when listening starts and when the item is saved. No sound |
+| 84 | A "What can I say?" list | Yes, in the panel |
+| 85 | The name, now that voice also changes and deletes | Stays "Add by voice" |
+| 86 | After saving | The panel closes, with the Undo message at the bottom |
+| 87 | A long press on "+" | Goes straight to listening, without the menu. The "What can I say?" list mentions it |
 
 ---
 
@@ -702,6 +732,13 @@ Each phase: options shown → owner agrees → built → shown → owner agrees.
 | 6 | D: Import of Excel and XML. **Done and agreed** (decisions 50 and 51) | The same files in those formats |
 | 7 | D: Export, six formats. **Done and agreed** (decisions 52 to 56) | The pages, and one file of each format to open |
 | 8 | iPhone saving, QA, security review, version, release notes. QA includes: no switched-off button and no "being built" line left in the Import and export sheet (done in phase 7). **Under way** (decisions 57 to 60): saving in the native apps and the legal pages are done; TestFlight build 20 (1.5.0) is uploaded for the phone test; Brevo is in the server (decision 61), waiting for the owner's Brevo account, DNS and key; then turning accounts on, the security review, version 1.7.0 and the release notes | TestFlight build |
+| 9 | E: speech on the iPhone, tried first because it is the least certain part. **Built, waiting for a TestFlight build**: the plugin's source is read (§14.7), `src/speech.js` and its check are in, and Settings has a temporary "Voice test" row. The plugin's source is read first (decision 73). Then a bare test page that shows the words heard, with a switch for the pause (0.5, 1, 1.5 s), on a TestFlight build | The owner speaks ten sentences on the phone, says what came out and picks the pause |
+| 10 | E: reading the sentence. Adding a task, a note, a board (§14.4), finding names (§14.5), dates | A table of sentences and what each one becomes; the owner adds their own sentences |
+| 11 | E: the tile, the listening panel, the card (§14.3, §14.6) | Mock-ups with options, then the working screens, typed and spoken |
+| 12 | E: changes and delete (§14.4), the privacy page, QA | The working screens; a TestFlight build |
+
+Phases 9 to 12 come before the rest of phase 8: the security review, the
+version and the release notes cover part E too.
 
 ## 11. Still to decide, asked when the phase starts
 
@@ -710,7 +747,8 @@ The nine questions of the first draft (O-1 to O-9) were answered on
 when its phase starts, and the answer goes into §02.
 
 All of them are answered (decisions 50 to 55 for phases 6 and 7). Anything
-phase 8 brings up is asked the same way.
+phase 8 brings up is asked the same way. Part E's questions E-1 to E-16
+are answered too (decisions 71 to 87); the few left are in §14.11.
 
 ## 12. Agreement points
 
@@ -729,7 +767,8 @@ seen is not done.
 | D Import and export: Excel | 85% | Hand-written; the sample is now read (two sheets, day-number dates) |
 | D Export: Word, PDF | 80% | Hand-written; both samples now read, layout known; must open cleanly in several apps |
 | D Saving files on the iPhone | 65% | Plugins agreed; cannot run on a device here |
-| **Overall** | **about 85%** | |
+| **Overall, A to D** | **about 85%** | |
+| E Add by voice | about 75% | Broken down in §14.12 |
 
 Where the six points of the first draft stand (2026-11-26):
 
@@ -744,3 +783,255 @@ Where the six points of the first draft stand (2026-11-26):
 5. and 6. The iPhone checks and opening the exported files: **the owner,
    on one TestFlight build at the end.** Until then those two parts stay
    at the confidence above.
+
+---
+
+## 14. E — Add by voice (decisions 62 to 87)
+
+Added on 2026-11-29. **A draft for the owner. Nothing is built.**
+
+### 14.1 What it is
+
+A fifth tile in the "+" menu, **Add by voice**. The person says one
+sentence. The device turns the speech into text, the app reads the
+sentence with rules written into it, and a card shows what was understood.
+Nothing is saved, changed or deleted until the card is confirmed.
+
+No audio and no text leave the device. It needs no connection, no account
+and no plan. No recording is kept: the sound is gone when listening stops,
+and the sentence is dropped when the card closes.
+
+What it is not: a language model, or a conversation. It reads the kinds of
+sentence listed in §14.4, in many wordings. A sentence outside them gets
+"I did not understand that", the words heard, and a way to try again or to
+open the usual form. It never guesses.
+
+    speech ──(the device)──▶ text ──(rules in the app)──▶ card ──(Add)──▶ saved
+
+### 14.2 Why rules and not a model (decision 63)
+
+A language model that runs on a phone is a download of 1 to 2 GB, is slow
+or missing on most phones, and gives answers that cannot be tested one by
+one. Rules work on every device, answer at once, add nothing to download,
+and each sentence can be checked in `npm run check`. The cost is that only
+the sentence kinds below are understood.
+
+### 14.3 The tile and the listening panel
+
+- The "+" menu gets a fifth tile with a microphone icon: under the four,
+  across the full width, as one horizontal tile (decision 80).
+- A tap opens the listening panel over the blurred page. A long press on
+  "+" opens it directly, without the menu (decision 87). First use: the
+  device asks for the microphone and, on the phones, for speech
+  recognition. The panel says first, in one line, that the words stay on
+  the device.
+- A buzz when listening starts (decision 83). The words appear as they are
+  heard. Listening ends after a pause of 1.5 seconds or at once on a tap;
+  the pause is tuned on the phone in phase 9 (decision 82).
+- The panel always has a text box (decision 81): where the device has no
+  offline speech, it is the only way in; elsewhere it corrects a misheard
+  word.
+- "What can I say?" opens a short list of example sentences, one or two
+  for each kind in §14.4 (decision 84).
+- Refused permission: the panel says where to switch it on, and typing
+  still works.
+
+### 14.4 What can be said
+
+A sentence starts with what to do. The other parts can come in any order.
+A part is only taken out of the sentence when it matches something real: a
+board, a column or a priority that exists, or a date. "Add reply to Ana"
+stays one title when no board is called Ana.
+
+| Kind | Examples | Becomes |
+|---|---|---|
+| Add a task | "Add buy milk to Home with high priority for tomorrow" · "New task call the dentist, Friday" · "Add pay rent on Work, in Backlog, due the 5th" | A task: title, board, column, priority, due date |
+| Add a note | "Add a note about the dentist: ask for the x-ray" · "Add a note about parking on level 3" | A note: the title, then the text. With nothing after the title, the text is empty (decision 74) |
+| Add a board | "Add a board called Garden with columns Ideas, Buying and Planting" · "New board Trip" | A personal board. Done is always the last column; with no columns said, the usual three |
+| Change a task (decision 77) | "Mark buy milk as done" · "Reopen buy milk" · "Move buy milk to In Progress" · "Move buy milk to Work" · "Set buy milk for Friday at 3 pm" · "Make buy milk high priority" · "Repeat buy milk every week" · "Label buy milk shopping" · "Remind me about buy milk the day before" · "Rename buy milk to buy oat milk" | One change to one task |
+| Delete (decision 78) | "Delete buy milk" · "Delete the note about parking" · "Delete the board Garden" | The task, note or board goes to Deleted, where it can be restored, as when deleted by hand. For a board, the card says how many tasks go with it |
+
+Notes and boards are added and deleted by voice, not edited.
+
+Words for the parts of a task (decision 75):
+
+- Board: "to", "in", "on" and a board's name. None said, or a name that
+  matches no board: a modal asks which board (§14.5).
+- Column: "in" and a column's name, on the board chosen.
+- Priority: the person's own priority names, as in Settings ("high
+  priority", "priority high", "with high priority").
+- Date: today, tomorrow, a weekday, "next Friday", "next week", "in 3
+  days", "the 5th", "5 December", "December 5th".
+- Time: "at 3 pm", "at 15:30", "at noon".
+- Repeating: the app's own choices ("every day", "every week", "every
+  month", "every year").
+- Labels: "label shopping", "tagged shopping and home": existing labels
+  are matched; a new one is shown as new on the card.
+- Reminder: the choices the schedule sheet offers ("remind me the day
+  before", "remind me at 9").
+
+One thing per sentence. "Add milk and add bread" is not split in 1.7.0.
+
+### 14.5 Finding names
+
+Speech mishears names. A spoken name is compared with the real ones
+without capitals, accents or punctuation, then by how close the letters
+are, so "wrk" or "works" finds Work.
+
+- One clear match: used, and shown on the card.
+- Several close ones (two boards, or three tasks called "call Ana"): the
+  card lists them and the person taps one. Nothing is picked for them.
+- No board said, or a board that does not exist: a modal asks for it, with
+  the person's boards to pick from, the closest names first, and the open
+  board first when none was said. It does not offer to create a board
+  (decision 76). The same modal asks for anything else the action cannot
+  do without, such as which task when none matches.
+- Changes and delete look among tasks that are not archived or deleted,
+  on personal and shared boards alike (decision 79). On a shared board,
+  voice may do what the person may do there by hand, and no more.
+
+### 14.6 The card (decision 66)
+
+- Adding: the card shows each part on its own line (what, board, column,
+  priority, due). A tap on a part opens the same picker the New task sheet
+  uses. **Add** saves, **Cancel** drops it. "Edit in full" opens the usual
+  sheet, filled in.
+- Changing: the card names the task and its board, and the change as
+  before → after ("Due: none → Friday 4 December").
+- Deleting: the card names the task and its board and says it can be
+  restored from Deleted. The button says **Delete**; Cancel has the focus.
+- After any of them: the panel closes, with a buzz and a short message at
+  the bottom with **Undo** (decisions 83 and 86).
+- Not understood: the words heard, "Try again", and "Open the form".
+
+### 14.7 Speech, device by device (decision 64)
+
+| Where | Speech to text | Offline |
+|---|---|---|
+| iPhone app | Apple's recognition through a native plugin, told to stay on the phone | Yes, when the phone has English dictation on it (it does when English is one of its languages). Otherwise typing |
+| Android app | Android's on-device recognition through the same plugin | Yes, when the phone has the English speech pack. Otherwise typing. Written now, tried when the Android app returns (decision 72) |
+| Chrome and Edge on a computer | The browser's on-device recognition, where its English pack is there | Yes, there. Otherwise typing |
+| Safari, Firefox, other browsers | None that is sure to stay on the device | Typing |
+
+Checked on 2026-11-29: the browser's speech feature exists inside the
+iPhone app's web view but does not work there, so the iPhone needs the
+native plugin. Chrome has offered on-device recognition since version 139.
+Neither has been tried on a real device for this app: that is phase 9.
+
+The iPhone asks one more permission than today (speech recognition, next
+to the microphone the meeting recorder already uses); the build adds its
+sentence.
+
+The plugin (decision 73): Capgo's speech recognition plugin, at one exact
+version. Before it goes in, its source is read for three things: that its
+on-device switch really keeps the audio on the phone, that the app can ask
+whether on-device recognition is there, and that nothing else in it calls
+out. The app only ever starts it with the on-device switch on, and shows
+typing when on-device is not available. If the source cannot promise that,
+a plugin is written here, like the recording one, and the owner is told.
+
+Read on 2026-11-29, version 8.6.0 (published 2026-11-17, MPL-2.0, needs
+only Capacitor itself): the plugin has no network code. With
+`useOnDeviceRecognition: true`, iOS 26 and later use SpeechAnalyzer, which
+runs on the phone (the first use may download Apple's English model, which
+is a download only: no audio goes out); older iOS sets
+`requiresOnDeviceRecognition`, or refuses with
+`ON_DEVICE_RECOGNITION_UNAVAILABLE`; Android uses its on-device recognizer,
+or refuses. No path falls back to a server. The iPhone keeps listening
+through pauses, so the pause that ends listening is timed by the app
+(`src/speech.js`), the same on every device.
+
+### 14.8 Privacy and safety
+
+- Nothing is sent anywhere: no new address in `check-origins`, no new
+  processor on the privacy page. The page gets a paragraph saying voice
+  adding happens on the device and keeps no recording.
+- The words heard are input like any other: escaped before they are shown,
+  trimmed to the title's usual length.
+- Changes and delete act on one item, after the card, with Undo. No
+  sentence touches more than one task, note or board. A board is deleted
+  only by a sentence that names it, and the card says how many tasks go
+  with it.
+- The plugin is outside code with the microphone: one exact version, read
+  before use, and part of the security review.
+
+### 14.9 Out of scope
+
+- A language model, a conversation, follow-up questions by voice.
+- Languages other than English (decision 65). Spoken answers from the app.
+- Several things in one sentence. A wake word, hands-free use.
+- Meetings by voice. Board descriptions (decision 70). Shared boards
+  created by voice (they need e-mail addresses). Editing a note or a
+  board by voice. Creating a board from the "which board" modal.
+- Sending audio to any server, ever, for this feature.
+
+### 14.10 Engineering notes
+
+- No new JavaScript library. `src/voice/parse.js` (text and the person's
+  boards, columns, priorities → what to do), `src/voice/match.js` (names),
+  `src/voice/when.js` (spoken dates): pure, tested under Node.
+  `src/speech.js`: one adapter (native plugin, browser, none).
+  `src/ui/voice.js`: the panel and the card. The saving goes through the
+  store's existing functions (`addTask`, `addNote`, `addList`, `moveTask`,
+  `setSchedule`, `setPriority`, `toggleDone`, `softDelete`).
+- New check `scripts/check-voice.mjs`: a list of sentences with the result
+  each must give, the owner's own among them, and sentences that must be
+  refused.
+- The phones: `@capgo/capacitor-speech-recognition` at one exact version
+  (decision 73), the first outside plugin that is not from Capacitor,
+  Capawesome or RevenueCat. iPhone: the
+  `NSSpeechRecognitionUsageDescription` line, set in `ios-testflight.yml`
+  beside the microphone's. Android: the `RECORD_AUDIO` permission is
+  already there for the recorder.
+- The buzz uses `src/haptics.js`; the long press is added to the "+"
+  button in `src/ui/shell.js`.
+- The service worker's list grows; `app.bundle.js` is rebuilt.
+
+### 14.11 Still to decide
+
+E-1 to E-16 of the first draft were answered on 2026-11-29 and are
+decisions 71 to 87. What is left is small and is asked when its phase
+starts; the answer goes to §02.
+
+| # | Question | Phase |
+|---|---|---|
+| E-17 | The final pause length, chosen by the owner on the phone (decision 82) | 9 |
+| E-18 | A shared board itself: can voice delete or leave it, or only its tasks | 12 |
+| E-19 | The look of the tile, the panel, the card and the "which board" modal, from mock-ups with options | 11 |
+| E-20 | The sentences in the "What can I say?" list | 11 |
+
+### 14.12 Confidence
+
+| Part | Confidence | What it rests on |
+|---|---|---|
+| Reading the sentence: add | 90% | Pure code, tested sentence by sentence |
+| Names and dates | 85% | Depends on what speech really returns for the owner's board names |
+| The panel and the card | 85% | Built from parts the app has; a matter of design, shown first |
+| Changes and delete | 80% | Finding the right task by a spoken name |
+| Speech on the iPhone | 60% | A native plugin built on GitHub's Mac, never run here; only a phone shows whether it hears well and stays offline |
+| Speech in browsers | 50% | Few browsers do it offline; the microphone cannot be tried in the test browser |
+| **Overall** | **about 75%** | |
+
+What would bring it to 100%:
+
+1. The answers to E-1 to E-16: **given**, decisions 71 to 87.
+2. Phase 9 first: a TestFlight build with a bare test page, and the owner
+   saying what the phone heard. It settles the two least certain rows.
+3. Thirty to fifty sentences in the owner's own words, with their real
+   board and priority names, for the check.
+4. An Android phone to try it on, when the Android app returns
+   (decision 72). Until then the Android part is written but not tried.
+5. The owner's agreement on each design before and after it is built (§12).
+
+### 14.13 Risks
+
+| Risk | What is done about it |
+|---|---|
+| The iPhone hears badly, or not offline | Phase 9 comes first. If it fails, the feature still works typed, and the owner decides how to go on |
+| A misheard word changes the wrong task | The card before every action, a pick list when names are close, Undo after |
+| Board names that speech cannot spell ("Stack'd", initials) | Matching by closeness; the card to correct; the owner's real names in the check |
+| "AI" expected, rules delivered | The name (decision 68), and the "What can I say?" list (decision 84) |
+| A fifth tile crowds the menu | One wide tile under the four (decision 80), shown as mock-ups first |
+| Outside code with the microphone | One exact version, its source read before use, the on-device switch always on, and the security review |
+| Android written but not tried | Said in the release notes; tried when the Android app returns (decision 72) |
+| A long press on "+" starts listening by accident | The buzz and the panel make it plain; closing it saves nothing |

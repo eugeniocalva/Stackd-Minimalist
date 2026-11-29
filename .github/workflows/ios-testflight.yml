@@ -234,6 +234,8 @@ jobs:
             || { echo "::error::@capacitor/filesystem is missing from the Podfile - backups and exports could not be saved"; exit 1; }
           grep -q "CapacitorShare" ios/App/Podfile \
             || { echo "::error::@capacitor/share is missing from the Podfile - backups and exports could not be saved"; exit 1; }
+          grep -q "CapgoCapacitorSpeechRecognition" ios/App/Podfile \
+            || { echo "::error::@capgo/capacitor-speech-recognition is missing from the Podfile - Add by voice could not hear"; exit 1; }
 
       # Apple's Declared Age Range needs the com.apple.developer.declared-age-range
       # entitlement (docs/prd-age-signals.md, D-7). Signing fails if the App ID
@@ -266,13 +268,18 @@ jobs:
 
       # Meetings (1.5.0, PRD AC-04.3 / AC-11.5): the microphone usage string
       # Apple shows with the permission prompt, and the audio background mode
-      # that keeps a recording running while the screen is locked.
-      - name: Microphone usage string and background audio
+      # that keeps a recording running while the screen is locked. Add by
+      # voice (1.7.0) uses the microphone too, and adds the speech string.
+      - name: Microphone and speech usage strings, background audio
         run: |
           PLIST=ios/App/App/Info.plist
-          DESC="The app records a meeting only when you tap Record, so you can play it back and transcribe it."
+          DESC="The app uses the microphone only when you tap Record in a meeting, or Add by voice to say a task."
           /usr/libexec/PlistBuddy -c "Set :NSMicrophoneUsageDescription $DESC" "$PLIST" 2>/dev/null \
             || /usr/libexec/PlistBuddy -c "Add :NSMicrophoneUsageDescription string $DESC" "$PLIST"
+          # Add by voice (PRD 1.7.0 §14.7): Apple shows this with the speech prompt
+          SPEECH="The app turns what you say into a task, a note or a board. Your words are recognised on this iPhone and are not sent anywhere."
+          /usr/libexec/PlistBuddy -c "Set :NSSpeechRecognitionUsageDescription $SPEECH" "$PLIST" 2>/dev/null \
+            || /usr/libexec/PlistBuddy -c "Add :NSSpeechRecognitionUsageDescription string $SPEECH" "$PLIST"
           /usr/libexec/PlistBuddy -c "Delete :UIBackgroundModes" "$PLIST" 2>/dev/null || true
           /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes array" "$PLIST"
           /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes:0 string audio" "$PLIST"
@@ -330,6 +337,9 @@ jobs:
           bg="$(/usr/libexec/PlistBuddy -c 'Print UIBackgroundModes:0' "$APP/Info.plist" 2>/dev/null || echo absent)"
           echo "NSMicrophoneUsageDescription: $mic; UIBackgroundModes[0]: $bg"
           [ "$mic" != "absent" ] || { echo "::error::NSMicrophoneUsageDescription is missing - iOS would crash on the first recording"; exit 1; }
+          speech="$(/usr/libexec/PlistBuddy -c 'Print NSSpeechRecognitionUsageDescription' "$APP/Info.plist" 2>/dev/null || echo absent)"
+          echo "NSSpeechRecognitionUsageDescription: $speech"
+          [ "$speech" != "absent" ] || { echo "::error::NSSpeechRecognitionUsageDescription is missing - iOS would crash on the first voice add"; exit 1; }
           [ "$bg" = "audio" ] || { echo "::error::UIBackgroundModes does not contain audio - recording would stop when the screen locks"; exit 1; }
           [ -f "$APP/public/index.html" ] && [ -f "$APP/public/src/ui/notes.js" ] \
             || { echo "::error::the web app is missing from the bundle"; exit 1; }

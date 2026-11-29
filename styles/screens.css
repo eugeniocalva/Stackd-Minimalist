@@ -649,3 +649,16 @@ button.tseg-time:hover, button.tseg-time:focus-visible { color: var(--color-acce
 /* "Show more" at the end of a long list or lane (testing report BUG-18) */
 .showmore { display: block; width: 100%; min-height: 44px; padding: 10px 6px; text-align: center; font-size: var(--text-sm); font-weight: 700; color: var(--text-secondary); border-radius: var(--radius-sm); }
 .showmore:hover { background: var(--bg-surface-sunken); }
+
+/* Voice test (phase 9 of 1.7.0 only, src/ui/voicetest.js; removed before the release) */
+.voicetest .vt-status { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3); border-radius: var(--radius-md); background: var(--bg-surface-sunken); font-size: var(--text-sm); color: var(--text-secondary); }
+.voicetest .vt-status .btn { align-self: flex-start; margin-top: var(--space-1); }
+.voicetest .vt-line .microlabel { margin-right: var(--space-1); }
+.voicetest .segmented.solid .seg { flex: 1; }
+.voicetest .vt-live { min-height: 3em; font-size: var(--text-lg); font-weight: 600; line-height: 1.4; color: var(--text-primary); overflow-wrap: anywhere; }
+.voicetest .vt-say { font-size: var(--text-sm); color: var(--text-secondary); }
+.voicetest .vt-say summary { cursor: pointer; font-weight: 700; min-height: 32px; display: flex; align-items: center; }
+.voicetest .vt-say ol, .voicetest .vt-results { margin: var(--space-1) 0 0; padding-left: 1.4em; display: flex; flex-direction: column; gap: var(--space-2); }
+.voicetest .vt-results li { font-size: var(--text-sm); }
+.voicetest .vt-text { display: block; color: var(--text-primary); font-weight: 600; overflow-wrap: anywhere; }
+.voicetest .vt-actions { display: flex; gap: var(--space-2); margin-top: var(--space-3); }
