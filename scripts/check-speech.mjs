@@ -119,7 +119,7 @@ assert.deepEqual(calls.shift(), ['available', { language: LANG }]);
   assert.equal(opts.partialResults, true);
   assert.deepEqual(opts.contextualStrings, ['Home', 'High'], 'hints de-duplicated, blanks dropped');
   listeners.partialResults({ matches: ['add buy milk'] });
-  listeners.partialResults({ accumulated: 'add buy milk', matches: ['to Home'] });   // Android: earlier segment + this one
+  listeners.partialResults({ accumulated: 'add buy milk', matches: ['to Home'] });   // what came before a restart + this part
   assert.deepEqual(words, ['add buy milk', 'add buy milk to Home']);
   ctl.tap();
   await new Promise((r) => setImmediate(r));

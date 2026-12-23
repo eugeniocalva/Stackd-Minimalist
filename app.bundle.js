@@ -1424,13 +1424,13 @@
       const title = String(it.title ?? "").replace(/\s+/g, " ").trim().slice(0, 2e3);
       if (!title) continue;
       let lane = laneFor(it.lane);
-      const done2 = !!it.done || lane === DONE_LANE;
-      if (done2) lane = DONE_LANE;
+      const done3 = !!it.done || lane === DONE_LANE;
+      if (done3) lane = DONE_LANE;
       const due = ISO_DAY.test(it.due) ? it.due : null;
       const start2 = ISO_DAY.test(it.start) && (!due || it.start <= due) ? it.start : null;
       const t2 = blankTask(list3.id, title, {
         lane,
-        done: done2,
+        done: done3,
         order: order++,
         priority: priorityById(it.priority) ? it.priority : "none",
         tags: normalizeTags((it.tags || []).map((x) => String(x).slice(0, 64))),
@@ -1825,8 +1825,8 @@
   function restoreLane(listId, undo) {
     const list3 = listById(listId);
     if (!list3 || !undo?.lane || list3.lanes.some((l) => l.id === undo.lane.id)) return false;
-    const done2 = list3.lanes.findIndex((l) => l.id === DONE_LANE);
-    const at = Math.min(undo.index, done2 === -1 ? list3.lanes.length : done2);
+    const done3 = list3.lanes.findIndex((l) => l.id === DONE_LANE);
+    const at = Math.min(undo.index, done3 === -1 ? list3.lanes.length : done3);
     list3.lanes.splice(Math.max(0, at), 0, { ...undo.lane });
     undo.tasks.forEach((u) => {
       const t2 = taskById(u.id);
@@ -1843,10 +1843,10 @@
     const lane = list3.lanes.find((l) => l.id === laneId);
     if (!lane) return;
     const others = list3.lanes.filter((l) => l.id !== laneId && l.id !== DONE_LANE);
-    const done2 = list3.lanes.find((l) => l.id === DONE_LANE);
+    const done3 = list3.lanes.find((l) => l.id === DONE_LANE);
     const i = Math.max(0, Math.min(others.length, index));
     others.splice(i, 0, lane);
-    const next2 = done2 ? [...others, done2] : others;
+    const next2 = done3 ? [...others, done3] : others;
     if (next2.every((l, k) => l === list3.lanes[k])) return;
     list3.lanes = next2;
     commit();
@@ -2136,17 +2136,17 @@
     if (reminderPermission() !== "default") return Promise.resolve(reminderPermission());
     return new Promise((resolve2) => {
       let settled = false;
-      const done2 = () => {
+      const done3 = () => {
         if (!settled) {
           settled = true;
           resolve2(reminderPermission());
         }
       };
       try {
-        const p = Notification.requestPermission(done2);
-        if (p && typeof p.then === "function") p.then(done2, done2);
+        const p = Notification.requestPermission(done3);
+        if (p && typeof p.then === "function") p.then(done3, done3);
       } catch {
-        done2();
+        done3();
       }
     }).then((state3) => {
       if (state3 === "granted") checkNow();
@@ -2320,6 +2320,35 @@
     globalThis.webkit?.messageHandlers?.stackdTheme?.postMessage(setting);
     globalThis.Capacitor?.Plugins?.Keyboard?.setStyle?.({ style: theme === "dark" ? "DARK" : "LIGHT" })?.catch?.(() => {
     });
+  }
+
+  // src/launch.js
+  var FADE_MS = 300;
+  var done = false;
+  function launchDone() {
+    if (done) return;
+    done = true;
+    const cap2 = globalThis.Capacitor;
+    const splash = document.getElementById("splash");
+    if (cap2?.isNativePlatform?.()) {
+      splash?.remove();
+      try {
+        cap2.Plugins?.SplashScreen?.hide?.({ fadeOutDuration: FADE_MS })?.catch?.(() => {
+        });
+      } catch {
+      }
+      try {
+        cap2.Plugins?.StatusBar?.setStyle?.({ style: "DEFAULT" })?.catch?.(() => {
+        });
+      } catch {
+      }
+      return;
+    }
+    if (!splash) return;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      splash.classList.add("gone");
+      setTimeout(() => splash.remove(), FADE_MS + 100);
+    }));
   }
 
   // src/haptics.js
@@ -2691,11 +2720,11 @@
   }
   var bindSwipeRight = (root, o) => bindSwipe(root, 1, o);
   var bindSwipeLeft = (root, o) => bindSwipe(root, -1, o);
-  function slideTo(el, to, done2) {
+  function slideTo(el, to, done3) {
     const reduce2 = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     if (reduce2) {
       el.style.transform = to;
-      done2();
+      done3();
       return;
     }
     el.style.transition = "transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1)";
@@ -2707,7 +2736,7 @@
       if (finished) return;
       finished = true;
       el.style.transition = "";
-      done2();
+      done3();
     };
     el.addEventListener("transitionend", fin, { once: true });
     setTimeout(fin, 320);
@@ -2937,11 +2966,11 @@
     const t2 = new Date(ms);
     return `${fmtDateLong(toISO(t2))} at ${pad2(t2.getHours())}:${pad2(t2.getMinutes())}`;
   };
-  function reminderHint(d, done2) {
+  function reminderHint(d, done3) {
     const at = d.due ? reminderInstant(d.due, d.dueTime, d.reminder) : null;
     if (at === null) return "No reminder set.";
     if (at <= Date.now()) return `That reminder time (${momentLabel(at)}) has already passed.`;
-    if (done2) return "Reminders are off while the task is done. Reopen it to get this one.";
+    if (done3) return "Reminders are off while the task is done. Reopen it to get this one.";
     const when2 = `Reminder on ${momentLabel(at)}`;
     switch (reminderPermission()) {
       case "granted":
@@ -2958,7 +2987,7 @@
         return "This browser can't show reminder notifications.";
     }
   }
-  function openSchedule({ schedule, done: done2 = false, onSave, onRemove }) {
+  function openSchedule({ schedule, done: done3 = false, onSave, onRemove }) {
     const d = {
       start: schedule.start || null,
       due: schedule.due || null,
@@ -3061,7 +3090,7 @@
       for (const f of ["due", "dueTime", "recur", "reminder"]) set3(`[data-f="${f}"]`, "disabled", !d.due);
       sheet2.querySelectorAll("[data-row]").forEach((r) => r.classList.toggle("armed", r.dataset.row === armed2));
       if (invalid()) q("[data-hint]").innerHTML = '<span class="error">Start must be on or before the due date</span>';
-      else q("[data-hint]").textContent = reminderHint(d, done2);
+      else q("[data-hint]").textContent = reminderHint(d, done3);
       q("[data-sched-save]").disabled = invalid();
     }
     const paint = () => {
@@ -3125,7 +3154,7 @@
       }
       if (el.dataset.schedSave !== void 0 && !invalid()) {
         const at = d.due ? reminderInstant(d.due, d.dueTime, d.reminder) : null;
-        const willFire = at !== null && at > Date.now() && !done2;
+        const willFire = at !== null && at > Date.now() && !done3;
         if (willFire && reminderPermission() === "default") {
           requestReminderPermission().then((state3) => {
             if (state3 === "denied") toast("Notifications are blocked, so this reminder will not show");
@@ -3410,9 +3439,9 @@
       else if (/^\d$/.test(k) && pin.length < PIN_LENGTH) pin += k;
       show4();
       if (pin.length === PIN_LENGTH) {
-        const done2 = pin;
+        const done3 = pin;
         busy = true;
-        Promise.resolve(onComplete(done2)).finally(() => {
+        Promise.resolve(onComplete(done3)).finally(() => {
           busy = false;
         });
       }
@@ -3473,7 +3502,7 @@
   var TIMEOUT_MS = 2e4;
   var client = () => {
     const p = globalThis.Capacitor?.isNativePlatform?.() ? globalThis.Capacitor.getPlatform?.() : "web";
-    return p === "ios" || p === "android" ? p : "web";
+    return p === "ios" ? p : "web";
   };
   var bearer = null;
   function setBearer(t2) {
@@ -3625,9 +3654,8 @@
     if (!ok) localStorage.setItem(AGE_KEY, String(now2.getTime()));
     return ok;
   }
-  function deviceLabel(ua = globalThis.navigator?.userAgent || "", platform3 = client()) {
-    if (platform3 === "ios") return /iPad/.test(ua) ? "iPad" : "iPhone";
-    if (platform3 === "android") return "Android";
+  function deviceLabel(ua = globalThis.navigator?.userAgent || "", platform2 = client()) {
+    if (platform2 === "ios") return /iPad/.test(ua) ? "iPad" : "iPhone";
     const os = /Windows/.test(ua) ? "Windows" : /Mac OS X|Macintosh/.test(ua) ? "macOS" : /Android/.test(ua) ? "Android" : /iPhone|iPad/.test(ua) ? "iOS" : /Linux/.test(ua) ? "Linux" : "another system";
     return `Browser on ${os}`;
   }
@@ -3731,7 +3759,6 @@
     const cap2 = globalThis.Capacitor;
     return cap2?.isNativePlatform?.() ? cap2.Plugins?.AgeSignals || null : null;
   };
-  var platform = () => globalThis.Capacitor?.getPlatform?.() || "web";
   function read3(r) {
     if (!r || r.status && r.status !== "SHARED" || !r.ageRange) return null;
     const { lowerBound: lo, upperBound: hi } = r.ageRange;
@@ -3759,7 +3786,6 @@
     const p = plugin4();
     if (!p) return set2(null);
     try {
-      if (platform() === "android") return set2(read3(await p.getAgeRange()));
       const req = await p.getRegulatoryRequirements().catch(() => null);
       if (!req?.ageAssuranceRequired) return set2(answer ?? null);
       return set2(read3(await p.requestAgeRange({ ageGates: [ADULT] })));
@@ -4094,8 +4120,8 @@
     const chunks = [];
     let size = 0;
     for (; ; ) {
-      const { done: done2, value } = await reader.read();
-      if (done2) break;
+      const { done: done3, value } = await reader.read();
+      if (done3) break;
       size += value.length;
       if (size > max) {
         await reader.cancel().catch(() => {
@@ -4692,21 +4718,21 @@
     const lines2 = /\n/.test(text2) || /^\s*(?:[-*•]\s+)?\[[ xX✓]?\]/.test(text2) ? text2.split(/\r?\n/) : text2.split(/[;|]/);
     return lines2.map((raw) => {
       let s = raw.trim().replace(/^[-*•]\s+/, "");
-      let done2 = false;
+      let done3 = false;
       const box = /^\[( |x|X|✓)?\]\s*(.*)$/.exec(s);
       if (box) {
-        done2 = !!box[1] && box[1] !== " ";
+        done3 = !!box[1] && box[1] !== " ";
         s = box[2];
       } else if (/^[✓✔]\s*/.test(s)) {
-        done2 = true;
+        done3 = true;
         s = s.replace(/^[✓✔]\s*/, "");
       }
       const tail = box ? null : /^(.*\S)\s*\((done|complete|completed|checked)\)$/i.exec(s);
       if (tail) {
-        done2 = true;
+        done3 = true;
         s = tail[1];
       }
-      return { title: s.trim().slice(0, 500), done: done2 };
+      return { title: s.trim().slice(0, 500), done: done3 };
     }).filter((x) => x.title).slice(0, MAX_SUBTASKS);
   }
   var MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
@@ -4868,10 +4894,10 @@ ${str(t2.title).trim().toLowerCase()}`));
       }
       const listName = get2(row2, "list").trim();
       const choice = listName ? own(answers2.lists, listName) ? answers2.lists[listName] : defaultListChoice(listName, ctx.lanes) : null;
-      let done2 = truthy(get2(row2, "done"));
+      let done3 = truthy(get2(row2, "done"));
       let lane = fallback;
       if (choice?.kind === "done") {
-        done2 = true;
+        done3 = true;
         lane = { id: "done" };
       } else if (choice?.kind === "lane" && ctx.lanes.some((l) => l.id === choice.id)) lane = { id: choice.id };
       else if (choice?.kind === "new" && str(choice.name).trim()) {
@@ -4879,7 +4905,7 @@ ${str(t2.title).trim().toLowerCase()}`));
         const fresh = str(choice.name).trim().slice(0, 80);
         lane = existing ? { id: existing.id } : newLanes.has(fresh.toLowerCase()) || newLanes.size < MAX_NEW_LANES ? { name: fresh } : fallback;
       }
-      if (done2) lane = { id: "done" };
+      if (done3) lane = { id: "done" };
       const written = get2(row2, "key").trim().slice(0, 160);
       const key = written ? `${ctx.keyPrefix || "file"}:${written}` : "";
       const laneRef = lane.id || `new:${lane.name.toLowerCase()}`;
@@ -4916,13 +4942,13 @@ ${title.toLowerCase()}`);
         due: due?.date ?? null,
         dueTime: due ? due.time : null,
         start: start2 && (!due || start2.date <= due.date) ? start2.date : null,
-        done: done2,
+        done: done3,
         archived: archived && answers2.archived === "archive",
         lane,
         subtasks: parseChecklist(get2(row2, "checklist")),
         key: key || null
       });
-      if (done2) out.counts.done++;
+      if (done3) out.counts.done++;
       if (lane.name) newLanes.add(lane.name.toLowerCase());
       tags.forEach((t2) => labelsUsed.add(t2.toLowerCase()));
     }
@@ -6447,7 +6473,7 @@ ${title.toLowerCase()}`);
     });
     return dbPromise;
   }
-  var done = (tx) => new Promise((resolve2, reject) => {
+  var done2 = (tx) => new Promise((resolve2, reject) => {
     tx.oncomplete = () => resolve2();
     tx.onerror = () => reject(tx.error);
     tx.onabort = () => reject(tx.error);
@@ -6462,7 +6488,7 @@ ${title.toLowerCase()}`);
     const tx = db.transaction([RECS, CHUNKS], "readwrite");
     tx.objectStore(RECS).put({ key, meetingId, mimeType, durationMs: 0, sizeBytes: 0, chunks: 0, updatedAt: Date.now() });
     tx.objectStore(CHUNKS).delete(range(key));
-    await done(tx);
+    await done2(tx);
   }
   async function append(key, chunk, durationMs) {
     const db = await open();
@@ -6472,7 +6498,7 @@ ${title.toLowerCase()}`);
     if (!row2) throw new Error("recording row missing");
     tx.objectStore(CHUNKS).put({ key, i: row2.chunks, blob: chunk });
     recs.put({ ...row2, chunks: row2.chunks + 1, sizeBytes: row2.sizeBytes + chunk.size, durationMs, updatedAt: Date.now() });
-    await done(tx);
+    await done2(tx);
     return { chunks: row2.chunks + 1, sizeBytes: row2.sizeBytes + chunk.size };
   }
   async function finish2(key, durationMs) {
@@ -6480,7 +6506,7 @@ ${title.toLowerCase()}`);
     const tx = db.transaction(RECS, "readwrite");
     const row2 = await result(tx.objectStore(RECS).get(key));
     if (row2) tx.objectStore(RECS).put({ ...row2, durationMs, updatedAt: Date.now() });
-    await done(tx);
+    await done2(tx);
     return row2 ? { ...row2, durationMs } : null;
   }
   async function list2() {
@@ -6502,7 +6528,7 @@ ${title.toLowerCase()}`);
     const tx = db.transaction([RECS, CHUNKS], "readwrite");
     tx.objectStore(RECS).delete(key);
     tx.objectStore(CHUNKS).delete(range(key));
-    await done(tx);
+    await done2(tx);
   }
   async function orphans(referenced) {
     const keep2 = new Set(referenced);
@@ -6820,18 +6846,18 @@ ${title.toLowerCase()}`);
   }
 
   // src/purchases.js
-  var RC_KEYS = { ios: "appl_REPLACE_ME", android: "goog_REPLACE_ME" };
+  var RC_KEYS = { ios: "appl_REPLACE_ME" };
   var PAID_TIERS = ["plus", "pro", "max"];
   var PRODUCT_IDS = { plus: "plus_monthly", pro: "pro_monthly", max: "max_monthly" };
   var plugin5 = () => globalThis.Capacitor?.Plugins?.Purchases;
-  var platform2 = () => globalThis.Capacitor?.getPlatform?.() || "web";
-  var available3 = () => !!(globalThis.Capacitor?.isNativePlatform?.() && typeof plugin5()?.configure === "function" && RC_KEYS[platform2()] && !RC_KEYS[platform2()].includes("REPLACE_ME"));
+  var platform = () => globalThis.Capacitor?.getPlatform?.() || "web";
+  var available3 = () => !!(globalThis.Capacitor?.isNativePlatform?.() && typeof plugin5()?.configure === "function" && RC_KEYS[platform()] && !RC_KEYS[platform()].includes("REPLACE_ME"));
   var configured = false;
   var offeringsCache = null;
   async function configure(subscriberId) {
     if (!available3() || configured) return false;
     try {
-      await plugin5().configure({ apiKey: RC_KEYS[platform2()], appUserID: subscriberId });
+      await plugin5().configure({ apiKey: RC_KEYS[platform()], appUserID: subscriberId });
       configured = true;
     } catch (e) {
       console.warn("purchases: configure failed", e?.message || e);
@@ -6938,7 +6964,7 @@ ${title.toLowerCase()}`);
     return false;
   }
   var prices = {};
-  var storeName = () => ({ ios: "App Store", android: "Google Play" })[platform2()] || "App Store or Google Play";
+  var storeName = () => "App Store";
   var renewalLine = (price) => `${price} per month, renews automatically every month. Cancel any time in ${storeName()} settings.`;
   function cardHTML(tier, current4) {
     const price = prices[tier] || PLAN_PRICES[tier];
@@ -6986,7 +7012,7 @@ ${title.toLowerCase()}`);
   <div class="plan-cards">
     ${PAID_TIERS.map((t2) => cardHTML(t2, current4)).join("")}
   </div>
-  <p class="hint set-hint">${available3() ? "Monthly subscriptions renew automatically until cancelled in your store account. The allowance resets on the renewal date; unused minutes and summaries do not carry over." : "Subscribe in the Stack’d app on iPhone or Android; the plan then applies there. Monthly subscriptions renew until cancelled."}
+  <p class="hint set-hint">${available3() ? "Monthly subscriptions renew automatically until cancelled in your store account. The allowance resets on the renewal date; unused minutes and summaries do not carry over." : "Subscribe in the Stack’d app on iPhone; the plan then applies there. Monthly subscriptions renew until cancelled."}
     <a href="${TERMS_URL}" target="_blank" rel="noopener">Terms</a> · <a href="${PRIVACY_URL}" target="_blank" rel="noopener">Privacy</a></p>`;
   }
   async function refresh2(btn) {
@@ -7088,7 +7114,7 @@ ${title.toLowerCase()}`);
     </div>
     <p class="plan-intro">${esc(STEP_TEXT[step] || "")}</p>
     <div class="plan-cards">${PAID_TIERS.map((t2) => cardHTML(t2, S.plan.tier)).join("")}</div>
-    ${available3() ? "" : '<p class="hint">Subscribe in the Stack’d app on iPhone or Android.</p>'}
+    ${available3() ? "" : '<p class="hint">Subscribe in the Stack’d app on iPhone.</p>'}
     <p class="hint">Renews monthly until cancelled · <a href="${TERMS_URL}" target="_blank" rel="noopener">Terms</a> · <a href="${PRIVACY_URL}" target="_blank" rel="noopener">Privacy</a></p>
   </div>`);
     ov.querySelectorAll("[data-buy]").forEach((b) => b.addEventListener("click", async () => {
@@ -8535,7 +8561,7 @@ ${xref}
   var REMIND = { 0: "At time of due", 10: "10 minutes before", 60: "1 hour before", 1440: "1 day before", 2880: "2 days before" };
   var DONE_LANE2 = "done";
   var lanesOf2 = (list3) => Array.isArray(list3?.lanes) && list3.lanes.length ? list3.lanes : [{ id: "backlog", name: "Backlog" }, { id: "inprogress", name: "In Progress" }, { id: DONE_LANE2, name: "Done" }];
-  function selectTasks(state3, { boardIds, done: done2 = true, archived = false }) {
+  function selectTasks(state3, { boardIds, done: done3 = true, archived = false }) {
     const chosen = new Set(boardIds);
     const out = [];
     for (const list3 of state3.lists) {
@@ -8545,7 +8571,7 @@ ${xref}
         const i = lanes.indexOf(t2.lane);
         return i === -1 ? lanes.length : i;
       };
-      const tasks = state3.tasks.filter((t2) => t2.listId === list3.id && (t2.status === "active" || archived && t2.status === "archived") && (done2 || !t2.done));
+      const tasks = state3.tasks.filter((t2) => t2.listId === list3.id && (t2.status === "active" || archived && t2.status === "archived") && (done3 || !t2.done));
       tasks.sort((a, b) => rank(a) - rank(b) || (a.order ?? 0) - (b.order ?? 0) || (a.createdAt ?? 0) - (b.createdAt ?? 0));
       out.push(...tasks);
     }
@@ -9251,14 +9277,14 @@ ${xref}
   }
   async function runRestore(file) {
     try {
-      const done2 = await importFile(file, {
+      const done3 = await importFile(file, {
         confirm: async ({ counts, current: current4, recordingsLost, exportedAt }) => await choiceDialog(
           "Replace what is on this device?",
           `${exportedAt ? `The backup was made on ${when(exportedAt)} and holds` : "The backup holds"} ${countLine(counts)}. It replaces the ${countLine(current4)} on this device, which cannot be undone. Archived and deleted items are counted.${recordingsLost ? ` ${plural5(recordingsLost, "recording")} on this device will be deleted with ${recordingsLost === 1 ? "its meeting" : "their meetings"}.` : ""}`,
           [{ id: "replace", label: "Replace", danger: true }]
         ) === "replace"
       });
-      if (done2) toast("Backup restored");
+      if (done3) toast("Backup restored");
     } catch (e) {
       if (e?.code === "signed_in") rerender();
       await noticeDialog("The backup was not restored", e?.code ? e.message : "The file could not be read. Nothing was changed.");
@@ -9406,7 +9432,7 @@ ${xref}
 
   // src/ui/account.js
   var legalLinks = () => `<p class="hint set-hint">What the account stores, where and for how long: <a href="${PRIVACY_URL}" target="_blank" rel="noopener">Privacy Policy</a> · <a href="${TERMS_URL}" target="_blank" rel="noopener">Terms</a></p>`;
-  var STORE_LINKS = "Cancel a subscription in the App Store (Settings › your name › Subscriptions) or Google Play (Play Store › Payments & subscriptions) separately.";
+  var STORE_LINKS = "Cancel a subscription in the App Store (Settings › your name › Subscriptions) separately.";
   function ago(at, now2 = Date.now()) {
     const m = Math.floor((now2 - at) / 6e4);
     if (m < 1) return "just now";
@@ -9738,13 +9764,13 @@ ${xref}
   }
   function makeSession({ pauseMs: pauseMs2 = PAUSE_MS, firstWordMs = FIRST_WORD_MS, onWords, onEnd, stopEngine, now: now2 = () => Date.now(), timers = globalThis }) {
     const startedAt = now2();
-    let text2 = "", firstAt = null, how = null, stopping = false, done2 = false, timer2 = null, grace = null;
+    let text2 = "", firstAt = null, how = null, stopping = false, done3 = false, timer2 = null, grace = null;
     const clear = () => {
       if (timer2) timers.clearTimeout(timer2);
       timer2 = null;
     };
     const stop = (why) => {
-      if (done2 || stopping) return;
+      if (done3 || stopping) return;
       how = why;
       stopping = true;
       clear();
@@ -9759,8 +9785,8 @@ ${xref}
       timer2 = timers.setTimeout(() => stop(why), ms);
     };
     const finish6 = (extra = {}) => {
-      if (done2) return;
-      done2 = true;
+      if (done3) return;
+      done3 = true;
       clear();
       if (grace) timers.clearTimeout(grace);
       const end = now2();
@@ -9776,7 +9802,7 @@ ${xref}
     return {
       /** the words so far (each engine sends the whole sentence each time) */
       heard(t2) {
-        if (done2) return;
+        if (done3) return;
         const s = String(t2 ?? "").replace(/\s+/g, " ").trim();
         if (!s || s === text2) return;
         text2 = s;
@@ -9786,7 +9812,7 @@ ${xref}
       },
       tap: () => stop("tap"),
       cancel() {
-        if (!done2) {
+        if (!done3) {
           how = "cancelled";
           stop("cancelled");
           finish6({ how: "cancelled" });
@@ -9795,7 +9821,7 @@ ${xref}
       ended: () => finish6(),
       failed: (code, message) => finish6(text2 && stopping ? {} : { how: "error", code: String(code || "unknown"), message }),
       get done() {
-        return done2;
+        return done3;
       }
     };
   }
@@ -9856,9 +9882,7 @@ ${xref}
         // never anything else (decision 64)
         maxResults: 1,
         addPunctuation: false,
-        contextualStrings: [...new Set(hints2.map((h) => String(h).trim()).filter(Boolean))].slice(0, 100),
-        keepListeningMs: 6e4
-        // Android 13+: listen across pauses; the app's timer ends it
+        contextualStrings: [...new Set(hints2.map((h) => String(h).trim()).filter(Boolean))].slice(0, 100)
       });
     } catch (e) {
       session2.failed(e?.code || codeOf(e?.message), e?.message);
@@ -10581,8 +10605,8 @@ ${xref}
     if (priorityById(t2.priority)) bits.push(priorityTagHTML(t2));
     t2.tags.forEach((tag) => bits.push(`<span class="tag">#${esc(tag)}</span>`));
     if (t2.subtasks.length) {
-      const done2 = t2.subtasks.filter((s) => s.done).length;
-      bits.push(`<span class="t-sub num">${done2}/${t2.subtasks.length} subtasks</span>`);
+      const done3 = t2.subtasks.filter((s) => s.done).length;
+      bits.push(`<span class="t-sub num">${done3}/${t2.subtasks.length} subtasks</span>`);
     }
     if (hasDescription(t2)) bits.push(descMarkHTML(t2));
     return bits.length ? `<div class="t-meta">${bits.join("")}</div>` : "";
@@ -11851,7 +11875,7 @@ ${xref}
   var LOW_SPACE = 2 * EXPECTED_BYTES;
   var MIN_SPACE = 512 * 1024;
   var BARS = 48;
-  var nativeService = () => globalThis.Capacitor?.Plugins?.RecordingService;
+  var inApp = () => !!globalThis.Capacitor?.isNativePlatform?.();
   function pickMimeType() {
     if (typeof MediaRecorder === "undefined") return null;
     for (const t2 of ["audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus"]) {
@@ -11866,10 +11890,8 @@ ${xref}
   async function startRecording(m) {
     if (session || !canRecord()) return;
     const key = keyFor(m.id);
-    const svc = nativeService();
     let stream;
     try {
-      if (svc?.start) await svc.start();
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, channelCount: 1 } });
     } catch (e) {
       UI.recorderDenied = true;
@@ -11949,8 +11971,6 @@ ${xref}
     }
     cancelAnimationFrame(s.raf);
     clearInterval(s.tick);
-    nativeService()?.stop?.().catch?.(() => {
-    });
     await s.chunkQueue;
     const durationMs = s.durationMs || Date.now() - s.startedAt;
     const row2 = await finish2(s.key, durationMs);
@@ -12030,7 +12050,7 @@ ${xref}
       <span class="rec-clock num" data-clock aria-live="off">00:00 <span class="hint">/ ${fmtDuration(MAX_RECORDING_MS)}</span></span>
       <button type="button" class="stop-btn" data-stop aria-label="Stop recording" aria-pressed="true">${icon("stop", 26)}</button>
     </div>
-    <span class="hint">${nativeService() ? "Recording keeps going if the screen locks" : "Keep Stack’d open and the screen on while recording"}</span>
+    <span class="hint">${inApp() ? "Recording keeps going if the screen locks" : "Keep Stack’d open and the screen on while recording"}</span>
   </div>`;
   }
   function transcribeHTML(m) {
@@ -13146,6 +13166,17 @@ ${xref}
     ov.querySelector("[data-tile]").focus();
   }
 
+  // src/brandmark.js
+  var MARK_INK = [7, 12, 116.1, 76];
+  function markShapes(ink, paper) {
+    const layer = (points, gap) => `<polygon points="${points}" fill="${ink}"${gap ? ` style="stroke:${paper};stroke-width:5;stroke-linejoin:miter"` : ""}/>`;
+    return `<g transform="translate(-3 0)">${layer("10,70 45,52 80,70 45,88")}${layer("10,50 45,32 80,50 45,68", true)}${layer("10,30 45,12 80,30 45,48", true)}<polyline points="86,58 99,73 120,15" fill="none" style="stroke:${ink};stroke-width:13;stroke-linejoin:miter;stroke-miterlimit:6"/></g>`;
+  }
+  function markSVG({ height, ink = "currentColor", paper = "var(--mark-paper)", className = "" } = {}) {
+    const width = Math.round(height * MARK_INK[2] / MARK_INK[3] * 10) / 10;
+    return `<svg${className ? ` class="${className}"` : ""} width="${width}" height="${height}" viewBox="${MARK_INK.join(" ")}" aria-hidden="true" focusable="false">${markShapes(ink, paper)}</svg>`;
+  }
+
   // src/ui/detail.js
   function scheduleNote(t2) {
     return [
@@ -13154,13 +13185,13 @@ ${xref}
     ].filter(Boolean).join(" · ");
   }
   function subtasksHTML(t2, { readOnly = false } = {}) {
-    const done2 = t2.subtasks.filter((s) => s.done).length;
-    const pct = t2.subtasks.length ? done2 / t2.subtasks.length * 100 : 0;
+    const done3 = t2.subtasks.filter((s) => s.done).length;
+    const pct = t2.subtasks.length ? done3 / t2.subtasks.length * 100 : 0;
     return `
       <div class="card">
         <div class="subhead">
           <span class="section-title">Subtasks</span>
-          <span class="count num">${done2} / ${t2.subtasks.length}</span>
+          <span class="count num">${done3} / ${t2.subtasks.length}</span>
         </div>
         <div class="progress"><div style="width:${pct}%"></div></div>
         <div class="subrows">
@@ -13740,7 +13771,7 @@ ${xref}
     return `
   <div class="screen">
     <div class="onboarding">
-      <div class="brand"><div class="brand-mark"></div><div class="brand-name">STACK'D</div></div>
+      <div class="brand">${markSVG({ height: 12, className: "brand-mark" })}<div class="brand-name">STACK'D</div></div>
       <div class="onboarding-hero">
         <h1><span>Simplify.</span><span>Focus.</span><span class="accent">Achieve.</span></h1>
         <div class="onboarding-points">
@@ -13969,7 +14000,7 @@ ${xref}
     return `
   <div class="shell">
     <aside class="sidebar">
-      <div class="brand"><div class="brand-mark"></div><div class="brand-name">STACK'D</div></div>
+      <div class="brand">${markSVG({ height: 12, className: "brand-mark" })}<div class="brand-name">STACK'D</div></div>
       ${invitations().length ? `<div class="side-invites">${invitesHTML()}</div>` : ""}
       <span class="section-title side-label">Boards</span>
       ${activeLists().map((l) => `
@@ -14117,7 +14148,7 @@ ${xref}
   }
 
   // src/ui/approval.js
-  var store = () => globalThis.Capacitor?.getPlatform?.() === "ios" ? "Screen Time" : "Google Family Link";
+  var store = () => "Screen Time";
   function approvalHTML() {
     return `
   <main class="screen lock-screen" role="main" aria-labelledby="approval-title">
@@ -14497,7 +14528,7 @@ ${xref}
         if (open3) app.querySelectorAll(".bottom-nav [data-nav]").forEach((b) => b.classList.toggle("active", b.dataset.nav === to));
         dim.style.transition = "opacity 220ms ease";
         dim.style.opacity = open3 ? "0" : "1";
-        const done2 = () => {
+        const done3 = () => {
           app.classList.remove("is-leaving");
           if (open3 && UI.screen === "lists") {
             UI.screen = to;
@@ -14510,8 +14541,8 @@ ${xref}
           endPeek(peek);
         };
         const m = menu();
-        if (m) slideTo(m, at(open3 ? 1 : 0), done2);
-        else done2();
+        if (m) slideTo(m, at(open3 ? 1 : 0), done3);
+        else done3();
       }
     };
   }
@@ -14540,5 +14571,6 @@ ${xref}
   isDesktop.addEventListener("change", render);
   systemDark.addEventListener("change", render);
   render();
+  launchDone();
   initReminders({ openTask });
 })();

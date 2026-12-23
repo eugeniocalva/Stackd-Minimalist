@@ -32,7 +32,7 @@ on a secure-storage plugin; until then the app works signed out, as 1.5.0
 did.
 
 On top of 1.5.0's **Meetings** (record or paste a meeting, transcript,
-AI minutes and action cards, Plus / Pro / Max plans, the Android app),
+AI minutes and action cards, Plus / Pro / Max plans),
 1.4.x's Notes, search, date format and per-board lanes, 1.3.0's Settings,
 1.2.0's reminders and 1.1.0's task fields, folders, calendar and recurring
 tasks. Requirements and plan live in [`docs/prd.md`](docs/prd.md),
@@ -144,19 +144,19 @@ change, or installed clients keep the old cached shell.
 
 ## Platforms
 
-Stack'd is a **PWA** — one codebase for all three platforms:
+Stack'd is a **PWA**, one codebase for the web and the iPhone app:
 
-- **Browser (desktop/mobile)** — just open the URL.
-- **Android** — open in Chrome → menu → **Install app** (or the install
-  banner). Runs standalone with its own icon, splash, and offline support.
-- **iPhone / iPad** — open in Safari → Share → **Add to Home Screen**.
+- **Browser (desktop/mobile)**: just open the URL. Any browser that can
+  install a web app (Chrome's **Install app**, for one) runs it standalone
+  with its own icon and offline support.
+- **iPhone / iPad**: open in Safari → Share → **Add to Home Screen**.
   Runs standalone, respects the notch / home-indicator safe areas.
 
-From 1.5.0 the same code also ships as **native apps** through Capacitor:
-iOS via TestFlight / the App Store (see **iOS / App Store**) and Android
-via the Play internal testing track (see **Android / Google Play**). The
-native shells add what a browser cannot do: recording a meeting while the
-screen is locked, and in-app subscriptions.
+From 1.5.0 the same code also ships as a **native iPhone app** through
+Capacitor, via TestFlight / the App Store (see **iOS / App Store**). There is
+no Android app (PRD 1.7.0, decision 95). The native shell adds what a
+browser cannot do: recording a meeting while the screen is locked, and
+in-app subscriptions.
 
 Offline: the service worker (`sw.js`) precaches the whole app shell, fonts
 included (Inter and Manrope are self-hosted, no Google Fonts request), so the
@@ -483,12 +483,10 @@ is enough; HTTPS is required for install + service worker on real devices.
   `npm run build -- --site` tree there on every push to `main`
 - `proxy/` — the Cloudflare Worker behind the AI steps and, from 1.6.0,
   accounts, sync and shared boards on a D1 database (its own README)
-- `plugins/recording-service/` — the local Capacitor plugin that keeps a
-  recording alive on Android (foreground service); a no-op on iOS and web
-- `android/` — the Android project (committed); `ios/` is generated in CI
+- `ios/` is generated in CI (git-ignored)
 - `privacy.html`, `terms.html` — the pages the store listings link to;
   `account-deletion.html` — how to delete an account, with or without the
-  app (the page Google Play asks for)
+  app (linked from the store listing)
 - `docs/` — `prd.md`, `prd-notes.md`, `prd-meetings.md`,
   `prd-accounts.md` and `plan-accounts.md` (accounts, sync),
   `prd-improvements.md` (kanban, navigation, shared boards),
@@ -497,7 +495,8 @@ is enough; HTTPS is required for install + service worker on real devices.
 - `manifest.webmanifest` — PWA install metadata (name, colors, icons)
 - `sw.js` — service worker: precached app shell, stale-while-revalidate,
   opens the task when a reminder notification is tapped
-- `icons/` — app icons (192/512, maskable, apple-touch-icon)
+- `icons/` — the web app's icons (192/512, maskable, apple-touch-icon) and
+  the browser tab's `favicon.svg`, all made by `node scripts/brand.mjs`
 
 ## iOS / App Store
 
@@ -516,9 +515,16 @@ Layout:
 - `scripts/build-www.mjs` — copies the root web files into `www/`, the clean
   asset root Capacitor wraps. Source stays at the root so GitHub Pages keeps
   serving it directly; `www/` is generated and git-ignored.
-- `assets/` — 1024px icon + light/dark splash sources. Opaque (no alpha
-  channel), which App Store validation requires. `@capacitor/assets`
-  generates every native size from these during the build.
+- `assets/` — the 1024px icon (white mark on red, opaque: App Store
+  validation refuses an alpha channel), its iPhone Dark and Tinted versions,
+  and the launch screen (the white mark and "Stack'd" on black). All are made
+  from the one drawing in `src/brandmark.js` (PRD 1.7.0 §15):
+  `node scripts/brand.mjs` writes the icons, `node scripts/brand.mjs splash`
+  draws the launch screen in a browser (for the Manrope font) and saves it.
+  `@capacitor/assets` generates every native size from these during the
+  build, then `scripts/ios/app-icon.mjs` adds Dark and Tinted.
+  `scripts/check-brand.mjs` fails when a picture no longer matches the
+  drawing.
 - `scripts/ios/ExportOptions.plist` — App Store Connect export settings
   (cloud-managed signing, team `YA3DTZR26U`).
 - `.github/workflows/ios-testflight.yml` — **manual only** (Actions tab >
@@ -536,7 +542,7 @@ the workflow adds the two Meetings keys (`NSMicrophoneUsageDescription`,
 `UIBackgroundModes = [audio]`) with PlistBuddy after generating it. Once you
 have a Mac and need to customize `Info.plist`, entitlements, or capabilities
 by hand, drop that line from `.gitignore` and commit `ios/` instead (as
-Finance does). `android/` **is** committed (see below).
+Finance does).
 
 ### First TestFlight build
 
@@ -575,41 +581,8 @@ Every later release: run `/security-review` in Claude Code over everything
 changed since the previous release, fix what it rates high, and record the
 result under a "Security review" heading in `docs/qa-report.md`; only then
 bump `VERSION` in `sw.js`, push, run the workflow with upload ticked. The
-review is a gate for every release on every platform (web, TestFlight,
-Google Play). Don't use "Adicionar para revisão" / "Add for Review" on the
+review is a gate for every release on every platform (web and TestFlight). Don't use "Adicionar para revisão" / "Add for Review" on the
 App Store page until the store listing is ready; TestFlight doesn't need it.
-
-## Android / Google Play
-
-`android/` is committed: generated once with `npx cap add android`, then
-hand-maintained for the recording permissions in `AndroidManifest.xml`, the
-version plumbing and the upload-key signing config in `app/build.gradle`
-(both read `-P` properties from CI, and fall back to `sw.js` and an unsigned
-build locally). Icons and splash screens were generated with
-`npx @capacitor/assets generate --android` from `assets/`.
-
-`plugins/recording-service/` is a local Capacitor plugin (a `file:`
-dependency in `package.json`, so run `npm install` after cloning) that keeps
-a recording alive while the screen is locked: an Android foreground service
-with a "Recording" notification; a no-op on iOS, where the audio background
-mode does the job. `npx cap sync android` lists it with the other plugins.
-
-- **`.github/workflows/android-play.yml`** — manual only, like the iOS one.
-  It runs `npm run check`, builds `www/`, syncs the Android project, builds
-  a signed `.aab` with the version from `sw.js` and the run number as
-  `versionCode`, and inspects the bundle. With **upload** ticked it sends it
-  to the Play **internal testing** track.
-- **Secrets**: `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`,
-  `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` (the upload keystore, made
-  once with `keytool`, see the workflow header) and, for uploads,
-  `PLAY_SERVICE_ACCOUNT_JSON`.
-- **First release**: the Play Console app must exist with a first build
-  uploaded by hand before the API accepts uploads. Every run keeps its
-  signed `.aab` for 7 days under **Artifacts** on the run page, which is
-  the file for that first upload; after that, tick **upload**.
-
-To build locally instead, open `android/` in Android Studio after
-`npm run build && npx cap sync android`.
 
 ### Note on App Store review
 

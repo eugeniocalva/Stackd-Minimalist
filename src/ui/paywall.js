@@ -55,7 +55,7 @@ let prices = {};   // tier → store price string, once offerings answered
 
 /* PRD-accounts AC-11.5: the renewal terms sit directly above each button,
    not only in the paragraph under the cards. */
-const storeName = () => ({ ios: 'App Store', android: 'Google Play' }[platform()] || 'App Store or Google Play');
+const storeName = () => 'App Store';   // iPhone-only (PRD 1.7.0, decision 95)
 export const renewalLine = (price) => `${price} per month, renews automatically every month. Cancel any time in ${storeName()} settings.`;
 
 function cardHTML(tier, current) {
@@ -115,7 +115,7 @@ export function planSectionHTML() {
   </div>
   <p class="hint set-hint">${available()
     ? 'Monthly subscriptions renew automatically until cancelled in your store account. The allowance resets on the renewal date; unused minutes and summaries do not carry over.'
-    : 'Subscribe in the Stack’d app on iPhone or Android; the plan then applies there. Monthly subscriptions renew until cancelled.'}
+    : 'Subscribe in the Stack’d app on iPhone; the plan then applies there. Monthly subscriptions renew until cancelled.'}
     <a href="${TERMS_URL}" target="_blank" rel="noopener">Terms</a> · <a href="${PRIVACY_URL}" target="_blank" rel="noopener">Privacy</a></p>`;
 }
 
@@ -199,7 +199,7 @@ export function openPlanRequired({ step }) {
     </div>
     <p class="plan-intro">${esc(STEP_TEXT[step] || '')}</p>
     <div class="plan-cards">${PAID_TIERS.map((t) => cardHTML(t, S.plan.tier)).join('')}</div>
-    ${available() ? '' : '<p class="hint">Subscribe in the Stack’d app on iPhone or Android.</p>'}
+    ${available() ? '' : '<p class="hint">Subscribe in the Stack’d app on iPhone.</p>'}
     <p class="hint">Renews monthly until cancelled · <a href="${TERMS_URL}" target="_blank" rel="noopener">Terms</a> · <a href="${PRIVACY_URL}" target="_blank" rel="noopener">Privacy</a></p>
   </div>`);
   ov.querySelectorAll('[data-buy]').forEach((b) => b.addEventListener('click', async () => { await purchase(b.dataset.buy, b); if (S.plan.tier !== 'free') close(); }));

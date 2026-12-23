@@ -2,19 +2,17 @@
   "name": "stackd-minimalist",
   "version": "1.0.0",
   "private": true,
-  "description": "Stack'd — a minimalist todo PWA, wrapped with Capacitor for iOS/Android.",
+  "description": "Stack'd — a minimalist todo PWA, wrapped with Capacitor for iPhone.",
   "license": "UNLICENSED",
   "type": "module",
   "scripts": {
-    "check": "node scripts/check-age.mjs && node scripts/check-dates.mjs && node scripts/check-reminders.mjs && node scripts/check-store.mjs && node scripts/check-text.mjs && node scripts/check-transcript.mjs && node scripts/check-ai.mjs && node scripts/check-backup.mjs && node scripts/check-import.mjs && node scripts/check-export.mjs && node scripts/check-speech.mjs && node --disable-warning=ExperimentalWarning scripts/check-sync.mjs && node scripts/check-lock.mjs && node scripts/check-origins.mjs && node scripts/check-shell.mjs && node scripts/check-bundle.mjs",
+    "check": "node scripts/check-age.mjs && node scripts/check-dates.mjs && node scripts/check-reminders.mjs && node scripts/check-store.mjs && node scripts/check-text.mjs && node scripts/check-transcript.mjs && node scripts/check-ai.mjs && node scripts/check-backup.mjs && node scripts/check-import.mjs && node scripts/check-export.mjs && node scripts/check-speech.mjs && node scripts/check-voice.mjs && node scripts/check-brand.mjs && node --disable-warning=ExperimentalWarning scripts/check-sync.mjs && node scripts/check-lock.mjs && node scripts/check-origins.mjs && node scripts/check-shell.mjs && node scripts/check-bundle.mjs",
     "bundle": "node scripts/bundle.mjs",
     "build": "node scripts/build-www.mjs",
     "sync": "npm run build && cap sync",
-    "ios": "npm run build && cap sync ios && cap open ios",
-    "android": "npm run build && cap sync android && cap open android"
+    "ios": "npm run build && cap sync ios && cap open ios"
   },
   "dependencies": {
-    "@capacitor/android": "^8.5.0",
     "@capacitor/core": "^8.5.0",
     "@capacitor/filesystem": "^8.1.5",
     "@capacitor/haptics": "^8.0.2",
@@ -22,10 +20,11 @@
     "@capacitor/keyboard": "^8.0.6",
     "@capacitor/local-notifications": "^8.3.1",
     "@capacitor/share": "^8.0.3",
+    "@capacitor/splash-screen": "^8.0.3",
+    "@capacitor/status-bar": "^8.0.5",
     "@capawesome/capacitor-age-signals": "0.5.1",
     "@capgo/capacitor-speech-recognition": "8.6.0",
-    "@revenuecat/purchases-capacitor": "^13.7.4",
-    "stackd-recording-service": "file:plugins/recording-service"
+    "@revenuecat/purchases-capacitor": "^13.7.4"
   },
   "devDependencies": {
     "@capacitor/assets": "^3.0.5",

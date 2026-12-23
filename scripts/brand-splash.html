@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stack'd launch screen</title>
+<style>
+  body { margin: 0; padding: 24px; background: #1a1e21; color: #f8fafc; font: 15px/1.5 system-ui, sans-serif; }
+  canvas { width: 480px; height: 480px; display: block; margin-top: 16px; outline: 1px solid #475569; }
+</style>
+</head>
+<body>
+<p id="status">Drawing the launch screen…</p>
+<canvas id="c" width="2732" height="2732"></canvas>
+<script type="module">
+/* Opened through `node scripts/brand.mjs splash` (PRD 1.7.0 §15). Draws the
+   iPhone's launch screen: the white mark and "Stack'd" on one line, on pure
+   black (decision 90), and sends it back to the script, which writes
+   assets/splash.png and assets/splash-dark.png.
+
+   Size, as Stack'd Finance's (its tools/assets.cjs): the name's letters are
+   drawn as large as Finance's, whose lockup is 553 px wide in this 2732 px
+   square, so the letters are 104.5 px of font; the mark is 1.45 x their
+   height, 0.3 x its own height from them; the letters' ink is centred on the
+   mark's centre. iOS scales the square to the screen's height. */
+import { markShapes, MARK_INK, LOCKUP_MARK, LOCKUP_GAP } from '/src/brandmark.js';
+
+const S = 2732, FONT = 104.5;
+const status = (t) => { document.getElementById('status').textContent = t; };
+try {
+  const face = new FontFace('Manrope', 'url(/fonts/manrope-latin.woff2)', { weight: '200 800' });
+  await face.load();
+  document.fonts.add(face);
+  const c = document.getElementById('c');
+  const ctx = c.getContext('2d');
+  ctx.font = `800 ${FONT}px Manrope`;
+  ctx.letterSpacing = `${-0.02 * FONT}px`;
+  const m = ctx.measureText("Stack'd");
+  const textH = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
+  const textW = m.actualBoundingBoxLeft + m.actualBoundingBoxRight;
+  const mh = textH * LOCKUP_MARK;
+  const mw = mh * MARK_INK[2] / MARK_INK[3];
+  const gap = mh * LOCKUP_GAP;
+  const W = mw + gap + textW;
+  const x0 = (S - W) / 2, cy = S / 2;
+
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(0, 0, S, S);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${mw}" height="${mh}" viewBox="${MARK_INK.join(' ')}">${markShapes('#ffffff', '#000000')}</svg>`;
+  const img = new Image();
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  await img.decode();
+  ctx.drawImage(img, x0, cy - mh / 2, mw, mh);
+  ctx.fillStyle = '#ffffff';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillText("Stack'd", x0 + mw + gap + m.actualBoundingBoxLeft, cy + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
+
+  const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
+  const res = await fetch('/save', { method: 'POST', body: blob });
+  window.splashResult = { saved: res.ok, lockupWidth: Math.round(W), markHeight: Math.round(mh), gap: Math.round(gap) };
+  status(res.ok ? `Saved: the lockup is ${Math.round(W)} px wide (Finance's is 553), the mark ${Math.round(mh)} px high.` : `Not saved: ${await res.text()}`);
+} catch (e) {
+  window.splashResult = { saved: false, error: String(e) };
+  status(`Not drawn: ${e}`);
+}
+</script>
+</body>
+</html>

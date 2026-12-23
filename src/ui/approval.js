@@ -9,7 +9,7 @@ import { icon } from './icons.js';
 import { toast } from './primitives.js';
 import * as agesignal from '../agesignal.js';
 
-const store = () => (globalThis.Capacitor?.getPlatform?.() === 'ios' ? 'Screen Time' : 'Google Family Link');
+const store = () => 'Screen Time';   // the app is iPhone-only (PRD 1.7.0, decision 95)
 
 export function approvalHTML() {
   return `

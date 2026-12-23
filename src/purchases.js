@@ -17,7 +17,7 @@ import { PLAN_TIERS } from './store.js';
 /* RevenueCat public SDK keys: meant to ship in the client (they identify
    the app, they cannot read or charge anything). Filled in once the
    RevenueCat project exists (PRD §09 owner checklist). */
-export const RC_KEYS = { ios: 'appl_REPLACE_ME', android: 'goog_REPLACE_ME' };
+export const RC_KEYS = { ios: 'appl_REPLACE_ME' };   // iPhone-only (PRD 1.7.0, decision 95)
 export const PAID_TIERS = ['plus', 'pro', 'max'];
 export const PRODUCT_IDS = { plus: 'plus_monthly', pro: 'pro_monthly', max: 'max_monthly' };
 

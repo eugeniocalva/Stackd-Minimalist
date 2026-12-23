@@ -1,14 +1,13 @@
 /* Speech to text, on the device only (PRD 1.7.0 §14.7, decisions 64, 72,
    73 and 82). One adapter for three engines:
 
-   - 'native': the iPhone and Android apps, through Capgo's speech
+   - 'native': the iPhone app, through Capgo's speech
      recognition plugin (@capgo/capacitor-speech-recognition, pinned),
      reached as Capacitor.Plugins.SpeechRecognition like the app's other
      plugins. It is only ever started with useOnDeviceRecognition: true.
      Its source was read for 8.6.0 (§14.7): with that switch on, iOS 26
      uses SpeechAnalyzer (on the phone by design), older iOS sets
-     requiresOnDeviceRecognition or refuses, and Android uses the
-     on-device recognizer or refuses. None of them falls back to a server,
+     requiresOnDeviceRecognition or refuses. None of them falls back to a server,
      and the plugin has no network code of its own.
    - 'browser': the Web Speech API with processLocally = true (Chrome and
      Edge 139 and later), used only when the browser says English is on
@@ -146,7 +145,7 @@ async function startNative(session, hints, wire) {
   wire(() => { p.stop().catch(() => {}); }, () => { handles.forEach((h) => h?.remove?.()); try { p.forceStop?.().catch?.(() => {}); } catch {} });
   try {
     const on = async (name, fn) => { handles.push(await p.addListener(name, fn)); };
-    /* the whole sentence so far: earlier segments (Android) and the current one */
+    /* the whole sentence so far: what came before a restart, and the current part */
     await on('partialResults', (e) => session.heard(e?.accumulatedText || [e?.accumulated, e?.matches?.[0]].filter(Boolean).join(' ')));
     await on('listeningState', (e) => { if (e?.state === 'stopped' || e?.status === 'stopped') session.ended(); });
     await on('error', (e) => session.failed(e?.code, e?.message));
@@ -158,7 +157,6 @@ async function startNative(session, hints, wire) {
       maxResults: 1,
       addPunctuation: false,
       contextualStrings: [...new Set(hints.map((h) => String(h).trim()).filter(Boolean))].slice(0, 100),
-      keepListeningMs: 60000,                             // Android 13+: listen across pauses; the app's timer ends it
     });
   } catch (e) {
     session.failed(e?.code || codeOf(e?.message), e?.message);

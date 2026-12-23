@@ -88,7 +88,7 @@ and the app's Settings › Meetings & AI › Developer field points at
 
 ## RevenueCat setup (once, in its dashboard)
 
-One project with an iOS and an Android app; products `plus_monthly`,
+One project with the iOS app (Stack'd Minimalist is iPhone-only); products `plus_monthly`,
 `pro_monthly`, `max_monthly` imported from the stores; entitlements `plus`,
 `pro`, `max`, each attached to its product; one offering (current) with
 three packages identified `plus`, `pro`, `max`; the webhook pointed at

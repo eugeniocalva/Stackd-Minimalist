@@ -141,12 +141,17 @@ jobs:
       - name: Generate the iOS project
         run: npx cap add ios --packagemanager CocoaPods
 
+      # The icon and the launch screen (PRD 1.7.0 §15): assets/ holds the white
+      # mark on red and the black launch page, made by scripts/brand.mjs. The
+      # launch page is black in every mode (decision 90). Then the Dark and
+      # Tinted icons are added (decision 92), which @capacitor/assets can't make.
       - name: App icon and splash screens
         run: |
           npx @capacitor/assets generate --ios \
             --iconBackgroundColor '#ec3013' \
-            --splashBackgroundColor '#f4f7f9' \
-            --splashBackgroundColorDark '#0b0f19'
+            --splashBackgroundColor '#000000' \
+            --splashBackgroundColorDark '#000000'
+          node scripts/ios/app-icon.mjs
 
       - name: Sync web assets and plugins (pod install)
         run: npx cap sync ios
@@ -226,8 +231,6 @@ jobs:
             || { echo "::error::@capacitor/keyboard is missing from the Podfile - the add sheet would scroll under the keyboard"; exit 1; }
           grep -q "CapacitorHaptics" ios/App/Podfile \
             || { echo "::error::@capacitor/haptics is missing from the Podfile - long-press would not vibrate"; exit 1; }
-          grep -q "StackdRecordingService" ios/App/Podfile \
-            || { echo "::error::plugins/recording-service is missing from the Podfile - it is a file: dependency, run npm ci"; exit 1; }
           grep -q "CapawesomeCapacitorAgeSignals" ios/App/Podfile \
             || { echo "::error::@capawesome/capacitor-age-signals is missing from the Podfile - the store age signal would not be read"; exit 1; }
           grep -q "CapacitorFilesystem" ios/App/Podfile \
@@ -236,6 +239,10 @@ jobs:
             || { echo "::error::@capacitor/share is missing from the Podfile - backups and exports could not be saved"; exit 1; }
           grep -q "CapgoCapacitorSpeechRecognition" ios/App/Podfile \
             || { echo "::error::@capgo/capacitor-speech-recognition is missing from the Podfile - Add by voice could not hear"; exit 1; }
+          grep -q "CapacitorSplashScreen" ios/App/Podfile \
+            || { echo "::error::@capacitor/splash-screen is missing from the Podfile - the launch screen would not be held until the app is drawn"; exit 1; }
+          grep -q "CapacitorStatusBar" ios/App/Podfile \
+            || { echo "::error::@capacitor/status-bar is missing from the Podfile - the clock would stay white after the launch screen"; exit 1; }
 
       # Apple's Declared Age Range needs the com.apple.developer.declared-age-range
       # entitlement (docs/prd-age-signals.md, D-7). Signing fails if the App ID
@@ -283,6 +290,14 @@ jobs:
           /usr/libexec/PlistBuddy -c "Delete :UIBackgroundModes" "$PLIST" 2>/dev/null || true
           /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes array" "$PLIST"
           /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes:0 string audio" "$PLIST"
+
+      # The launch page is black, so the clock starts white (Finance's L5);
+      # src/launch.js gives it back to the phone when the launch screen fades.
+      - name: White clock on the launch screen
+        run: |
+          PLIST=ios/App/App/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :UIStatusBarStyle UIStatusBarStyleLightContent" "$PLIST" 2>/dev/null \
+            || /usr/libexec/PlistBuddy -c "Add :UIStatusBarStyle string UIStatusBarStyleLightContent" "$PLIST"
 
       - name: Install the API key and a build keychain
         env:
@@ -340,6 +355,9 @@ jobs:
           speech="$(/usr/libexec/PlistBuddy -c 'Print NSSpeechRecognitionUsageDescription' "$APP/Info.plist" 2>/dev/null || echo absent)"
           echo "NSSpeechRecognitionUsageDescription: $speech"
           [ "$speech" != "absent" ] || { echo "::error::NSSpeechRecognitionUsageDescription is missing - iOS would crash on the first voice add"; exit 1; }
+          bar="$(/usr/libexec/PlistBuddy -c 'Print UIStatusBarStyle' "$APP/Info.plist" 2>/dev/null || echo absent)"
+          echo "UIStatusBarStyle: $bar"
+          [ "$bar" = "UIStatusBarStyleLightContent" ] || { echo "::error::UIStatusBarStyle is not UIStatusBarStyleLightContent - the clock would be dark on the black launch screen"; exit 1; }
           [ "$bg" = "audio" ] || { echo "::error::UIBackgroundModes does not contain audio - recording would stop when the screen locks"; exit 1; }
           [ -f "$APP/public/index.html" ] && [ -f "$APP/public/src/ui/notes.js" ] \
             || { echo "::error::the web app is missing from the bundle"; exit 1; }

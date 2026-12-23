@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>Stack'd</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%23ec3013'/%3E%3C/svg%3E">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f4f7f9">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b0f19">
@@ -15,6 +15,7 @@
 <meta name="apple-mobile-web-app-title" content="Stack'd">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <script src="src/pretheme.js"></script>
+<link rel="preload" href="fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles/fonts.css">
 <link rel="stylesheet" href="styles/variables.css">
 <link rel="stylesheet" href="styles/base.css">
@@ -22,6 +23,8 @@
 <link rel="stylesheet" href="styles/screens.css">
 </head>
 <body>
+<!-- The web opening (PRD 1.7.0 §15, decision 94): src/launch.js fades it out once the app is drawn; never shown in the iPhone app (html.native-boot). The mark is src/brandmark.js's markSVG(), kept equal by scripts/check-brand.mjs. -->
+<div id="splash" aria-hidden="true"><div class="splash-lockup"><svg class="splash-mark" width="46.6" height="30.5" viewBox="7 12 116.1 76" aria-hidden="true" focusable="false"><g transform="translate(-3 0)"><polygon points="10,70 45,52 80,70 45,88" fill="currentColor"/><polygon points="10,50 45,32 80,50 45,68" fill="currentColor" style="stroke:var(--bg-base);stroke-width:5;stroke-linejoin:miter"/><polygon points="10,30 45,12 80,30 45,48" fill="currentColor" style="stroke:var(--bg-base);stroke-width:5;stroke-linejoin:miter"/><polyline points="86,58 99,73 120,15" fill="none" style="stroke:currentColor;stroke-width:13;stroke-linejoin:miter;stroke-miterlimit:6"/></g></svg><span class="splash-name">Stack'd</span></div></div>
 <div id="app"></div>
 <script type="module" src="app.js"></script>
 <script src="src/filefallback.js"></script>

@@ -9,10 +9,10 @@ import { APP_TOKEN, proxyUrl } from './store.js';
 
 export const TIMEOUT_MS = 20_000;
 
-/** 'ios' | 'android' | 'web': what the proxy is told in X-Stackd-Client. */
+/** 'ios' | 'web': what the proxy is told in X-Stackd-Client. */
 export const client = () => {
   const p = globalThis.Capacitor?.isNativePlatform?.() ? globalThis.Capacitor.getPlatform?.() : 'web';
-  return p === 'ios' || p === 'android' ? p : 'web';
+  return p === 'ios' ? p : 'web';
 };
 
 let bearer = null;

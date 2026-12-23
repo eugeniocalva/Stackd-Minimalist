@@ -9,6 +9,7 @@ import {
 } from './src/store.js';
 import { initReminders, syncReminders } from './src/notify.js';
 import { applyTheme, systemDark } from './src/theme.js';
+import { launchDone } from './src/launch.js';
 import { app } from './src/util.js';
 import {
   onboardingHTML, bindOnboarding, listsMenuHTML, bindListsMenu,
@@ -439,4 +440,5 @@ bindSwipeRight(app, {
 isDesktop.addEventListener('change', render);
 systemDark.addEventListener('change', render); // theme 'system' follows the OS live
 render();
+launchDone();   // the first screen is drawn: the launch screen fades out (PRD 1.7.0 §15)
 initReminders({ openTask });

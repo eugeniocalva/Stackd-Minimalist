@@ -24,7 +24,7 @@ export const TEMPLATES = {
   }),
   deleted: ({ at }) => ({
     subject: 'Your Stack\'d account was deleted',
-    text: `Your Stack'd account and everything synced to it were deleted on ${when(at)}.\n\nA subscription bought in the App Store or Google Play continues until you cancel it there.`,
+    text: `Your Stack'd account and everything synced to it were deleted on ${when(at)}.\n\nA subscription bought in the App Store continues until you cancel it there.`,
   }),
 };
 

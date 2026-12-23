@@ -30,7 +30,7 @@ export function applyTheme() {
        as such: forcing the resolved theme on the window would also fix the
        web view's prefers-color-scheme, and the app could no longer follow
        the phone.
-     All of it is a no-op on the web and on Android. */
+     All of it is a no-op on the web. */
   const setting = S.theme === 'light' || S.theme === 'dark' ? S.theme : 'system';
   if (toldNative === `${setting}/${theme}`) return;
   toldNative = `${setting}/${theme}`;

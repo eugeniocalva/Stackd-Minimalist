@@ -183,33 +183,33 @@ assert.equal(r.body.code, 'signed_out', 'an unknown token signs the device out')
 code = await codeFor(ANA);
 ticket = (await call('/v1/auth/verify', { body: { email: ANA, code } })).body.ticket;
 for (let i = 4; i >= 1; i--) {
-  r = await call('/v1/auth/signin', { body: { email: ANA, ticket, pin: '9999', label: 'Android' }, client: 'android' });
+  r = await call('/v1/auth/signin', { body: { email: ANA, ticket, pin: '9999', label: 'iPad' }, client: 'ios' });
   assert.deepEqual([r.body.code, r.body.left], ['pin_wrong', i]);
 }
-r = await call('/v1/auth/signin', { body: { email: ANA, ticket, pin: '9999', label: 'Android' }, client: 'android' });
+r = await call('/v1/auth/signin', { body: { email: ANA, ticket, pin: '9999', label: 'iPad' }, client: 'ios' });
 assert.deepEqual([r.status, r.body.code], [423, 'pin_locked']);
-r = await call('/v1/auth/signin', { body: { email: ANA, ticket, pin: '2580', label: 'Android' }, client: 'android' });
+r = await call('/v1/auth/signin', { body: { email: ANA, ticket, pin: '2580', label: 'iPad' }, client: 'ios' });
 assert.equal(r.body.code, 'pin_locked', 'the right PIN is refused while locked');
 r = await call('/v1/auth/pin/check', { body: { pin: '2580' }, token: anaPhone });
 assert.equal(r.body.code, 'pin_locked', 'locked on every device');
 code = await codeFor(ANA);
 r = await call('/v1/auth/verify', { body: { email: ANA, code } });
 assert.equal(r.body.pinLocked, true);
-r = await call('/v1/auth/pin/reset', { body: { email: ANA, ticket: r.body.ticket, pin: '3691', label: 'Android' }, client: 'android' });
+r = await call('/v1/auth/pin/reset', { body: { email: ANA, ticket: r.body.ticket, pin: '3691', label: 'iPad' }, client: 'ios' });
 assert.equal(r.status, 200);
-const anaAndroid = r.body.token;
+const anaIpad = r.body.token;
 assert.equal(outbox.at(-1).template, 'pin_reset');
 assert.equal((await call('/v1/account', { method: 'GET', token: anaPhone })).body.code, 'signed_out', 'a reset signs out every other device');
 assert.equal((await call('/v1/account', { method: 'GET', cookie: anaWeb, client: 'web', origin: WEB })).body.code, 'signed_out');
-assert.equal((await call('/v1/account', { method: 'GET', token: anaAndroid })).body.account.devices.length, 1);
+assert.equal((await call('/v1/account', { method: 'GET', token: anaIpad })).body.account.devices.length, 1);
 
 /* ── change, and the other device catching up (AC-03.6) ──────────────── */
 code = await codeFor(ANA);
 ticket = (await call('/v1/auth/verify', { body: { email: ANA, code } })).body.ticket;
 const anaPhone2 = (await call('/v1/auth/signin', { body: { email: ANA, ticket, pin: '3691', label: 'iPhone' } })).body.token;
-r = await call('/v1/auth/pin/change', { body: { pin: '3691', newPin: '4444' }, token: anaAndroid });
+r = await call('/v1/auth/pin/change', { body: { pin: '3691', newPin: '4444' }, token: anaIpad });
 assert.equal(r.body.code, 'pin_weak');
-r = await call('/v1/auth/pin/change', { body: { pin: '3691', newPin: '4826' }, token: anaAndroid });
+r = await call('/v1/auth/pin/change', { body: { pin: '3691', newPin: '4826' }, token: anaIpad });
 assert.equal(r.status, 200);
 assert.equal(outbox.at(-1).template, 'pin_changed');
 r = await call('/v1/sync', { body: { cursor: 0, changes: [] }, token: anaPhone2 });
@@ -234,40 +234,40 @@ assert.equal(r.status, 200);
 assert.equal(r.body.accepted, 3);
 const phoneCursor = r.body.cursor;
 assert.equal(phoneCursor, 3);
-r = await call('/v1/sync', { body: { cursor: 0, changes: [] }, token: anaAndroid });
+r = await call('/v1/sync', { body: { cursor: 0, changes: [] }, token: anaIpad });
 assert.deepEqual(r.body.changes.map((c) => c.id).sort(), ['settings', 't1', 't2'], 'the other device pulls everything');
-let androidCursor = r.body.cursor;
+let ipadCursor = r.body.cursor;
 
-r = await call('/v1/sync/summary', { method: 'GET', token: anaAndroid });
+r = await call('/v1/sync/summary', { method: 'GET', token: anaIpad });
 assert.deepEqual(r.body.counts, { list: 0, task: 2, note: 0, meeting: 0 });
 
 /* newer wins per record; older is rejected and the pull carries the winner */
 tick(1000);
-await call('/v1/sync', { body: { cursor: androidCursor, changes: [task('t1', 'Edited on Android', t)] }, token: anaAndroid });
+await call('/v1/sync', { body: { cursor: ipadCursor, changes: [task('t1', 'Edited on the iPad', t)] }, token: anaIpad });
 r = await call('/v1/sync', { body: { cursor: phoneCursor, changes: [task('t1', 'Older phone edit', t - 500)] }, token: anaPhone2 });
 assert.deepEqual(r.body.rejected, [{ kind: 'task', id: 't1', reason: 'older' }]);
-assert.equal(r.body.changes.find((c) => c.id === 't1').data.title, 'Edited on Android');
+assert.equal(r.body.changes.find((c) => c.id === 't1').data.title, 'Edited on the iPad');
 /* a clock a day ahead is clamped to the server's: it does not win forever (AC-05.6) */
 tick(1000);
 await call('/v1/sync', { body: { cursor: 0, changes: [task('t2', 'Future clock', t + 86400_000)] }, token: anaPhone2 });
 assert.equal(db.raw.prepare("SELECT changed_at FROM records WHERE id = 't2'").get().changed_at, t, 'clamped to the server clock');
 tick(1000);
-r = await call('/v1/sync', { body: { cursor: 0, changes: [task('t2', 'Fixed clock, later', t)] }, token: anaAndroid });
+r = await call('/v1/sync', { body: { cursor: 0, changes: [task('t2', 'Fixed clock, later', t)] }, token: anaIpad });
 assert.deepEqual(r.body.rejected, [], 'a later honest edit beats the clamped one');
 /* delete wins, whatever comes after (AC-05.7) */
 tick(1000);
-await call('/v1/sync', { body: { cursor: 0, changes: [{ kind: 'task', id: 't2', changedAt: t - 5000, deleted: true, data: null }] }, token: anaAndroid });
+await call('/v1/sync', { body: { cursor: 0, changes: [{ kind: 'task', id: 't2', changedAt: t - 5000, deleted: true, data: null }] }, token: anaIpad });
 tick(1000);
 r = await call('/v1/sync', { body: { cursor: 0, changes: [task('t2', 'Resurrected', t + 10)] }, token: anaPhone2 });
 assert.deepEqual(r.body.rejected, [{ kind: 'task', id: 't2', reason: 'deleted' }]);
 assert.equal(r.body.changes.find((c) => c.id === 't2').deleted, true);
-assert.equal((await call('/v1/sync/summary', { method: 'GET', token: anaAndroid })).body.counts.task, 1);
+assert.equal((await call('/v1/sync/summary', { method: 'GET', token: anaIpad })).body.counts.task, 1);
 /* paging */
 {
   const many = Array.from({ length: 200 }, (_, i) => task(`m${i}`, `Bulk ${i}`, t));
-  await call('/v1/sync', { body: { cursor: 0, changes: many }, token: anaAndroid });
-  await call('/v1/sync', { body: { cursor: 0, changes: many.map((c) => ({ ...c, id: `n${c.id}`, data: { ...c.data, id: `n${c.id}` } })) }, token: anaAndroid });
-  await call('/v1/sync', { body: { cursor: 0, changes: many.map((c) => ({ ...c, id: `o${c.id}`, data: { ...c.data, id: `o${c.id}` } })) }, token: anaAndroid });
+  await call('/v1/sync', { body: { cursor: 0, changes: many }, token: anaIpad });
+  await call('/v1/sync', { body: { cursor: 0, changes: many.map((c) => ({ ...c, id: `n${c.id}`, data: { ...c.data, id: `n${c.id}` } })) }, token: anaIpad });
+  await call('/v1/sync', { body: { cursor: 0, changes: many.map((c) => ({ ...c, id: `o${c.id}`, data: { ...c.data, id: `o${c.id}` } })) }, token: anaIpad });
   let cur = 0, pages = 0, seen = 0;
   for (;;) {
     r = await call('/v1/sync', { body: { cursor: cur, changes: [] }, token: anaPhone2 });
@@ -276,10 +276,10 @@ assert.equal((await call('/v1/sync/summary', { method: 'GET', token: anaAndroid 
   }
   assert.ok(pages >= 2, 'more than 500 changes come in pages');
   assert.equal(seen, db.raw.prepare('SELECT COUNT(*) AS n FROM records WHERE user_id = ?').get(anaId).n);
-  r = await call('/v1/sync', { body: { cursor: 0, changes: [...many, task('x', 'one too many', t)] }, token: anaAndroid });
+  r = await call('/v1/sync', { body: { cursor: 0, changes: [...many, task('x', 'one too many', t)] }, token: anaIpad });
   assert.equal(r.body.code, 'too_large', 'at most 200 changes a request');
 }
-r = await call('/v1/sync', { body: { cursor: 0, changes: [{ kind: 'task', id: 'q', changedAt: t, deleted: false, data: { id: 'q', blob: 'x'.repeat(1_000_001) } }] }, token: anaAndroid });
+r = await call('/v1/sync', { body: { cursor: 0, changes: [{ kind: 'task', id: 'q', changedAt: t, deleted: false, data: { id: 'q', blob: 'x'.repeat(1_000_001) } }] }, token: anaIpad });
 assert.ok(['too_large', 'quota'].includes(r.body.code), 'one huge record is refused');
 
 /* isolation (AC-05.10): another account with the same ids sees only its own */
@@ -288,8 +288,8 @@ ticket = (await call('/v1/auth/verify', { body: { email: BEN, code } })).body.ti
 const ben = (await call('/v1/auth/register', { body: reg(BEN, ticket, '7531') })).body.token;
 r = await call('/v1/sync', { body: { cursor: 0, changes: [task('t1', "Ben's own t1", t)] }, token: ben });
 assert.deepEqual(r.body.changes.map((c) => c.data.title), ["Ben's own t1"]);
-r = await call('/v1/sync', { body: { cursor: 0, changes: [] }, token: anaAndroid, headers: { 'X-Stackd-Subscriber': 'whoever0001' } });
-assert.equal(r.body.changes.find((c) => c.id === 't1').data.title, 'Edited on Android', "Ben's write did not touch Ana's t1");
+r = await call('/v1/sync', { body: { cursor: 0, changes: [] }, token: anaIpad, headers: { 'X-Stackd-Subscriber': 'whoever0001' } });
+assert.equal(r.body.changes.find((c) => c.id === 't1').data.title, 'Edited on the iPad', "Ben's write did not touch Ana's t1");
 
 /* new documents ask again (AC-02.8) */
 env.TERMS_VERSION = '2027-01-01';
@@ -329,9 +329,9 @@ r = await call('/v1/allowance', { method: 'GET', headers: { 'X-Stackd-Subscriber
 assert.equal(r.body.allowance.tier, 'free', 'signed-out devices keep the 1.5.0 path (AC-08.4)');
 
 /* ── sign out (AC-04.4) ──────────────────────────────────────────────── */
-r = await call('/v1/account', { method: 'GET', token: anaAndroid });
+r = await call('/v1/account', { method: 'GET', token: anaIpad });
 const phoneRow = r.body.account.devices.find((d) => !d.current);
-assert.equal((await call('/v1/account/signout', { body: { sessionId: phoneRow.id }, token: anaAndroid })).status, 204);
+assert.equal((await call('/v1/account/signout', { body: { sessionId: phoneRow.id }, token: anaIpad })).status, 204);
 assert.equal((await call('/v1/account', { method: 'GET', token: anaPhone2 })).body.code, 'signed_out');
 assert.equal((await call('/v1/account/signout', { body: { sessionId: phoneRow.id }, token: ben })).status, 204);
 assert.equal((await call('/v1/account', { method: 'GET', token: ben })).status, 200, 'another account\'s session id signs Ben out of nothing but himself');

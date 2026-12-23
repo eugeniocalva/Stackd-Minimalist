@@ -50,3 +50,20 @@ h1, h2, h3 { font-family: var(--font-family-display); font-weight: 700; letter-s
     transition-duration: 0.01ms !important;
   }
 }
+
+/* The web opening (PRD 1.7.0 §15, decision 94), as Stack'd Finance's web
+   version: the mark and "Stack'd" on one line, on the app's own page colour,
+   faded out by src/launch.js once the app is drawn. The mark is 1.45 x the
+   letters (0.75 of the font size) and 0.3 x itself away from them, the
+   lockup rule of Finance's launch screen. Inside the iPhone app the phone's
+   own launch screen is held instead, so this never paints there. */
+#splash {
+  position: fixed; inset: 0; z-index: 10000;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--bg-base); color: var(--text-primary);
+  transition: opacity 300ms ease;
+}
+#splash.gone { opacity: 0; pointer-events: none; }
+html.native-boot #splash { display: none; }
+.splash-lockup { display: flex; align-items: center; gap: 9px; }
+.splash-name { font-family: var(--font-family-display); font-weight: 800; font-size: 28px; line-height: 1; letter-spacing: -0.02em; }

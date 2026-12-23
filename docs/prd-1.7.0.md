@@ -4,7 +4,8 @@ Status: **in progress, 2026-11-29.** Phases 1 to 7 are done and
 agreed; phase 8 (the release) is under way, with the accounts setup on hold
 at the owner's request. On 2026-11-29 the owner added part E, Add by voice
 (§14): a draft, nothing built, phases 9 to 12, done before phase 8 ends.
-Eighty-seven decisions taken by the owner (§02). The decisions
+Ninety-five decisions taken by the owner (§02). On 2026-12-23 the owner
+added part F, a new logo and a Finance-style opening (§15). The decisions
 still to take are listed by phase in §11 and are
 asked when their phase starts; each answer is recorded in §02. Branch:
 `release/1.7.0`, cut from `release/1.6.0` at `602b94c`.
@@ -25,6 +26,7 @@ the exported files) are done by the owner on one TestFlight build at the end.
 | C | Tasks get a description | Medium |
 | D | Settings › Data: Import and export, Backup, Remembered imports | Large |
 | E | Add by voice: say a sentence to add a task, a note or a board, to change a task, or to delete one. On the device, offline (§14) | Large |
+| F | A new logo in Stack'd Finance's style, and Finance's opening: the logo and name held until the app is ready, then a fade (§15) | Medium |
 
 ## 02. Decisions taken (owner, 2026-11-26)
 
@@ -101,7 +103,7 @@ the exported files) are done by the owner on one TestFlight build at the end.
 | 69 | Price | Free for everyone, signed in or not, with no allowance |
 | 70 | "A board about …" | Boards keep a name and columns only. The "about" part is not supported for boards in 1.7.0 |
 | 71 | Which devices matter for voice | All: the iPhone app, the website on a computer, and Android |
-| 72 | Android | Written now, with the iPhone part. Tried on a phone when the Android app is taken up again; 1.7.0 does not wait for it |
+| 72 | Android | Written now, with the iPhone part. Tried on a phone when the Android app is taken up again; 1.7.0 does not wait for it. **Replaced by decision 95: there is no Android app** |
 | 73 | The plugin for speech on the phones | One from outside (Capgo's speech recognition plugin, for Capacitor 8, iPhone and Android), at one exact version, its source read first to be sure it never falls back to a server. If it cannot promise that, a plugin is written here instead and the owner is told |
 | 74 | "A note about X" | Title, then text: "a note about the dentist: ask for the x-ray" gives the title "The dentist" and the text "Ask for the x-ray". With nothing after it, X is the title and the text is empty |
 | 75 | More parts of a task by voice | A time, repeating, labels and a reminder, as well as board, column, priority and date |
@@ -117,6 +119,14 @@ the exported files) are done by the owner on one TestFlight build at the end.
 | 85 | The name, now that voice also changes and deletes | Stays "Add by voice" |
 | 86 | After saving | The panel closes, with the Undo message at the bottom |
 | 87 | A long press on "+" | Goes straight to listening, without the menu. The "What can I say?" list mentions it |
+| 88 | The new logo's mark | Asked on 2026-12-23 from four options drawn in Finance's style, in the canvas "Stack'd Minimalist logo and opening": **A, layers and a check**. Finance's three layers, with a check rising where Finance has its arrow |
+| 89 | The app icon's colours | **White on red** (#ec3013, Minimalist's brand red today). Both apps are labelled Stack'd on the home screen; the colour tells them apart |
+| 90 | The page behind the logo at launch | **Black, like Finance**: the white logo and name on pure black, in every mode |
+| 91 | The name beside the logo at launch | **Stack'd**, as Finance's lockup and the label under the icon |
+| 92 | iPhone Dark and Tinted icons | **Yes, like Finance**: Dark is the red mark on iPhone's own dark background, Tinted a grey mark the phone recolours |
+| 93 | The mark inside the app (top bar, sidebar) | **The new mark, in red**, about 18 px wide, beside STACK'D, in place of the red square |
+| 94 | The web version's opening | **Like Finance's web version**: the lockup on the app's own background (dark on light in Light theme, white on dark in Dark theme), then a 0.3 s fade |
+| 95 | Android | **Removed completely: Stack'd Minimalist is an iPhone-only app** (asked about the Android icon on 2026-12-23). The Android project, its workflow, its dependency and the Android-only code paths go. Replaces "Android on hold" and decision 72 |
 
 ---
 
@@ -733,7 +743,7 @@ Each phase: options shown → owner agrees → built → shown → owner agrees.
 | 7 | D: Export, six formats. **Done and agreed** (decisions 52 to 56) | The pages, and one file of each format to open |
 | 8 | iPhone saving, QA, security review, version, release notes. QA includes: no switched-off button and no "being built" line left in the Import and export sheet (done in phase 7). **Under way** (decisions 57 to 60): saving in the native apps and the legal pages are done; TestFlight build 20 (1.5.0) is uploaded for the phone test; Brevo is in the server (decision 61), waiting for the owner's Brevo account, DNS and key; then turning accounts on, the security review, version 1.7.0 and the release notes | TestFlight build |
 | 9 | E: speech on the iPhone, tried first because it is the least certain part. **Built, waiting for a TestFlight build**: the plugin's source is read (§14.7), `src/speech.js` and its check are in, and Settings has a temporary "Voice test" row. The plugin's source is read first (decision 73). Then a bare test page that shows the words heard, with a switch for the pause (0.5, 1, 1.5 s), on a TestFlight build | The owner speaks ten sentences on the phone, says what came out and picks the pause |
-| 10 | E: reading the sentence. Adding a task, a note, a board (§14.4), finding names (§14.5), dates | A table of sentences and what each one becomes; the owner adds their own sentences |
+| 10 | E: reading the sentence. Adding a task, a note, a board (§14.4), finding names (§14.5), dates. **Built, shown for agreement**: `src/voice/` (match, when, parse), 63 sentences in `scripts/voice-cases.mjs` asserted by `check-voice` and written out in `docs/voice-sentences.md` | A table of sentences and what each one becomes; the owner adds their own sentences |
 | 11 | E: the tile, the listening panel, the card (§14.3, §14.6) | Mock-ups with options, then the working screens, typed and spoken |
 | 12 | E: changes and delete (§14.4), the privacy page, QA | The working screens; a TestFlight build |
 
@@ -1035,3 +1045,94 @@ What would bring it to 100%:
 | Outside code with the microphone | One exact version, its source read before use, the on-device switch always on, and the security review |
 | Android written but not tried | Said in the release notes; tried when the Android app returns (decision 72) |
 | A long press on "+" starts listening by accident | The buzz and the panel make it plain; closing it saves nothing |
+
+---
+
+## 15. F — Logo and opening (decisions 88 to 91)
+
+Asked for on 2026-12-23: a logo for Stack'd Minimalist inspired by Stack'd
+Finance, and the same opening as Finance. (The plant-themed logo the request
+also named is Stack'd Flora's, made in Flora's own project.)
+
+### 15.1 What Finance does (read in its project on 2026-12-23)
+
+- **Icon** (Finance 1.4.0, AI): black logo on white, the logo's ink 58% of
+  the tile's width; iPhone Light, Dark (see-through) and Tinted versions;
+  Android adaptive and Themed layers.
+- **Opening** (Finance 1.4.0, LS): the one-line lockup, logo left of
+  "Stack'd", white on pure black in every mode. The logo is 1.45 × the
+  name's letters high, 0.3 × its own height from them, and the lockup is 44%
+  of an iPhone 16 Pro's width. The phone's launch screen shows it at once;
+  the splash plugin holds it until the app has drawn its first screen, then
+  fades it in 0.3 s. The clock is white while it shows. No other motion.
+
+### 15.2 Agreed
+
+| Part | Choice |
+|---|---|
+| Mark | A: Finance's three layers, and a check rising where Finance has its arrow (decision 88) |
+| Icon | White mark on red, the ink 58% of the tile, as Finance's (decision 89) |
+| Launch page | Pure black, the white lockup, every mode (decision 90) |
+| Name | "Stack'd" (decision 91) |
+| Motion | As Finance: the still lockup, held until ready, then a 0.3 s fade. A version where the layers stack in was shown in the canvas and not chosen |
+| Clock | White while the black launch page shows, then as the phone has it: Finance's L5 |
+| Dark, Tinted | Yes (decision 92) |
+| Inside the app | The new mark in red beside STACK'D (decision 93) |
+| Web | Finance's web opening, on the app's own light or dark background (decision 94) |
+| Android | None: the app is iPhone-only (decision 95) |
+
+
+### 15.3 As built (2026-12-23), waiting for the owner's look
+
+- **One drawing**, `src/brandmark.js`: Finance's layers at Finance's size, the
+  check where Finance has its arrow, the whole moved 3 left so the ink is
+  centred (it is 61% of the tile's width; Finance's arrow makes 58%).
+- **Icons**, `node scripts/brand.mjs`: `assets/icon.png` (white on red, 1024 px,
+  no alpha), `assets/icon-dark.png` (the red mark, see-through gaps),
+  `assets/icon-tinted.png` (white on black, grey, opaque, as Finance's), and
+  the web's `icons/` (apple-touch, 192, 512, maskable, `favicon.svg`). The
+  TestFlight build adds Dark and Tinted to the icon set with
+  `scripts/ios/app-icon.mjs`, in the format of Finance's `Contents.json`.
+- **Launch screen**, `node scripts/brand.mjs splash` (drawn in a browser, for
+  the Manrope font): `assets/splash.png` and `splash-dark.png`, the same black
+  2732 px square, the lockup 568 px wide (Finance's 553, with the same letter
+  size; the check is a little wider than the arrow).
+- **Held, then a fade**: `@capacitor/splash-screen` 8 (`launchAutoHide: false`,
+  black); `src/launch.js` hides it with a 0.3 s fade right after the first
+  `render()` in `app.js`. `src/pretheme.js` marks the iPhone app
+  (`html.native-boot`) and takes everything away after 8 s if the app never
+  gets there.
+- **White clock**: `UIStatusBarStyleLightContent` in `Info.plist` (the
+  TestFlight build), back to the phone's own with `@capacitor/status-bar` 8
+  when the launch screen fades.
+- **Web**: `#splash` in `index.html`, the same lockup on the app's own page
+  colour, faded by `src/launch.js`; Manrope preloaded; the tab icon is
+  `icons/favicon.svg`.
+- **Inside the app**: the red mark beside STACK'D in onboarding and the
+  sidebar, its gaps in the colour behind it.
+- **Checks**: `scripts/check-brand.mjs` in `npm run check` makes every icon
+  again from the drawing and compares, and checks the launch image and the
+  wiring in the app, the page and the build.
+- **Seen here**: the icons and the launch image; the web opening in Light and
+  Dark and the mark in onboarding and the sidebar, in the test browser. **On
+  the phone only** (next TestFlight build): the icon in Light, Dark and
+  Tinted, the held launch screen, the white clock and the fade.
+
+### 15.4 Android removed (decision 95)
+
+Gone: `android/` (77 files), `.github/workflows/android-play.yml`, the
+`@capacitor/android` dependency and `npm run android`, and the local
+`plugins/recording-service/` (an Android foreground service that did nothing
+on iOS, where the audio background mode keeps a recording going; the
+recorder now tells that from being in the iPhone app). The Android-only code
+paths went with them: the Play age reading in `src/agesignal.js`, Google
+Family Link, the Google Play purchase key and store names, the Android
+device label. The terms, the privacy page, the account-deletion page and the
+account-deleted email name only the App Store. The server no longer takes an
+Android client or the two origins only the Android app sent
+(`https://localhost`, `http://localhost`); this takes effect at its next
+deploy. Kept: the website still opens in any browser, Android phones
+included, and the older documents (`docs/prd-*.md`, `docs/architecture.md`)
+stay as the record of what was decided then. Outside the repository, for the
+owner: the four `ANDROID_*` and any `PLAY_SERVICE_ACCOUNT_JSON` secrets in
+GitHub, a Play Console app if one was made, and the Android app in RevenueCat.

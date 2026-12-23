@@ -140,7 +140,7 @@ assert.deepEqual(pushes, [0], 'an unchanged device sends no change');
 const B = async (path, body, token) => {
   const res = await worker.fetch(new Request(`https://proxy.test${path}`, {
     method: body === undefined ? 'GET' : 'POST',
-    headers: { 'X-Stackd-App': store.APP_TOKEN, 'X-Stackd-Client': 'android', 'CF-Connecting-IP': '198.51.100.2', 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    headers: { 'X-Stackd-App': store.APP_TOKEN, 'X-Stackd-Client': 'ios', 'CF-Connecting-IP': '198.51.100.2', 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),
   }), env);
   return res.status === 204 ? null : res.json();
@@ -148,7 +148,7 @@ const B = async (path, body, token) => {
 const now0 = Date.now();
 await B('/v1/auth/start', { email: EMAIL });
 const tb = (await B('/v1/auth/verify', { email: EMAIL, code: code(EMAIL) })).ticket;
-const bTok = (await B('/v1/auth/signin', { email: EMAIL, ticket: tb, pin: '2580', label: 'Android' })).token;
+const bTok = (await B('/v1/auth/signin', { email: EMAIL, ticket: tb, pin: '2580', label: 'iPad' })).token;
 let pull = await B('/v1/sync', { cursor: 0, changes: [] }, bTok);
 const bTask = pull.changes.find((x) => x.kind === 'task' && x.data.title === 'Call the dentist');
 assert.ok(bTask, 'device B has the tasks');
@@ -273,7 +273,7 @@ assert.equal(sync.mergePlan(local, { counts: (await B('/v1/sync/summary', undefi
   const OTHER = 'pal@example.com';
   await B('/v1/auth/start', { email: OTHER });
   const tp = (await B('/v1/auth/verify', { email: OTHER, code: code(OTHER) })).ticket;
-  const pal = (await B('/v1/auth/register', { email: OTHER, ticket: tp, pin: '7531', adult: true, termsVersion: legal.TERMS_VERSION, privacyVersion: legal.PRIVACY_VERSION, label: 'Android' })).token;
+  const pal = (await B('/v1/auth/register', { email: OTHER, ticket: tp, pin: '7531', adult: true, termsVersion: legal.TERMS_VERSION, privacyVersion: legal.PRIVACY_VERSION, label: 'iPad' })).token;
 
   assert.deepEqual(share.parseEmails('a@x.io, not-mail'), { error: '“not-mail” is not an email address.' });
   assert.deepEqual(share.parseEmails('A@x.io\nb@y.io; a@x.io').emails, ['a@x.io', 'b@y.io']);
@@ -314,7 +314,7 @@ assert.equal(sync.mergePlan(local, { counts: (await B('/v1/sync/summary', undefi
   assert.deepEqual(sync.shared().invites.map((i) => i.boardName), ['Pal board']);
   await share.answer(sync.shared().invites[0].id, true);
   assert.equal(store.listById(PAL)?.share?.role, 'member', 'the board is here, shared');
-  const delRes = await worker.fetch(new Request(`https://proxy.test/v1/spaces/${PAL}`, { method: 'DELETE', headers: { 'X-Stackd-App': store.APP_TOKEN, 'X-Stackd-Client': 'android', Authorization: `Bearer ${pal}` } }), env);
+  const delRes = await worker.fetch(new Request(`https://proxy.test/v1/spaces/${PAL}`, { method: 'DELETE', headers: { 'X-Stackd-App': store.APP_TOKEN, 'X-Stackd-Client': 'ios', Authorization: `Bearer ${pal}` } }), env);
   assert.equal(delRes.status, 200);
   await sync.now();
   assert.equal(store.listById(PAL), undefined, 'gone from this device when its owner deletes it');
@@ -343,7 +343,7 @@ assert.equal(sync.mergePlan(local, { counts: (await B('/v1/sync/summary', undefi
     pushes = [];
     await sync.now();
     assert.ok(pushes.at(-1) === 0, 'nothing echoes back once they land');
-    await worker.fetch(new Request(`https://proxy.test/v1/spaces/${LATE}`, { method: 'DELETE', headers: { 'X-Stackd-App': store.APP_TOKEN, 'X-Stackd-Client': 'android', Authorization: `Bearer ${pal}` } }), env);
+    await worker.fetch(new Request(`https://proxy.test/v1/spaces/${LATE}`, { method: 'DELETE', headers: { 'X-Stackd-App': store.APP_TOKEN, 'X-Stackd-Client': 'ios', Authorization: `Bearer ${pal}` } }), env);
     await sync.now();
     gone.length = 0;
   }

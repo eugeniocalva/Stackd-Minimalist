@@ -21,7 +21,7 @@ import { APP_HOST, DELETION_URL, PRIVACY_URL, TERMS_URL } from '../legal.js';
 /* the same policy the disclosure links to (PRD-accounts AC-11.4) */
 const legalLinks = () => `<p class="hint set-hint">What the account stores, where and for how long: <a href="${PRIVACY_URL}" target="_blank" rel="noopener">Privacy Policy</a> · <a href="${TERMS_URL}" target="_blank" rel="noopener">Terms</a></p>`;
 
-const STORE_LINKS = 'Cancel a subscription in the App Store (Settings › your name › Subscriptions) or Google Play (Play Store › Payments & subscriptions) separately.';
+const STORE_LINKS = 'Cancel a subscription in the App Store (Settings › your name › Subscriptions) separately.';
 
 /** "just now", "12 min ago", then the app's own relative dates (AC-05.8). */
 export function ago(at, now = Date.now()) {

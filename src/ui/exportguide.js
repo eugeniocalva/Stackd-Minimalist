@@ -3,7 +3,7 @@
    on the device and handed over (src/files.js). It changes nothing.
 
    The choices live here while the pages are open, and are kept for the
-   next export until the app is closed. In the iPhone and Android apps the
+   next export until the app is closed. In the iPhone app the
    file goes to the system's share sheet (src/files.js). Every name on these pages is the
    person's own, but a board or a label may have come from an imported
    file: all of it is escaped. */

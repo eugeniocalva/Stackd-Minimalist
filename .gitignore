@@ -16,6 +16,5 @@ www/
 
 # iOS project — generated in CI by `npx cap add ios`. Once you have a Mac and
 # want to customize Info.plist / entitlements by hand, delete this line and
-# commit the ios/ folder instead. android/ IS committed (1.5.0): its manifest
-# and gradle files are hand-maintained for the recording foreground service.
+# commit the ios/ folder instead. There is no Android app (PRD 1.7.0, decision 95).
 /ios/

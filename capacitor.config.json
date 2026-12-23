@@ -6,6 +6,12 @@
     "Keyboard": {
       "resize": "native",
       "resizeOnFullScreen": true
+    },
+    "SplashScreen": {
+      "launchAutoHide": false,
+      "launchShowDuration": 30000,
+      "backgroundColor": "#000000",
+      "showSpinner": false
     }
   }
 }

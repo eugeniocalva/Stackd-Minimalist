@@ -6,7 +6,7 @@
    cannot know what the browser, or the person, then does with it: so the
    result says "handed", never "saved".
 
-   In the iPhone and Android apps a download link does nothing. There the
+   In the iPhone app a download link does nothing. There the
    file is written to the app's cache with the Filesystem plugin and handed
    to the system's share sheet with the Share plugin (decision 13): Save to
    Files, Mail, AirDrop, another app. Closing the sheet without choosing is

@@ -27,6 +27,7 @@ function accountLine() {
 const dotHTML = () => (syncDot() ? '<span class="sync-dot" aria-label="Changes waiting to sync"></span>' : '');
 import { esc, app } from '../util.js';
 import { icon } from './icons.js';
+import { markSVG } from '../brandmark.js';
 import {
   viewbarHTML, kanbanHTML, desktopTableHTML,
   bindViewbar, bindChecks, bindKanban, bindRowGestures, bindReorder, taskReorder, bindScrollShadow, boardKey,
@@ -81,7 +82,7 @@ export function onboardingHTML() {
   return `
   <div class="screen">
     <div class="onboarding">
-      <div class="brand"><div class="brand-mark"></div><div class="brand-name">STACK'D</div></div>
+      <div class="brand">${markSVG({ height: 12, className: 'brand-mark' })}<div class="brand-name">STACK'D</div></div>
       <div class="onboarding-hero">
         <h1><span>Simplify.</span><span>Focus.</span><span class="accent">Achieve.</span></h1>
         <div class="onboarding-points">
@@ -325,7 +326,7 @@ export function desktopHTML() {
   return `
   <div class="shell">
     <aside class="sidebar">
-      <div class="brand"><div class="brand-mark"></div><div class="brand-name">STACK'D</div></div>
+      <div class="brand">${markSVG({ height: 12, className: 'brand-mark' })}<div class="brand-name">STACK'D</div></div>
       ${invitations().length ? `<div class="side-invites">${invitesHTML()}</div>` : ''}
       <span class="section-title side-label">Boards</span>
       ${activeLists().map((l) => `

@@ -132,8 +132,9 @@ for (const page of present(['index.html', 'privacy.html', 'terms.html', 'account
 /* the proxy answers the new address */
 const allowedOrigins = ((read('proxy/wrangler.toml').match(/^ALLOWED_ORIGINS = "([^"]*)"/m) || [])[1] || '').split(',');
 if (!allowedOrigins.includes(APP_ORIGIN)) problems.push(`proxy/wrangler.toml: ALLOWED_ORIGINS does not include ${APP_ORIGIN}`);
-/* the shells: iOS sends capacitor://localhost, Android (Capacitor 6+) https://localhost */
-for (const o of ['capacitor://localhost', 'https://localhost']) if (!allowedOrigins.includes(o)) problems.push(`proxy/wrangler.toml: ALLOWED_ORIGINS does not include ${o} (the apps)`);
+/* the iPhone app sends capacitor://localhost; there is no Android app (PRD 1.7.0, decision 95), so https://localhost and http://localhost stay out */
+if (!allowedOrigins.includes('capacitor://localhost')) problems.push('proxy/wrangler.toml: ALLOWED_ORIGINS does not include capacitor://localhost (the iPhone app)');
+for (const o of ['https://localhost', 'http://localhost']) if (allowedOrigins.includes(o)) problems.push(`proxy/wrangler.toml: ALLOWED_ORIGINS still lets in ${o}, which only the Android app sent`);
 /* development servers belong in wrangler.dev.toml, never in the deployed list */
 for (const o of allowedOrigins) if (/^https?:\/\/(localhost|127\.0\.0\.1):\d+$/.test(o.trim())) problems.push(`proxy/wrangler.toml: ALLOWED_ORIGINS lists the development origin ${o.trim()}`);
 

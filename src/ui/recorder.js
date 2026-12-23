@@ -4,9 +4,9 @@
    five-second timeslice writes chunks to IndexedDB as they arrive
    (media.js), so an app kill keeps what was captured. One recording
    session at a time, app-wide, kept in this module so a re-render of the
-   screen re-attaches to it instead of losing it. On Android the local
-   recording-service plugin keeps the process in the foreground; on iOS the
-   audio background mode does (AC-04.3). */
+   screen re-attaches to it instead of losing it. In the iPhone app the
+   audio background mode keeps it going while the screen is locked (AC-04.3;
+   Info.plist, set by the TestFlight build). */
 
 import {
   S, UI, MAX_RECORDING_MS, meetingById, setRecording, replaceRecording, markConsented, markDisclosed, rerender,
@@ -27,7 +27,7 @@ const LOW_SPACE = 2 * EXPECTED_BYTES;        // warn below this (AC-04.7)
 const MIN_SPACE = 512 * 1024;                // refuse below this
 const BARS = 48;
 
-const nativeService = () => globalThis.Capacitor?.Plugins?.RecordingService;
+const inApp = () => !!globalThis.Capacitor?.isNativePlatform?.();
 
 /** The MIME type this browser records: AAC in Safari and the iOS shell, Opus elsewhere. */
 export function pickMimeType() {
@@ -48,10 +48,8 @@ export const recordingMeetingId = () => session?.meetingId || null;
 async function startRecording(m) {
   if (session || !canRecord()) return;
   const key = media.keyFor(m.id);
-  const svc = nativeService();
   let stream;
   try {
-    if (svc?.start) await svc.start();                 // Android: permission + foreground service
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, channelCount: 1 } });
   } catch (e) {
     UI.recorderDenied = true; rerender();
@@ -107,7 +105,6 @@ async function finish() {
   s.stream.getTracks().forEach((t) => t.stop());
   try { await s.ctx.close(); } catch { /* already closed */ }
   cancelAnimationFrame(s.raf); clearInterval(s.tick);
-  nativeService()?.stop?.().catch?.(() => {});
   await s.chunkQueue;
   const durationMs = s.durationMs || (Date.now() - s.startedAt);
   const row = await media.finish(s.key, durationMs);
@@ -181,7 +178,7 @@ function recordingHTML() {
       <span class="rec-clock num" data-clock aria-live="off">00:00 <span class="hint">/ ${fmtDuration(MAX_RECORDING_MS)}</span></span>
       <button type="button" class="stop-btn" data-stop aria-label="Stop recording" aria-pressed="true">${icon('stop', 26)}</button>
     </div>
-    <span class="hint">${nativeService() ? 'Recording keeps going if the screen locks' : 'Keep Stack’d open and the screen on while recording'}</span>
+    <span class="hint">${inApp() ? 'Recording keeps going if the screen locks' : 'Keep Stack’d open and the screen on while recording'}</span>
   </div>`;
 }
 

@@ -27,8 +27,13 @@ const SHELL = [
   'src/reminders.js',
   'src/notify.js',
   'src/theme.js',
+  'src/launch.js',
+  'src/brandmark.js',
   'src/haptics.js',
   'src/speech.js',
+  'src/voice/match.js',
+  'src/voice/when.js',
+  'src/voice/parse.js',
   'src/richtext.js',
   'src/search.js',
   'src/transcript.js',
@@ -94,6 +99,7 @@ const SHELL = [
   'icons/icon-512.png',
   'icons/icon-maskable-512.png',
   'icons/apple-touch-icon.png',
+  'icons/favicon.svg',
 ];
 
 self.addEventListener('install', (e) => {

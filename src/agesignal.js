@@ -1,6 +1,6 @@
-/* The store's age signal (docs/prd-age-signals.md): Google Play Age Signals
-   on Android, Apple's Declared Age Range on iOS, through
-   @capawesome/capacitor-age-signals. On the web there is no store, and
+/* The store's age signal (docs/prd-age-signals.md): Apple's Declared Age
+   Range, through @capawesome/capacitor-age-signals (the app is iPhone-only:
+   PRD 1.7.0, decision 95). On the web there is no store, and
    nothing here does anything.
 
    The answer is kept in memory for this run of the app and never leaves the
@@ -9,7 +9,7 @@
    - creating an account: a store-reported adult skips the birth year, a
      minor is refused (§04, 2);
    - buying a plan: a minor is not offered Buy (§04, 3);
-   - a minor whose parent has not approved the app (Play: the latest
+   - a minor whose parent has not approved the app (the latest
      significant change pending or declined) sees only the approval screen
      until the store says approved (§04, 4).
 
@@ -21,11 +21,10 @@ const plugin = () => {
   const cap = globalThis.Capacitor;
   return cap?.isNativePlatform?.() ? cap.Plugins?.AgeSignals || null : null;
 };
-const platform = () => globalThis.Capacitor?.getPlatform?.() || 'web';
 
 /** The plugin's result → { age: 'adult' | 'minor', waiting } or null when the
-    store has not told us (not shared, verification required in the Play
-    Store, a range that straddles 18). */
+    store has not told us (not shared, verification required, a range that
+    straddles 18). */
 export function read(r) {
   if (!r || (r.status && r.status !== 'SHARED') || !r.ageRange) return null;
   const { lowerBound: lo, upperBound: hi } = r.ageRange;
@@ -53,15 +52,13 @@ export const current = () => answer ?? null;
 export function onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 
 /** At launch and when the app comes back (California AB 1043: on download
-    and launch). Never a prompt: Android reads what Play already shares;
-    iOS asks only where Apple says the law applies, where the system shares
-    without a prompt. */
+    and launch). The sheet only where Apple says the law applies, where the
+    system shares without a prompt. */
 export async function check() {
   if (fake !== undefined) return set(fake);
   const p = plugin();
   if (!p) return set(null);
   try {
-    if (platform() === 'android') return set(read(await p.getAgeRange()));
     const req = await p.getRegulatoryRequirements().catch(() => null);
     if (!req?.ageAssuranceRequired) return set(answer ?? null);
     return set(read(await p.requestAgeRange({ ageGates: [ADULT] })));
