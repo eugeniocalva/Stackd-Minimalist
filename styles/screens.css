@@ -683,3 +683,52 @@ button.tseg-time:hover, button.tseg-time:focus-visible { color: var(--color-acce
 .voicetest .vt-results li { font-size: var(--text-sm); }
 .voicetest .vt-text { display: block; color: var(--text-primary); font-weight: 600; overflow-wrap: anywhere; }
 .voicetest .vt-actions { display: flex; gap: var(--space-2); margin-top: var(--space-3); }
+
+/* Add by voice (PRD 1.7.0 §14, decisions 99 to 102; src/ui/voice.js) */
+.add-tile-wide { grid-column: 1 / -1; flex-direction: row; justify-content: flex-start; min-height: 72px; padding: var(--space-3) var(--space-4); gap: 14px; text-align: left; }
+.add-tile-text { display: flex; flex-direction: column; gap: 2px; }
+.add-tile-text small { font-weight: 500; font-size: 12.5px; color: var(--text-secondary); }
+.voice-sheet .v-privacy { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 12.5px; color: var(--text-secondary); }
+.voice-sheet .v-heard { font: 700 24px/1.3 var(--font-family-display); letter-spacing: -0.01em; color: var(--text-primary); min-height: 62px; overflow-wrap: anywhere; }
+.voice-sheet .v-heard:empty { min-height: 31px; }
+.v-mic-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 6px 0 2px; }
+.v-mic { width: 72px; height: 72px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--color-primary); color: var(--text-on-primary); transition: box-shadow 0.3s ease, transform var(--dur-quick) var(--ease-spring); }
+.v-mic:active { transform: scale(0.94); }
+.v-mic svg { width: 28px; height: 28px; }
+.v-mic.on { box-shadow: 0 0 0 10px color-mix(in srgb, var(--color-primary) 10%, transparent), 0 0 0 22px color-mix(in srgb, var(--color-primary) 5%, transparent); animation: micPulse 1.6s ease-in-out infinite; }
+@keyframes micPulse { 50% { box-shadow: 0 0 0 14px color-mix(in srgb, var(--color-primary) 8%, transparent), 0 0 0 28px color-mix(in srgb, var(--color-primary) 3%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .v-mic.on { animation: none; } }
+.v-state { font-size: 13px; font-weight: 600; color: var(--text-secondary); text-align: center; }
+.v-note { margin: 0; padding: var(--space-3); border-radius: var(--radius-md); background: var(--bg-surface-sunken); font-size: var(--text-sm); color: var(--text-secondary); }
+.v-type { display: flex; gap: 8px; align-items: center; }
+.v-type .input { flex: 1; min-width: 0; }
+.v-go { position: relative; width: 44px; height: 44px; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--bg-surface-sunken); color: var(--text-primary); }
+.v-link { align-self: center; min-height: 44px; padding: 0 var(--space-3); font-size: 14px; font-weight: 700; color: var(--text-primary); text-decoration: underline; text-underline-offset: 4px; }
+.v-title { margin: 0; font: 800 20px/1.25 var(--font-family-display); }
+.v-sub { margin: 0; color: var(--text-secondary); font-size: var(--text-sm); }
+.v-said { margin: 0; font-size: 12.5px; color: var(--text-secondary); overflow-wrap: anywhere; }
+.v-said q { font-style: italic; }
+.v-notes { margin: 0; padding-left: 1.2em; font-size: 12.5px; color: var(--color-warning-text); display: flex; flex-direction: column; gap: 2px; }
+.v-rows { display: flex; flex-direction: column; border: 1px solid var(--color-border); border-radius: var(--radius-lg); overflow: hidden; }
+.v-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 0 14px; border-bottom: 1px solid var(--color-border); font-size: 15px; text-align: left; color: var(--text-primary); }
+.v-row:last-child { border-bottom: none; }
+.v-row:active:not(.static) { background: var(--bg-surface-sunken); }
+.v-row .k { width: 84px; flex: none; color: var(--text-secondary); font-size: 13px; font-weight: 600; display: flex; gap: 8px; align-items: center; }
+.v-row .v { flex: 1; min-width: 0; padding: 8px 0; font-weight: 700; overflow-wrap: anywhere; }
+.v-row .v.muted { font-weight: 500; color: var(--text-tertiary); }
+.v-row > svg:last-child { flex: none; color: var(--text-tertiary); }
+.v-row.warn .v { color: var(--color-warning-text); }
+.v-row.static .v { white-space: normal; }
+.v-actions { display: flex; gap: 10px; }
+.v-actions .btn { flex: 1; }
+.voice-sheet textarea.v-body { resize: vertical; min-height: 96px; font: inherit; }
+.pick-list { display: flex; flex-direction: column; border: 1px solid var(--color-border); border-radius: var(--radius-lg); overflow: hidden; }
+.pick { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 0 16px; border-bottom: 1px solid var(--color-border); font-weight: 700; font-size: 15px; text-align: left; color: var(--text-primary); }
+.pick:last-child { border-bottom: none; }
+.pick:active { background: var(--bg-surface-sunken); }
+.pick .pick-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.pick small { font-weight: 600; font-size: 12px; color: var(--text-secondary); }
+.pick .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--bg-surface-dim); flex: none; }
+.say-group { display: flex; flex-direction: column; gap: 8px; }
+.say { font-size: 15px; line-height: 1.4; padding: 10px 14px; border-radius: 14px; background: var(--bg-surface-sunken); }
+.tip { margin: 0; font-size: 13px; color: var(--text-secondary); display: flex; gap: 8px; align-items: center; }

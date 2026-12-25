@@ -18,22 +18,22 @@
 
   // src/dates.js
   var pad = (n) => String(n).padStart(2, "0");
-  var parse = (iso) => /* @__PURE__ */ new Date(iso + "T00:00:00");
+  var parse = (iso2) => /* @__PURE__ */ new Date(iso2 + "T00:00:00");
   var toISO = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   var todayISO = () => toISO(/* @__PURE__ */ new Date());
   var daysFrom = (n) => addDays(todayISO(), n);
-  function addDays(iso, n) {
-    const d = parse(iso);
+  function addDays(iso2, n) {
+    const d = parse(iso2);
     d.setDate(d.getDate() + n);
     return toISO(d);
   }
-  function addMonths(iso, n) {
-    const [y, m, day] = iso.split("-").map(Number);
+  function addMonths(iso2, n) {
+    const [y, m, day] = iso2.split("-").map(Number);
     const first = new Date(y, m - 1 + n, 1);
     const last2 = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
     return toISO(new Date(first.getFullYear(), first.getMonth(), Math.min(day, last2)));
   }
-  var addYears = (iso, n) => addMonths(iso, 12 * n);
+  var addYears = (iso2, n) => addMonths(iso2, 12 * n);
   var daysBetween = (a, b) => Math.round((parse(b) - parse(a)) / 864e5);
   var RECUR_OPTIONS = [
     ["none", "Never"],
@@ -58,8 +58,8 @@
     while (next2 <= today) next2 = next1(next2);
     return next2;
   }
-  function onDay(iso, day) {
-    const [y, m] = iso.split("-").map(Number);
+  function onDay(iso2, day) {
+    const [y, m] = iso2.split("-").map(Number);
     const last2 = new Date(y, m, 0).getDate();
     return toISO(new Date(y, m - 1, Math.min(day, last2)));
   }
@@ -70,15 +70,15 @@
     return now2 > end;
   }
   var DEFAULT_REMINDER_TIME = "09:00";
-  function reminderInstant(due, dueTime, reminder) {
-    if (!due || reminder === null || reminder === void 0) return null;
+  function reminderInstant(due, dueTime, reminder2) {
+    if (!due || reminder2 === null || reminder2 === void 0) return null;
     const d = /* @__PURE__ */ new Date(`${due}T${dueTime || DEFAULT_REMINDER_TIME}:00`);
     if (Number.isNaN(d.getTime())) return null;
-    if (reminder > 0 && reminder % 1440 === 0) {
-      d.setDate(d.getDate() - reminder / 1440);
+    if (reminder2 > 0 && reminder2 % 1440 === 0) {
+      d.setDate(d.getDate() - reminder2 / 1440);
       return d.getTime();
     }
-    return d.getTime() - reminder * 6e4;
+    return d.getTime() - reminder2 * 6e4;
   }
   function fmtDue(due, { full = false, dueTime = null, now: now2 = /* @__PURE__ */ new Date(), format = DEFAULT_FORMAT } = {}) {
     const d = parse(due);
@@ -637,12 +637,12 @@
       ...v1,
       version: 2,
       tasks: (v1.tasks || []).map((t2) => {
-        const time2 = V1_REMINDER_TIME[t2.reminder];
-        const hasSchedule = !!(t2.due && time2);
+        const time3 = V1_REMINDER_TIME[t2.reminder];
+        const hasSchedule = !!(t2.due && time3);
         const task = {
           ...blankTask(t2.listId, t2.title),
           ...t2,
-          dueTime: hasSchedule ? time2 : null,
+          dueTime: hasSchedule ? time3 : null,
           reminder: hasSchedule ? 0 : null,
           createdAt: now2,
           updatedAt: now2
@@ -984,10 +984,10 @@
     commit();
     return t2;
   }
-  function setPriority(id, priority) {
+  function setPriority(id, priority2) {
     const t2 = taskById(id);
     if (!t2) return;
-    t2.priority = priority;
+    t2.priority = priority2;
     touch(t2);
     commit();
   }
@@ -1636,7 +1636,7 @@
     } catch {
     }
   }
-  function setSchedule(id, { start: start2 = null, due = null, dueTime = null, recur = "none", reminder = null }) {
+  function setSchedule(id, { start: start2 = null, due = null, dueTime = null, recur = "none", reminder: reminder2 = null }) {
     const t2 = taskById(id);
     if (!t2) return;
     const before = reminderKey(t2);
@@ -1646,7 +1646,7 @@
     t2.start = start2 && (!t2.due || start2 <= t2.due) ? start2 : null;
     t2.recur = t2.due ? recur : "none";
     if (t2.due !== was.due || t2.recur !== was.recur || !t2.recurDay) t2.recurDay = anchorDayOf(t2.due, t2.recur);
-    t2.reminder = t2.due ? reminder : null;
+    t2.reminder = t2.due ? reminder2 : null;
     if (reminderKey(t2) !== before) armReminder(t2);
     touch(t2);
     commit();
@@ -3219,9 +3219,9 @@
   // src/ui/schedule.js
   var WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   var TABBABLE2 = 'button:not([disabled]):not([tabindex="-1"]), input:not([disabled]), select:not([disabled])';
-  var monthOf = (iso) => ({ year: +iso.slice(0, 4), month: +iso.slice(5, 7) - 1 });
-  var weekday = (iso) => ((/* @__PURE__ */ new Date(iso + "T00:00:00")).getDay() + 6) % 7;
-  var longDate = (iso) => (/* @__PURE__ */ new Date(iso + "T00:00:00")).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+  var monthOf = (iso2) => ({ year: +iso2.slice(0, 4), month: +iso2.slice(5, 7) - 1 });
+  var weekday = (iso2) => ((/* @__PURE__ */ new Date(iso2 + "T00:00:00")).getDay() + 6) % 7;
+  var longDate = (iso2) => (/* @__PURE__ */ new Date(iso2 + "T00:00:00")).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
   var pad2 = (n) => String(n).padStart(2, "0");
   var momentLabel = (ms) => {
     const t2 = new Date(ms);
@@ -3493,7 +3493,10 @@
       dueTime: null,
       recur: "none",
       reminder: null,
-      ...initial ? { title: initial.title || "", due: initial.due || null, priority: initial.priority || "none", tags: [...initial.tags || []] } : {}
+      ...initial ? { title: initial.title || "", due: initial.due || null, priority: initial.priority || "none", tags: [...initial.tags || []] } : {},
+      /* Add by voice's "Edit in full" (PRD 1.7.0 §14.6): the board and the whole schedule too */
+      ...initial?.listId ? { listId: initial.listId } : {},
+      ...initial?.due ? { dueTime: initial.dueTime || null, recur: initial.recur || "none", reminder: initial.reminder ?? null } : {}
     };
     if (!S.priorities.some((p) => p.id === draft2.priority)) draft2.priority = "none";
     if (!fixedList && !activeLists().some((l) => l.id === draft2.listId)) draft2.listId = activeLists()[0]?.id;
@@ -3530,7 +3533,7 @@
     <div class="chip-group">
       <span class="microlabel">Repeat</span>
       <div class="chip-row" data-recur>
-        ${RECUR_OPTIONS.map(([v, l]) => `<button class="chip ${v === "none" ? "on" : ""}" data-val="${v}">${l}</button>`).join("")}
+        ${RECUR_OPTIONS.map(([v, l]) => `<button class="chip ${v === draft2.recur ? "on" : ""}" data-val="${v}">${l}</button>`).join("")}
       </div>
     </div>
     <div class="chip-group">
@@ -3693,9 +3696,9 @@
   </div>`;
   }
   function bindPinpad(root, { onComplete, onChange: onChange3 = null } = {}) {
-    const pad6 = root.querySelector("[data-pinpad]");
-    const dots = pad6.querySelectorAll(".pin-dot");
-    const count2 = pad6.querySelector("[data-pin-count]");
+    const pad8 = root.querySelector("[data-pinpad]");
+    const dots = pad8.querySelectorAll(".pin-dot");
+    const count2 = pad8.querySelector("[data-pin-count]");
     let pin = "";
     let busy = false;
     const show4 = () => {
@@ -3704,7 +3707,7 @@
       onChange3?.(pin.length);
     };
     const press = (k) => {
-      if (busy || pad6.classList.contains("is-disabled")) return;
+      if (busy || pad8.classList.contains("is-disabled")) return;
       if (k === "del") pin = pin.slice(0, -1);
       else if (/^\d$/.test(k) && pin.length < PIN_LENGTH) pin += k;
       show4();
@@ -3716,18 +3719,18 @@
         });
       }
     };
-    pad6.addEventListener("click", (e) => {
+    pad8.addEventListener("click", (e) => {
       const b = e.target.closest("[data-key]");
       if (b) press(b.dataset.key);
     });
     const onKey = (e) => {
-      if (!pad6.isConnected) {
+      if (!pad8.isConnected) {
         document.removeEventListener("keydown", onKey);
         return;
       }
       if (e.target.closest?.("input, textarea, select")) return;
       const layers = document.querySelectorAll(".overlay");
-      if (layers.length && !layers[layers.length - 1].contains(pad6)) return;
+      if (layers.length && !layers[layers.length - 1].contains(pad8)) return;
       if (/^\d$/.test(e.key)) {
         e.preventDefault();
         press(e.key);
@@ -3743,26 +3746,26 @@
         show4();
       },
       error(msg) {
-        pad6.querySelector("[data-pin-error]").textContent = msg || "";
+        pad8.querySelector("[data-pin-error]").textContent = msg || "";
         if (msg) {
-          pad6.classList.remove("shake");
-          void pad6.offsetWidth;
-          pad6.classList.add("shake");
+          pad8.classList.remove("shake");
+          void pad8.offsetWidth;
+          pad8.classList.add("shake");
         }
         pin = "";
         show4();
       },
       label(text2) {
-        pad6.querySelector("[data-pin-label]").textContent = text2;
+        pad8.querySelector("[data-pin-label]").textContent = text2;
       },
       disable(on) {
-        pad6.classList.toggle("is-disabled", on);
-        pad6.querySelectorAll(".pin-key").forEach((b) => {
+        pad8.classList.toggle("is-disabled", on);
+        pad8.querySelectorAll(".pin-key").forEach((b) => {
           b.disabled = on;
         });
       },
       focus() {
-        pad6.querySelector(".pin-key")?.focus();
+        pad8.querySelector(".pin-key")?.focus();
       },
       destroy() {
         document.removeEventListener("keydown", onKey);
@@ -4158,9 +4161,9 @@
       if (!rows.length) continue;
       const n = rows[0].length;
       const steady = rows.filter((r) => r.length === n).length;
-      const score = n > 1 ? n * 10 + steady : 0;
-      if (score > top) {
-        top = score;
+      const score2 = n > 1 ? n * 10 + steady : 0;
+      if (score2 > top) {
+        top = score2;
         best = sep;
       }
     }
@@ -4529,11 +4532,11 @@
       minutes = 0;
       days += 1;
     }
-    const time2 = `${pad3(Math.floor(minutes / 60))}:${pad3(minutes % 60)}`;
-    if (days === 0) return time2;
+    const time3 = `${pad3(Math.floor(minutes / 60))}:${pad3(minutes % 60)}`;
+    if (days === 0) return time3;
     const t2 = new Date(Date.UTC(1899, 11, 30) + (days + (date1904 ? 1462 : 0)) * 864e5);
     const day = `${t2.getUTCFullYear()}-${pad3(t2.getUTCMonth() + 1)}-${pad3(t2.getUTCDate())}`;
-    return minutes ? `${day} ${time2}` : day;
+    return minutes ? `${day} ${time3}` : day;
   }
   var tidyNumber = (v) => /[.eE]/.test(v) && /^-?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(v) ? String(+(+v).toPrecision(15)) : v;
   var columnOf = (ref) => {
@@ -4767,8 +4770,8 @@
   var partName = (part) => part.path.join(" › ");
   var getPath = (doc2, path) => path.reduce((o, k) => isObj(o) ? o[k] : void 0, doc2);
   function suggestPart(parts) {
-    const score = (p) => (p.path.slice(-2).some((k) => /^(cards?|tasks?|items?|issues?|todos?|rows?|records?|data)$/i.test(k)) ? 1e9 : 0) + (p.keys.some((k) => NAMES.title.includes(norm(k))) ? 1e8 : 0) + p.count;
-    return [...parts].sort((a, b) => score(b) - score(a))[0] || null;
+    const score2 = (p) => (p.path.slice(-2).some((k) => /^(cards?|tasks?|items?|issues?|todos?|rows?|records?|data)$/i.test(k)) ? 1e9 : 0) + (p.keys.some((k) => NAMES.title.includes(norm(k))) ? 1e8 : 0) + p.count;
+    return [...parts].sort((a, b) => score2(b) - score2(a))[0] || null;
   }
   function tableFromRecords(records, others = []) {
     const index = others.map((p) => {
@@ -4937,10 +4940,10 @@
     } catch {
     }
     const head = String.fromCharCode(...b.subarray(0, 200));
-    const said = /^\s*<\?xml[^>]{0,150}\bencoding\s*=\s*["']([\w.:-]{1,40})["']/i.exec(head);
-    if (said) {
+    const said2 = /^\s*<\?xml[^>]{0,150}\bencoding\s*=\s*["']([\w.:-]{1,40})["']/i.exec(head);
+    if (said2) {
       try {
-        return new TextDecoder(said[1]).decode(buffer);
+        return new TextDecoder(said2[1]).decode(buffer);
       } catch {
       }
     }
@@ -5088,44 +5091,44 @@
     const i = MONTHS.indexOf(name.slice(0, 3).toLowerCase());
     return i === -1 || !MONTHS_FULL[i].startsWith(name.toLowerCase().replace(/\.$/, "")) ? 0 : i + 1;
   };
-  var timed = (date2, time2) => date2 ? { date: date2, time: time2 === "00:00" ? null : time2 } : null;
+  var timed = (date3, time3) => date3 ? { date: date3, time: time3 === "00:00" ? null : time3 } : null;
   function parseDate(cell, order = "dmy") {
     const s = str(cell).trim().slice(0, 60);
     if (!s) return null;
     let m = RE.iso.exec(s);
     if (m) {
-      const date2 = ymd(m[1], m[2], m[3]);
-      if (!date2) return null;
-      const time2 = clock(m[4], m[5], m[6]);
-      if (m[4] !== void 0 && !time2) return null;
-      if (!m[7] || !time2 || time2 === "00:00") return timed(date2, time2);
+      const date3 = ymd(m[1], m[2], m[3]);
+      if (!date3) return null;
+      const time3 = clock(m[4], m[5], m[6]);
+      if (m[4] !== void 0 && !time3) return null;
+      if (!m[7] || !time3 || time3 === "00:00") return timed(date3, time3);
       const z = /^[+-]/.test(m[7]) ? (m[7][0] === "-" ? -1 : 1) * (+m[7].slice(1, 3) * 60 + +(m[7].replace(":", "").slice(3, 5) || 0)) : 0;
-      const t2 = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +time2.slice(0, 2), +time2.slice(3)) - z * 6e4);
+      const t2 = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +time3.slice(0, 2), +time3.slice(3)) - z * 6e4);
       return timed(`${t2.getFullYear()}-${pad4(t2.getMonth() + 1)}-${pad4(t2.getDate())}`, hm(t2.getHours(), t2.getMinutes()));
     }
     const tail = (mm, at) => {
-      const time2 = clock(mm[at], mm[at + 1], mm[at + 2]);
-      return mm[at] !== void 0 && !time2 ? void 0 : time2;
+      const time3 = clock(mm[at], mm[at + 1], mm[at + 2]);
+      return mm[at] !== void 0 && !time3 ? void 0 : time3;
     };
     m = RE.ymd.exec(s);
     if (m) {
-      const time2 = tail(m, 4);
-      return time2 === void 0 ? null : timed(ymd(m[1], m[2], m[3]), time2);
+      const time3 = tail(m, 4);
+      return time3 === void 0 ? null : timed(ymd(m[1], m[2], m[3]), time3);
     }
     m = RE.num.exec(s);
     if (m) {
-      const time2 = tail(m, 4);
-      return time2 === void 0 ? null : timed(order === "mdy" ? ymd(m[3], m[1], m[2]) : ymd(m[3], m[2], m[1]), time2);
+      const time3 = tail(m, 4);
+      return time3 === void 0 ? null : timed(order === "mdy" ? ymd(m[3], m[1], m[2]) : ymd(m[3], m[2], m[1]), time3);
     }
     m = RE.dmon.exec(s);
     if (m && month(m[2])) {
-      const time2 = tail(m, 4);
-      return time2 === void 0 ? null : timed(ymd(m[3], month(m[2]), m[1]), time2);
+      const time3 = tail(m, 4);
+      return time3 === void 0 ? null : timed(ymd(m[3], month(m[2]), m[1]), time3);
     }
     m = RE.mond.exec(s);
     if (m && month(m[1])) {
-      const time2 = tail(m, 4);
-      return time2 === void 0 ? null : timed(ymd(m[3], month(m[1]), m[2]), time2);
+      const time3 = tail(m, 4);
+      return time3 === void 0 ? null : timed(ymd(m[3], month(m[1]), m[2]), time3);
     }
     return null;
   }
@@ -5239,12 +5242,12 @@ ${title.toLowerCase()}`);
         continue;
       }
       const tags = [];
-      let priority = "none";
+      let priority2 = "none";
       for (const label of parseLabels(get2(row2, "labels"), lined)) {
         const what = own2(answers2.labels, label) ? answers2.labels[label] : "keep";
         if (what === "drop") continue;
         if (isObj(what) && ctx.priorities.some((p) => p.id === what.priority)) {
-          priority = what.priority;
+          priority2 = what.priority;
           continue;
         }
         tags.push(label);
@@ -5252,7 +5255,7 @@ ${title.toLowerCase()}`);
       const named = get2(row2, "priority").trim();
       if (named) {
         const p = ctx.priorities.find((x) => same(x.name, named));
-        if (p) priority = p.id;
+        if (p) priority2 = p.id;
         else out.leftOut.priority++;
       }
       const due = parseDate(get2(row2, "due"), order);
@@ -5261,7 +5264,7 @@ ${title.toLowerCase()}`);
         title,
         description: toDescription(get2(row2, "description")),
         tags,
-        priority,
+        priority: priority2,
         due: due?.date ?? null,
         dueTime: due ? due.time : null,
         start: start2 && (!due || start2.date <= due.date) ? start2.date : null,
@@ -6206,7 +6209,7 @@ ${title.toLowerCase()}`);
     const history2 = [];
     const { ov, close } = overlay('<div class="sheet steps-sheet" role="dialog" aria-modal="true" aria-labelledby="step-title"></div>');
     const sheet2 = ov.querySelector(".sheet");
-    let pad6 = null;
+    let pad8 = null;
     let resendTimer = null;
     const go = (step, { back: back2 = false } = {}) => {
       if (!back2) history2.push(st.step);
@@ -6238,8 +6241,8 @@ ${title.toLowerCase()}`);
       <h2 id="step-title" tabindex="-1">${esc(title)}</h2>`;
     }
     function draw3() {
-      pad6?.destroy();
-      pad6 = null;
+      pad8?.destroy();
+      pad8 = null;
       clearInterval(resendTimer);
       if (st.step === "age") {
         const store2 = current2()?.age;
@@ -6418,8 +6421,8 @@ ${title.toLowerCase()}`);
         input.focus();
       }
       if (s.startsWith("pin-")) {
-        pad6 = bindPinpad(sheet2, { onComplete: (pin) => onPin(pin) });
-        pad6.focus();
+        pad8 = bindPinpad(sheet2, { onComplete: (pin) => onPin(pin) });
+        pad8.focus();
         q("[data-forgot]")?.addEventListener("click", () => go("pin-reset"));
       }
       q("[data-reset]")?.addEventListener("click", () => go("pin-reset"));
@@ -6429,7 +6432,7 @@ ${title.toLowerCase()}`);
       const s = st.step;
       if (s === "pin-new" || s === "pin-reset") {
         if (/^(\d)\1{3}$/.test(pin) || "0123456789".includes(pin) || "9876543210".includes(pin)) {
-          pad6.error("Choose a PIN that is not four of the same digit or a straight run.");
+          pad8.error("Choose a PIN that is not four of the same digit or a straight run.");
           return;
         }
         firstPin = pin;
@@ -6444,7 +6447,7 @@ ${title.toLowerCase()}`);
         draw3();
         return;
       }
-      pad6.disable(true);
+      pad8.disable(true);
       try {
         if (s === "pin-confirm") await register(st.email, st.ticket, pin);
         else if (s === "pin-reset-confirm") await resetPin(st.email, st.ticket, pin);
@@ -6465,8 +6468,8 @@ ${title.toLowerCase()}`);
           go(st.known ? "pin-enter" : "age");
           return;
         }
-        pad6.disable(false);
-        pad6.error(e.message);
+        pad8.disable(false);
+        pad8.error(e.message);
         return;
       }
       close();
@@ -8418,7 +8421,7 @@ ${title.toLowerCase()}`);
   function zipStore(files) {
     const parts = [], central = [];
     let offset = 0;
-    const time2 = 0, date2 = 2026 - 1980 << 9 | 1 << 5 | 1;
+    const time3 = 0, date3 = 2026 - 1980 << 9 | 1 << 5 | 1;
     for (const [name, content] of files) {
       const nameB = enc.encode(name);
       const data = typeof content === "string" ? enc.encode(content) : content;
@@ -8428,8 +8431,8 @@ ${title.toLowerCase()}`);
       head.setUint16(4, 20, true);
       head.setUint16(6, 2048, true);
       head.setUint16(8, 0, true);
-      head.setUint16(10, time2, true);
-      head.setUint16(12, date2, true);
+      head.setUint16(10, time3, true);
+      head.setUint16(12, date3, true);
       head.setUint32(14, crc, true);
       head.setUint32(18, data.length, true);
       head.setUint32(22, data.length, true);
@@ -8441,8 +8444,8 @@ ${title.toLowerCase()}`);
       dir.setUint16(6, 20, true);
       dir.setUint16(8, 2048, true);
       dir.setUint16(10, 0, true);
-      dir.setUint16(12, time2, true);
-      dir.setUint16(14, date2, true);
+      dir.setUint16(12, time3, true);
+      dir.setUint16(14, date3, true);
       dir.setUint32(16, crc, true);
       dir.setUint32(20, data.length, true);
       dir.setUint32(24, data.length, true);
@@ -8484,11 +8487,11 @@ ${title.toLowerCase()}`);
     for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s;
     return s;
   };
-  var serial = ({ date: date2, time: time2 }) => {
-    const [y, m, d] = date2.split("-").map(Number);
+  var serial = ({ date: date3, time: time3 }) => {
+    const [y, m, d] = date3.split("-").map(Number);
     const days = (Date.UTC(y, m - 1, d) - Date.UTC(1899, 11, 30)) / 864e5;
-    if (!time2) return days;
-    const [h, min] = time2.split(":").map(Number);
+    if (!time3) return days;
+    const [h, min] = time3.split(":").map(Number);
     return days + (h * 60 + min) / 1440;
   };
   var XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
@@ -10070,7 +10073,7 @@ ${xref}
   var FORGOT = "forgot";
   function askPin(title, { text: text2 = "", check: check2, forgot = "" } = {}) {
     return new Promise((resolve2) => {
-      let pad6;
+      let pad8;
       const { ov, close } = overlay(`
       <div class="sheet steps-sheet" role="dialog" aria-modal="true" aria-labelledby="pin-title">
         <div class="steps-head"><span></span><span></span><button type="button" class="icon-btn" data-close aria-label="Close">${icon("x")}</button></div>
@@ -10079,19 +10082,19 @@ ${xref}
         ${pinpadHTML({ label: title })}
         ${forgot ? `<button type="button" class="btn btn-ghost btn-block" data-forgot>${esc(forgot)}</button>` : ""}
       </div>`, { onClose: (r) => {
-        pad6?.destroy();
+        pad8?.destroy();
         resolve2(typeof r === "string" ? r : null);
       } });
       ov.querySelector("[data-close]").addEventListener("click", () => close(null));
       ov.querySelector("[data-forgot]")?.addEventListener("click", () => close(FORGOT));
-      pad6 = bindPinpad(ov, {
+      pad8 = bindPinpad(ov, {
         onComplete: async (pin) => {
           const err = check2 ? await check2(pin) : null;
-          if (err) pad6.error(err);
+          if (err) pad8.error(err);
           else close(pin);
         }
       });
-      pad6.focus();
+      pad8.focus();
     });
   }
   var serverPin = async (pin) => {
@@ -10411,7 +10414,7 @@ ${xref}
       }
     };
   }
-  function listen({ pauseMs: pauseMs2 = PAUSE_MS, firstWordMs = FIRST_WORD_MS, hints: hints2 = [], onWords, onEnd } = {}) {
+  function listen({ pauseMs: pauseMs2 = PAUSE_MS, firstWordMs = FIRST_WORD_MS, hints: hints3 = [], onWords, onEnd } = {}) {
     const kind = engine();
     let stopEngine = () => {
     }, cleanup = () => {
@@ -10426,7 +10429,7 @@ ${xref}
         onEnd?.(r);
       }
     });
-    if (kind === "native") startNative2(session2, hints2, (s, c) => {
+    if (kind === "native") startNative2(session2, hints3, (s, c) => {
       stopEngine = s;
       cleanup = c;
     });
@@ -10437,7 +10440,7 @@ ${xref}
     else session2.failed("none", "This device has no speech recognition that stays on the device.");
     return { tap: () => session2.tap(), cancel: () => session2.cancel() };
   }
-  async function startNative2(session2, hints2, wire) {
+  async function startNative2(session2, hints3, wire) {
     const p = plugin6();
     const handles = [];
     wire(() => {
@@ -10468,7 +10471,7 @@ ${xref}
         // never anything else (decision 64)
         maxResults: 1,
         addPunctuation: false,
-        contextualStrings: [...new Set(hints2.map((h) => String(h).trim()).filter(Boolean))].slice(0, 100)
+        contextualStrings: [...new Set(hints3.map((h) => String(h).trim()).filter(Boolean))].slice(0, 100)
       });
     } catch (e) {
       session2.failed(e?.code || codeOf(e?.message), e?.message);
@@ -11306,7 +11309,7 @@ ${xref}
     });
     bindKanban();
   }
-  var emptyCell = (said) => `<span class="cell-muted"><span aria-hidden="true">—</span><span class="sr-only">${said}</span></span>`;
+  var emptyCell = (said2) => `<span class="cell-muted"><span aria-hidden="true">—</span><span class="sr-only">${said2}</span></span>`;
   function desktopTableHTML() {
     boardKey();
     const ts = visibleTasks(S.currentList);
@@ -13857,6 +13860,1292 @@ ${xref}
     });
   }
 
+  // src/voice/match.js
+  function norm2(s) {
+    return String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/['’`]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+  }
+  function distance(a, b, cap2 = 8) {
+    if (a === b) return 0;
+    if (Math.abs(a.length - b.length) > cap2) return cap2 + 1;
+    let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= a.length; i++) {
+      const cur = [i];
+      let best = i;
+      for (let j = 1; j <= b.length; j++) {
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        if (cur[j] < best) best = cur[j];
+      }
+      if (best > cap2) return cap2 + 1;
+      prev = cur;
+    }
+    return prev[b.length];
+  }
+  function soundKey(s) {
+    return norm2(s).split(" ").map((w) => w.replace(/ph/g, "f").replace(/ck|q/g, "k").replace(/c(?=[eiy])/g, "s").replace(/c/g, "k").replace(/z/g, "s").replace(/(?<=.)[aeiouyhw]+/g, "").replace(/(.)\1+/g, "$1").replace(/(?<=.)(d|t)$/, "d")).join(" ");
+  }
+  var singular = (s) => s.split(" ").map((w) => w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w).join(" ");
+  function score(spoken, name) {
+    const a = norm2(spoken), b = norm2(name);
+    if (!a || !b) return 0;
+    if (a === b) return 1;
+    if (a.replace(/ /g, "") === b.replace(/ /g, "")) return 0.98;
+    if (singular(a) === singular(b)) return 0.96;
+    const ka = soundKey(a), kb = soundKey(b);
+    const sound = ka && ka === kb ? 0.9 : 0;
+    const longest = Math.max(a.length, b.length);
+    const d = distance(a, b);
+    const letters = longest <= 3 ? d === 0 ? 1 : 0 : longest <= 5 ? d <= 1 ? 0.85 : 0 : 1 - d / longest;
+    return Math.max(sound, letters >= 0.75 ? letters : 0);
+  }
+  var GOOD = 0.8;
+  var CLOSE = 0.06;
+  function findName(spoken, items) {
+    const scored = items.map((it) => ({ item: it, score: score(spoken, it.name) })).filter((x) => x.score > 0).sort((x, y) => y.score - x.score);
+    const top = scored[0];
+    if (!top || top.score < GOOD) return { best: null, candidates: scored.filter((x) => x.score >= 0.6).map((x) => x.item) };
+    const rivals = scored.filter((x) => x !== top && top.score - x.score <= CLOSE && x.score >= GOOD);
+    if (top.score === 1 && !rivals.some((r) => r.score === 1)) return { best: top.item, candidates: [] };
+    if (rivals.length) return { best: null, candidates: [top, ...rivals].map((x) => x.item) };
+    return { best: top.item, candidates: [] };
+  }
+
+  // src/voice/when.js
+  var pad6 = (n) => String(n).padStart(2, "0");
+  var iso = (y, m, d) => `${y}-${pad6(m)}-${pad6(d)}`;
+  var daysIn = (y, m) => new Date(y, m, 0).getDate();
+  var weekdayOf = (isoDate) => (/* @__PURE__ */ new Date(`${isoDate}T00:00:00`)).getDay();
+  var WEEKDAYS2 = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+  var MONTHS2 = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+  var MONTH_SHORT = { jan: 1, feb: 2, mar: 3, apr: 4, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12 };
+  var ONES = [
+    "zero",
+    "one",
+    "two",
+    "three",
+    "four",
+    "five",
+    "six",
+    "seven",
+    "eight",
+    "nine",
+    "ten",
+    "eleven",
+    "twelve",
+    "thirteen",
+    "fourteen",
+    "fifteen",
+    "sixteen",
+    "seventeen",
+    "eighteen",
+    "nineteen"
+  ];
+  var TENS = { twenty: 20, thirty: 30, forty: 40, fifty: 50 };
+  var ORD = [
+    "",
+    "first",
+    "second",
+    "third",
+    "fourth",
+    "fifth",
+    "sixth",
+    "seventh",
+    "eighth",
+    "ninth",
+    "tenth",
+    "eleventh",
+    "twelfth",
+    "thirteenth",
+    "fourteenth",
+    "fifteenth",
+    "sixteenth",
+    "seventeenth",
+    "eighteenth",
+    "nineteenth"
+  ];
+  var ORD_TENS = { twentieth: 20, thirtieth: 30 };
+  function number(w, i, { ordinal = "any", allowA = false } = {}) {
+    const x = w[i];
+    if (x === void 0) return null;
+    let m = /^(\d{1,4})(st|nd|rd|th)?$/.exec(x);
+    if (m) {
+      if (ordinal === "yes" && !m[2]) return null;
+      return { end: i + 1, value: Number(m[1]), ordinal: !!m[2] };
+    }
+    if (allowA && (x === "a" || x === "an")) return { end: i + 1, value: 1, ordinal: false };
+    const card = ONES.indexOf(x), ord = ORD.indexOf(x);
+    if (x in TENS) {
+      const n = w[i + 1];
+      const c2 = ONES.indexOf(n), o2 = ORD.indexOf(n);
+      if (c2 >= 1 && c2 <= 9 && ordinal !== "yes") return { end: i + 2, value: TENS[x] + c2, ordinal: false };
+      if (o2 >= 1 && o2 <= 9 && ordinal !== "no") return { end: i + 2, value: TENS[x] + o2, ordinal: true };
+      return ordinal === "yes" ? null : { end: i + 1, value: TENS[x], ordinal: false };
+    }
+    if (x in ORD_TENS && ordinal !== "no") return { end: i + 1, value: ORD_TENS[x], ordinal: true };
+    if (card >= 0 && ordinal !== "yes") return { end: i + 1, value: card, ordinal: false };
+    if (ord >= 1 && ordinal !== "no") return { end: i + 1, value: ord, ordinal: true };
+    return null;
+  }
+  var monthAt = (w, i) => {
+    const x = w[i];
+    if (!x) return null;
+    const full = MONTHS2.indexOf(x);
+    if (full >= 0) return full + 1;
+    return MONTH_SHORT[x] || null;
+  };
+  var weekdayAt = (w, i) => {
+    const x = w[i];
+    if (!x) return null;
+    const full = WEEKDAYS2.indexOf(x);
+    return full >= 0 ? full : null;
+  };
+  var NEXT_WEEKDAY = "coming";
+  function upcoming(today, day, { sameDay = false } = {}) {
+    let n = (day - weekdayOf(today) + 7) % 7;
+    if (n === 0 && !sameDay) n = 7;
+    return addDays(today, n);
+  }
+  function dayInYear(today, m, d, y = null) {
+    const [ty] = today.split("-").map(Number);
+    if (d < 1 || d > 31 || m < 1 || m > 12) return null;
+    if (y) return d <= daysIn(y, m) ? iso(y, m, d) : null;
+    if (d > daysIn(2028, m)) return null;
+    for (let year = ty; year < ty + 9; year++) {
+      if (d <= daysIn(year, m) && iso(year, m, d) >= today) return iso(year, m, d);
+    }
+    return null;
+  }
+  function dayInMonth(today, d) {
+    if (d < 1 || d > 31) return null;
+    let [y, m] = today.split("-").map(Number);
+    for (let k = 0; k < 13; k++) {
+      if (d <= daysIn(y, m) && iso(y, m, d) >= today) return iso(y, m, d);
+      m += 1;
+      if (m > 12) {
+        m = 1;
+        y += 1;
+      }
+    }
+    return null;
+  }
+  var UNITS = { day: "d", days: "d", week: "w", weeks: "w", month: "m", months: "m", year: "y", years: "y" };
+  var shift = (today, n, u) => u === "d" ? addDays(today, n) : u === "w" ? addDays(today, 7 * n) : u === "m" ? addMonths(today, n) : addMonths(today, 12 * n);
+  function date2(w, i, today) {
+    const x = w[i], y = w[i + 1];
+    if (x === "today" || x === "tonight") return { end: i + 1, value: today };
+    if (x === "tomorrow") return { end: i + 1, value: addDays(today, 1) };
+    if (x === "the" && y === "day" && w[i + 2] === "after" && w[i + 3] === "tomorrow") return { end: i + 4, value: addDays(today, 2) };
+    if (x === "day" && y === "after" && w[i + 2] === "tomorrow") return { end: i + 3, value: addDays(today, 2) };
+    if (x === "this" && (y === "weekend" || y === "saturday")) return { end: i + 2, value: upcoming(today, 6, { sameDay: true }) };
+    if (x === "next" || x === "this") {
+      const wd2 = weekdayAt(w, i + 1);
+      if (wd2 !== null) {
+        if (x === "this") return { end: i + 2, value: upcoming(today, wd2, { sameDay: true }) };
+        if (NEXT_WEEKDAY === "coming") return { end: i + 2, value: upcoming(today, wd2) };
+        const nextMonday = addDays(today, 7 - (weekdayOf(today) + 6) % 7);
+        return { end: i + 2, value: addDays(nextMonday, (wd2 + 6) % 7) };
+      }
+      if (x === "next" && y in UNITS && UNITS[y] !== "d") return { end: i + 2, value: shift(today, 1, UNITS[y]) };
+      if (x === "next" && y === "weekend") return { end: i + 2, value: addDays(upcoming(today, 6, { sameDay: true }), 7) };
+    }
+    if (x === "in") {
+      const n = number(w, i + 1, { ordinal: "no", allowA: true });
+      if (n && w[n.end] in UNITS) return { end: n.end + 1, value: shift(today, n.value, UNITS[w[n.end]]) };
+      if (w[i + 1] === "a" && w[i + 2] === "couple" && w[i + 3] === "of" && w[i + 4] in UNITS) return { end: i + 5, value: shift(today, 2, UNITS[w[i + 4]]) };
+    }
+    if (x === "weekend") return { end: i + 1, value: upcoming(today, 6, { sameDay: true }) };
+    const wd = weekdayAt(w, i);
+    if (wd !== null) return { end: i + 1, value: upcoming(today, wd, { sameDay: true }) };
+    const mo = monthAt(w, i);
+    if (mo && !(x === "may" && !number(w, i + 1))) {
+      const d2 = number(w, i + 1);
+      if (d2 && d2.value >= 1 && d2.value <= 31) {
+        const yr = /^\d{4}$/.test(w[d2.end] || "") ? Number(w[d2.end]) : null;
+        const v = dayInYear(today, mo, d2.value, yr);
+        if (v) return { end: d2.end + (yr ? 1 : 0), value: v };
+      }
+    }
+    const at = x === "the" ? i + 1 : i;
+    const d = number(w, at, { ordinal: x === "the" ? "any" : "any" });
+    if (d && d.value >= 1 && d.value <= 31) {
+      const k = w[d.end] === "of" ? d.end + 1 : d.end;
+      const m2 = monthAt(w, k);
+      if (m2) {
+        const yr = /^\d{4}$/.test(w[k + 1] || "") ? Number(w[k + 1]) : null;
+        const v = dayInYear(today, m2, d.value, yr);
+        if (v) return { end: k + 1 + (yr ? 1 : 0), value: v };
+      }
+      if (d.ordinal) return { end: d.end, value: dayInMonth(today, d.value) };
+    }
+    return null;
+  }
+  function time2(w, i) {
+    const x = w[i];
+    if (x === "noon" || x === "midday") return { end: i + 1, value: "12:00" };
+    if (x === "midnight") return { end: i + 1, value: "00:00" };
+    let h = null, min = 0, end = i;
+    const half = x === "half" && w[i + 1] === "past" ? 30 : x === "quarter" && w[i + 1] === "past" ? 15 : x === "quarter" && w[i + 1] === "to" ? -15 : null;
+    if (half !== null) {
+      const n = number(w, i + 2, { ordinal: "no" });
+      if (!n || n.value < 1 || n.value > 12) return null;
+      h = half < 0 ? n.value - 1 : n.value;
+      min = half < 0 ? 45 : half;
+      end = n.end;
+    } else {
+      const m = /^(\d{1,2})(?::(\d{2}))?(am|pm)?$/.exec(x || "");
+      if (m) {
+        h = Number(m[1]);
+        min = m[2] ? Number(m[2]) : 0;
+        end = i + 1;
+        if (m[3]) w = [...w.slice(0, end), m[3], ...w.slice(end)];
+      } else {
+        const n = number(w, i, { ordinal: "no" });
+        if (!n || n.value < 1 || n.value > 12) return null;
+        h = n.value;
+        end = n.end;
+        const mm = number(w, end, { ordinal: "no" });
+        if (mm && mm.value >= 10 && mm.value < 60 && w[end] !== "a") {
+          min = mm.value;
+          end = mm.end;
+        } else if (w[end] === "oh" && number(w, end + 1, { ordinal: "no" })) {
+          const z = number(w, end + 1, { ordinal: "no" });
+          min = z.value;
+          end = z.end;
+        }
+      }
+    }
+    if (h === null || h > 23 || min > 59) return null;
+    let mer = null;
+    if (w[end] === "o" && w[end + 1] === "clock") end += 2;
+    else if (w[end] === "oclock") end += 1;
+    if (w[end] === "am" || w[end] === "pm") {
+      mer = w[end];
+      end += 1;
+    } else if ((w[end] === "a" || w[end] === "p") && w[end + 1] === "m") {
+      mer = `${w[end]}m`;
+      end += 2;
+    }
+    if (!mer && w[end] === "in" && w[end + 1] === "the" && ["morning", "afternoon", "evening"].includes(w[end + 2])) {
+      mer = w[end + 2] === "morning" ? "am" : "pm";
+      end += 3;
+    } else if (!mer && w[end] === "at" && w[end + 1] === "night") {
+      mer = "pm";
+      end += 2;
+    } else if (!mer && w[end] === "tonight") {
+      mer = "pm";
+      end += 1;
+    }
+    if (mer === "pm" && h < 12) h += 12;
+    if (mer === "am" && h === 12) h = 0;
+    if (!mer && h >= 1 && h <= 6 && !/^\d{2}:/.test(x || "")) h += 12;
+    return { end, value: `${pad6(h)}:${pad6(min)}` };
+  }
+  function repeat(w, i, today) {
+    const x = w[i], y = w[i + 1];
+    const simple = { daily: "daily", weekly: "weekly", monthly: "monthly", yearly: "yearly", annually: "yearly" };
+    if (x in simple) return { end: i + 1, value: { recur: simple[x] } };
+    if (x === "every" || x === "each") {
+      if (y === "day" || y === "morning" || y === "evening" || y === "night") return { end: i + 2, value: { recur: "daily" } };
+      if (y === "week") return { end: i + 2, value: { recur: "weekly" } };
+      if (y === "month") return { end: i + 2, value: { recur: "monthly" } };
+      if (y === "year") return { end: i + 2, value: { recur: "yearly" } };
+      const wd = weekdayAt(w, i + 1);
+      if (wd !== null) return { end: i + 2, value: { recur: "weekly", due: upcoming(today, wd, { sameDay: true }) } };
+      const at = y === "the" ? i + 2 : i + 1;
+      const d = number(w, at, { ordinal: "yes" });
+      if (d && d.value >= 1 && d.value <= 31) return { end: d.end, value: { recur: "monthly", due: dayInMonth(today, d.value) } };
+    }
+    return null;
+  }
+  function reminder(w, i) {
+    const x = w[i], y = w[i + 1];
+    if (x === "at" && y === "the" && w[i + 2] === "time" || x === "on" && y === "time") return { end: x === "at" ? i + 3 : i + 2, value: 0 };
+    if (x === "when" && (y === "its" || y === "it")) {
+      const k = y === "it" && w[i + 2] === "is" ? i + 3 : i + 2;
+      if (w[k] === "due") return { end: k + 1, value: 0 };
+    }
+    if ((x === "the" || x === "a" || x === "one") && y === "day" && w[i + 2] === "before") return { end: i + 3, value: 1440 };
+    if (x === "two" && y === "days" && w[i + 2] === "before") return { end: i + 3, value: 2880 };
+    const n = number(w, i, { ordinal: "no", allowA: true });
+    if (n) {
+      const u = w[n.end], b = w[n.end + 1];
+      if (b === "before" || b === "earlier") {
+        const minutes = /^minutes?$/.test(u) ? n.value : /^hours?$/.test(u) ? n.value * 60 : /^days?$/.test(u) ? n.value * 1440 : null;
+        if ([10, 60, 1440, 2880].includes(minutes)) return { end: n.end + 2, value: minutes };
+        if (minutes !== null) return { end: n.end + 2, value: null, unsupported: true };
+      }
+    }
+    return null;
+  }
+
+  // src/voice/parse.js
+  var MAX_TITLE = 200;
+  var DONE = "done";
+  function words(text2) {
+    const out = [];
+    const src = String(text2 ?? "");
+    for (const m of src.matchAll(/[^\s,;!?()"“”]+/g)) {
+      let at = m.index;
+      for (const part of m[0].split(/(?<=[a-zA-Z])-(?=[a-zA-Z])/)) {
+        const raw = part;
+        const w = raw.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/['’`.]/g, "").replace(/^#+/, "").replace(/[^a-z0-9:&+]/g, "").replace(/^:+|:+$/g, "");
+        if (w) out.push({ w, s: at, e: at + raw.length, hash: raw.startsWith("#"), stop: null });
+        at += raw.length + 1;
+      }
+    }
+    out.forEach((t2, i) => {
+      const gap = src.slice(t2.e, out[i + 1]?.s ?? src.length);
+      const p = /[,;:.]/.exec(gap.replace(/^['’`]/, ""));
+      t2.stop = p ? p[0] : null;
+      if (/[:.]$/.test(src.slice(t2.s, t2.e)) && !/\d:\d/.test(src.slice(t2.s, t2.e))) t2.stop = src[t2.e - 1];
+    });
+    return out;
+  }
+  var W2 = (toks) => toks.map((t2) => t2.w);
+  var said = (text2, toks, a, b) => a < b ? text2.slice(toks[a].s, toks[b - 1].e).replace(/[\s,;:.]+$/, "") : "";
+  var capital = (s) => s ? s[0].toUpperCase() + s.slice(1) : s;
+  var POLITE = ["please", "can you", "could you", "would you", "will you", "hey", "ok", "okay", "so", "stackd", "stacked", "i want to", "id like to", "i would like to", "lets", "let s"];
+  var VERBS = [
+    ["note", [
+      "add a new note",
+      "add a note",
+      "add note",
+      "new note",
+      "create a new note",
+      "create a note",
+      "create note",
+      "make a note",
+      "make note",
+      "take a note",
+      "take note",
+      "write a note",
+      "write down a note",
+      "write down",
+      "jot down",
+      "note down",
+      "note that",
+      "note"
+    ]],
+    ["board", [
+      "add a new board",
+      "add a board",
+      "add board",
+      "new board",
+      "create a new board",
+      "create a board",
+      "create board",
+      "make a new board",
+      "make a board",
+      "start a new board",
+      "start a board",
+      "set up a board",
+      "open a new board"
+    ]],
+    ["task", [
+      "add a new task",
+      "add a task",
+      "add task",
+      "add a to do",
+      "add a todo",
+      "add to do",
+      "add todo",
+      "new task",
+      "create a new task",
+      "create a task",
+      "create task",
+      "make a task",
+      "put",
+      "remind me to",
+      "i need to",
+      "i have to",
+      "i must",
+      "todo",
+      "to do",
+      "task",
+      "add"
+    ]]
+  ];
+  var startsWith = (ws, i, phrase) => {
+    const p = phrase.split(" ");
+    return p.every((x, k) => ws[i + k] === x) ? i + p.length : -1;
+  };
+  function intent(ws) {
+    let i = 0;
+    for (let again2 = true; again2; ) {
+      again2 = false;
+      for (const p of POLITE) {
+        const e = startsWith(ws, i, p);
+        if (e > 0) {
+          i = e;
+          again2 = true;
+          break;
+        }
+      }
+    }
+    let best = null;
+    for (const [kind, list3] of VERBS) {
+      for (const p of list3) {
+        const e = startsWith(ws, i, p);
+        if (e > 0 && (!best || e > best.end)) best = { kind, end: e, verb: p };
+      }
+    }
+    if (!best && i < ws.length) best = { kind: "task", end: i, verb: null, bare: true };
+    return best;
+  }
+  var FILLER = /* @__PURE__ */ new Set(["and", "with", "a", "an", "the", "please", "thanks", "thank", "you", "also", "its", "it", "is", "set", "make", "that", "should", "be", "to", "for", "on", "in", "at", "by", "it", "due", "which", "has", "have", "as", "under", "into", "onto", "then", "now", "just"]);
+  var PLACE = ["to", "in", "on", "into", "onto", "under", "for", "at"];
+  var BOARD_WORD = /* @__PURE__ */ new Set(["board", "boards", "list", "project"]);
+  var LANE_WORD = /* @__PURE__ */ new Set(["column", "columns", "lane", "list", "stage", "status", "section"]);
+  var DATE_LEAD = ["due on", "due by", "due date", "due", "on", "by", "for", "before", "this coming", "starting"];
+  function nameSpan(ws, i, items, max = 4) {
+    for (let n = Math.min(max, ws.length - i); n >= 1; n--) {
+      const text2 = ws.slice(i, i + n).join(" ");
+      const r = findName(text2, items);
+      if (r.best || r.candidates.length) return { end: i + n, text: text2, ...r };
+    }
+    return null;
+  }
+  function place(ws, i, ctx, st) {
+    let k = i, lead = null;
+    if (ws[k] === "board" || ws[k] === "column" || ws[k] === "lane") {
+      lead = ws[k];
+      k += 1;
+    } else if (PLACE.includes(ws[k])) {
+      lead = ws[k];
+      k += 1;
+      if (ws[k] === "the" || ws[k] === "my" || ws[k] === "our") k += 1;
+    } else return null;
+    if (k >= ws.length) return null;
+    const boards3 = ctx.lists;
+    const lanePool = st.board ? [...st.board.lanes, ...uniqueLanes(ctx).filter((x) => !st.board.lanes.some((y) => norm2(y.name) === norm2(x.name)))] : uniqueLanes(ctx);
+    const span = (items, max) => {
+      const at = nameSpan(ws, k, items, max);
+      const whole = PLACE.includes(lead) && k === i + 1 ? nameSpan(ws, i, items, max) : null;
+      return whole?.best && !at?.best ? whole : at;
+    };
+    const b = st.board ? null : span(boards3, 4);
+    const l = st.lane ? null : span(lanePool, 3);
+    const after = (span2) => span2 && (BOARD_WORD.has(ws[span2.end]) ? "board" : LANE_WORD.has(ws[span2.end]) ? "lane" : null);
+    const pick2 = (kind, span2) => ({ kind, span: span2, end: span2.end + (after(span2) ? 1 : 0) });
+    const bScore = b?.best ? 1 : b?.candidates.length ? 0.5 : 0;
+    const lScore = l?.best ? 1 : l?.candidates.length ? 0.5 : 0;
+    if (lead === "board" && b) return pick2("board", b);
+    if ((lead === "column" || lead === "lane") && l) return pick2("lane", l);
+    if (b && after(b) === "board") return pick2("board", b);
+    if (l && after(l) === "lane") return pick2("lane", l);
+    if (b && l) {
+      if (bScore !== lScore) return bScore > lScore ? pick2("board", b) : pick2("lane", l);
+      const exactB = norm2(b.best?.name) === b.text, exactL = norm2(l.best?.name) === l.text;
+      if (exactL && !exactB) return pick2("lane", l);
+      return pick2("board", b);
+    }
+    if (b && lead !== "at") return pick2("board", b);
+    if (l && lead !== "at" && lead !== "for") return pick2("lane", l);
+    for (let n = 1; n <= 4 && k + n < ws.length; n++) {
+      if (BOARD_WORD.has(ws[k + n]) && ws[k + n] !== "list") return { kind: "missingBoard", text: ws.slice(k, k + n).join(" "), end: k + n + 1 };
+    }
+    return null;
+  }
+  function uniqueLanes(ctx) {
+    const seen = /* @__PURE__ */ new Map();
+    ctx.lists.forEach((l) => l.lanes.forEach((x) => {
+      const k = norm2(x.name);
+      if (!seen.has(k)) seen.set(k, { id: null, name: x.name });
+    }));
+    return [...seen.values()];
+  }
+  function priority(ws, i, ctx) {
+    const items = [...ctx.priorities, { id: "none", name: "no" }, { id: "none", name: "none" }];
+    let k = i, lead = false;
+    if (ws[k] === "with" || ws[k] === "at" || ws[k] === "as") {
+      k += 1;
+      lead = true;
+    }
+    if (ws[k] === "a" || ws[k] === "an") {
+      k += 1;
+      lead = true;
+    }
+    if (ws[k] === "priority") {
+      let j = k + 1;
+      if (ws[j] === "is" || ws[j] === "of" || ws[j] === "to") j += 1;
+      const r = nameSpan(ws, j, items, 2);
+      if (r?.best) return { end: r.end, value: r.best };
+      if (r?.candidates.length) return { end: r.end, value: null, choices: r.candidates, said: r.text };
+      return null;
+    }
+    for (let n = 1; n <= 2; n++) {
+      if (ws[k + n] !== "priority") continue;
+      const text2 = ws.slice(k, k + n).join(" ");
+      const r = findName(text2, items);
+      if (r.best) return { end: k + n + 1, value: r.best };
+      if (r.candidates.length) return { end: k + n + 1, value: null, choices: r.candidates, said: text2 };
+      if (lead && n === 1) return { end: k + n + 1, value: null, choices: [], said: text2 };
+      return null;
+    }
+    return null;
+  }
+  function dateAt(ws, i, ctx) {
+    for (const lead of [...DATE_LEAD, ""]) {
+      const k = lead ? startsWith(ws, i, lead) : i;
+      if (k < 0) continue;
+      const r = date2(ws, k, ctx.today);
+      if (r) return r;
+    }
+    return null;
+  }
+  function timeAt(ws, i) {
+    const lead = ["at", "by", "around", "before"].find((x) => ws[i] === x);
+    if (lead) {
+      const k = ws[i + 1] === "about" || ws[i + 1] === "around" ? i + 2 : i + 1;
+      return time2(ws, k);
+    }
+    if (/^(\d{1,2}(:\d{2})?(am|pm)|\d{1,2}:\d{2}|noon|midnight)$/.test(ws[i] || "") || /^\d{1,2}$/.test(ws[i] || "") && /^(am|pm)$/.test(ws[i + 1] || "")) return time2(ws, i);
+    return null;
+  }
+  function repeatAt(ws, i, ctx) {
+    let k = i;
+    if (["repeat", "repeats", "repeating", "recurring", "recur"].includes(ws[k])) k += 1;
+    const r = repeat(ws, k, ctx.today);
+    return r && { ...r };
+  }
+  function reminderAt(ws, i) {
+    let k = i;
+    if (ws[k] === "and") k += 1;
+    if (ws[k] === "remind" && ws[k + 1] === "me") {
+      k += 2;
+      if (ws[k] === "about" && ws[k + 1] === "it") k += 2;
+      const r = reminder(ws, k);
+      if (r) return r;
+      return { end: k, value: 0 };
+    }
+    if (ws[k] === "with" && (ws[k + 1] === "a" || ws[k + 1] === "the") && ws[k + 2] === "reminder" || ws[k] === "reminder") {
+      const e = ws[k] === "reminder" ? k + 1 : k + 3;
+      const r = reminder(ws, e);
+      return r || { end: e, value: 0 };
+    }
+    return null;
+  }
+  function labelsAt(toks, ws, i, ctx, stopAt) {
+    let k = i;
+    if (toks[k]?.hash) return { end: k + 1, value: [labelOf(ws[k], toks[k], ctx)] };
+    if (ws[k] === "with" && (ws[k + 1] === "the" || ws[k + 1] === "a") && /^(labels?|tags?)$/.test(ws[k + 2] || "")) k += 3;
+    else if (ws[k] === "with" && /^(labels?|tags?)$/.test(ws[k + 1] || "")) k += 2;
+    else if (/^(label|labels|labelled|labeled|tag|tags|tagged|hashtag)$/.test(ws[k] || "")) {
+      k += 1;
+      if (ws[k] === "with" || ws[k] === "as") k += 1;
+    } else return null;
+    const out = [];
+    const known = ctx.labels.map((name) => ({ id: name, name }));
+    while (k < ws.length && !stopAt(k)) {
+      const r = nameSpan(ws, k, known, 3);
+      if (r?.best) {
+        out.push({ name: r.best.name, isNew: false });
+        k = r.end;
+      } else {
+        out.push({ name: toks[k].w, isNew: true });
+        k += 1;
+      }
+      if ((ws[k] === "and" || toks[k - 1]?.stop === ",") && k + 1 < ws.length && !stopAt(ws[k] === "and" ? k + 1 : k)) {
+        if (ws[k] === "and") k += 1;
+        continue;
+      }
+      break;
+    }
+    return out.length ? { end: k, value: out } : null;
+  }
+  var labelOf = (w, tok, ctx) => {
+    const r = findName(w, ctx.labels.map((name) => ({ id: name, name })));
+    return r.best ? { name: r.best.name, isNew: false } : { name: w, isNew: true };
+  };
+  function readTask(text2, toks, start2, ctx, verb) {
+    const ws = W2(toks);
+    const st = {
+      board: null,
+      boardSaid: null,
+      boardChoices: [],
+      lane: null,
+      laneSaid: null,
+      laneChoices: [],
+      priority: null,
+      prioritySaid: null,
+      priorityChoices: [],
+      due: null,
+      dueTime: null,
+      recur: "none",
+      reminder: null,
+      labels: [],
+      notes: []
+    };
+    const slot2 = new Array(ws.length).fill(false);
+    const mark = (a, b) => {
+      for (let x = a; x < b; x++) slot2[x] = true;
+    };
+    const taken = /* @__PURE__ */ new Set();
+    const startsPart = (k) => !!(dateAt(ws, k, ctx) || timeAt(ws, k) || repeatAt(ws, k, ctx) || reminderAt(ws, k) || priority(ws, k, ctx) || place(ws, k, ctx, st));
+    for (let j = start2; j < ws.length; ) {
+      let r;
+      if (!taken.has("reminder") && (r = reminderAt(ws, j))) {
+        taken.add("reminder");
+        if (r.unsupported) st.notes.push("The app has reminders at the time, 10 minutes, 1 hour, 1 day or 2 days before. Pick one on the card.");
+        else st.reminder = r.value;
+        mark(j, r.end);
+        j = r.end;
+        continue;
+      }
+      if (!taken.has("labels") && (r = labelsAt(toks, ws, j, ctx, startsPart))) {
+        st.labels.push(...r.value);
+        mark(j, r.end);
+        j = r.end;
+        continue;
+      }
+      if (!taken.has("repeat") && (r = repeatAt(ws, j, ctx))) {
+        taken.add("repeat");
+        st.recur = r.value.recur;
+        if (r.value.due && !st.due) {
+          st.due = r.value.due;
+          taken.add("date");
+        }
+        mark(j, r.end);
+        j = r.end;
+        continue;
+      }
+      if (!taken.has("priority") && (r = priority(ws, j, ctx))) {
+        taken.add("priority");
+        if (r.value) st.priority = r.value.id === "none" ? null : r.value;
+        else {
+          st.prioritySaid = r.said;
+          st.priorityChoices = r.choices;
+          st.notes.push(r.choices.length ? `Which priority is "${r.said}"?` : `There is no priority called "${r.said}".`);
+        }
+        mark(j, r.end);
+        j = r.end;
+        continue;
+      }
+      if (!taken.has("time") && (r = timeAt(ws, j))) {
+        taken.add("time");
+        st.dueTime = r.value;
+        mark(j, r.end);
+        j = r.end;
+        continue;
+      }
+      if (!taken.has("date") && (r = dateAt(ws, j, ctx))) {
+        taken.add("date");
+        st.due = r.value;
+        mark(j, r.end);
+        j = r.end;
+        continue;
+      }
+      if (r = place(ws, j, ctx, st)) {
+        if (r.kind === "board" && !taken.has("board")) {
+          taken.add("board");
+          st.boardSaid = r.span.text;
+          if (r.span.best) st.board = r.span.best;
+          else st.boardChoices = r.span.candidates;
+          mark(j, r.end);
+          j = r.end;
+          continue;
+        }
+        if (r.kind === "missingBoard" && !taken.has("board")) {
+          taken.add("board");
+          st.boardSaid = r.text;
+          mark(j, r.end);
+          j = r.end;
+          continue;
+        }
+        if (r.kind === "lane" && !taken.has("lane")) {
+          taken.add("lane");
+          st.laneSaid = r.span.text;
+          if (r.span.best && r.span.best.id) st.lane = r.span.best;
+          mark(j, r.end);
+          j = r.end;
+          continue;
+        }
+      }
+      j += 1;
+    }
+    const runs = [];
+    for (let a = start2; a < ws.length; ) {
+      if (slot2[a]) {
+        a += 1;
+        continue;
+      }
+      let b = a;
+      while (b < ws.length && !slot2[b]) b += 1;
+      let x = a, y = b;
+      while (x < y && FILLER.has(ws[x])) x += 1;
+      while (y > x && (FILLER.has(ws[y - 1]) || ws[y - 1] === "priority")) y -= 1;
+      if (x < y) runs.push([x, y]);
+      a = b;
+    }
+    const [first, ...rest] = runs;
+    let title = first ? capital(said(text2, toks, first[0], first[1])) : "";
+    const extra = rest.map(([a, b]) => said(text2, toks, a, b));
+    if (title.length > MAX_TITLE) title = title.slice(0, MAX_TITLE).trimEnd();
+    const needs = [];
+    if (!title) needs.push("title");
+    if (!st.board) needs.push("board");
+    if (st.laneSaid && st.board) resolveLane(st, st.board);
+    if (st.dueTime && !st.due) st.due = st.dueTime > ctx.now ? ctx.today : addDays(ctx.today, 1);
+    if (st.recur !== "none" && !st.due) st.due = ctx.today;
+    if (st.reminder !== null && !st.due) needs.push("date");
+    if (verb === "remind me to" && st.reminder === null) {
+      if (st.due) st.reminder = 0;
+      else needs.push("date");
+    }
+    if (extra.length) st.notes.push(`Not understood: "${extra.join('", "')}"`);
+    return {
+      kind: "task",
+      title,
+      board: st.board ? { id: st.board.id, name: st.board.name } : null,
+      boardSaid: st.boardSaid,
+      boardChoices: st.boardChoices.map((b) => ({ id: b.id, name: b.name })),
+      lane: st.lane ? { id: st.lane.id, name: st.lane.name } : null,
+      laneSaid: st.laneSaid,
+      priority: st.priority ? { id: st.priority.id, name: st.priority.name } : null,
+      prioritySaid: st.prioritySaid,
+      priorityChoices: st.priorityChoices.filter((p) => p.name !== "no" && p.name !== "none").map((p) => ({ id: p.id, name: p.name })),
+      due: st.due,
+      dueTime: st.dueTime,
+      recur: st.recur,
+      reminder: st.reminder,
+      labels: dedupe(st.labels),
+      needs,
+      notes: st.notes,
+      extra
+    };
+  }
+  var dedupe = (labels) => labels.filter((x, i) => labels.findIndex((y) => norm2(y.name) === norm2(x.name)) === i);
+  function resolveLane(st, board) {
+    if (!st.laneSaid) return st;
+    const r = findName(st.laneSaid, board.lanes);
+    if (r.best) st.lane = r.best;
+    else {
+      st.lane = null;
+      st.notes.push(`${board.name} has no column called "${st.laneSaid}".`);
+    }
+    return st;
+  }
+  var NOTE_LEAD = ["about", "on", "called", "titled", "named", "regarding", "saying", "that", "to", "for"];
+  var NOTE_SPLIT = ["that says", "which says", "saying", "with the text", "with text", "the text is", "text", "colon", "body", "content"];
+  function readNote(text2, toks, start2) {
+    const ws = W2(toks);
+    let a = start2;
+    if (ws[a] === "about" || ws[a] === "called" || ws[a] === "titled" || ws[a] === "named" || ws[a] === "regarding" || ws[a] === "on") a += 1;
+    else if (NOTE_LEAD.includes(ws[a]) && a + 1 < ws.length && ws[a] !== "that" && ws[a] !== "saying") a += 0;
+    let cut = -1, bodyAt = -1;
+    for (let k = a; k < ws.length && cut < 0; k++) {
+      for (const p of NOTE_SPLIT) {
+        const e = startsWith(ws, k, p);
+        if (e > 0 && k > a) {
+          cut = k;
+          bodyAt = e;
+          break;
+        }
+      }
+      if (cut < 0 && (toks[k].stop === ":" || toks[k].stop === "," || toks[k].stop === ".") && k + 1 < ws.length && k >= a) {
+        cut = k + 1;
+        bodyAt = k + 1;
+      }
+    }
+    const title = capital(said(text2, toks, a, cut < 0 ? ws.length : cut));
+    const body = bodyAt >= 0 ? capital(said(text2, toks, bodyAt, ws.length)) : "";
+    const notes = [];
+    if (!title && !body) notes.push("The note has no words yet.");
+    return { kind: "note", title: title.slice(0, MAX_TITLE), body, notes, needs: title || body ? [] : ["title"] };
+  }
+  var COLUMN_LEAD = [
+    "with the columns",
+    "with columns",
+    "with the lists",
+    "with lists",
+    "with the lanes",
+    "with lanes",
+    "with the stages",
+    "with stages",
+    "with the column",
+    "with column",
+    "with a column",
+    "that has the columns",
+    "that has columns",
+    "having columns",
+    "and columns",
+    "columns",
+    "with"
+  ];
+  var COMMON_COLUMNS = ["to do", "in progress", "in review", "on hold", "next up", "waiting for", "up next", "not started", "in testing"];
+  function readBoard(text2, toks, start2, ctx) {
+    const ws = W2(toks);
+    let a = start2;
+    if (["called", "named", "titled", "for"].includes(ws[a])) a += 1;
+    if (["the", "a", "my", "our"].includes(ws[a]) && a + 1 < ws.length) a += 1;
+    let nameEnd = ws.length, colAt = -1, aboutAt = -1;
+    for (let k = a + 1; k < ws.length; k++) {
+      if (ws[k] === "about" && aboutAt < 0) {
+        aboutAt = k;
+        nameEnd = Math.min(nameEnd, k);
+      }
+      for (const p of COLUMN_LEAD) {
+        const e = startsWith(ws, k, p);
+        if (e > 0 && e < ws.length && (p !== "with" || true)) {
+          colAt = e;
+          nameEnd = Math.min(nameEnd, k);
+          break;
+        }
+      }
+      if (colAt >= 0) break;
+    }
+    const name = capital(said(text2, toks, a, nameEnd)).slice(0, 80);
+    const notes = [];
+    if (aboutAt >= 0) notes.push('Boards have a name and columns only: the "about" part is left out.');
+    let columns = [];
+    if (colAt >= 0) columns = splitColumns(text2, toks, colAt, ctx);
+    const doneSaid = columns.some((c) => norm2(c) === DONE);
+    columns = columns.filter((c) => norm2(c) !== DONE).filter((c, i, all) => all.findIndex((x) => norm2(x) === norm2(c)) === i).slice(0, 20);
+    if (doneSaid) notes.push("Done is always the last column.");
+    const taken = !!name && ctx.lists.some((l) => !l.shared && norm2(l.name) === norm2(name));
+    if (taken) notes.push(`There is already a board called ${name}.`);
+    return { kind: "board", name, columns, nameTaken: taken, notes, needs: name ? [] : ["name"] };
+  }
+  function splitColumns(text2, toks, from, ctx) {
+    const ws = W2(toks);
+    const out = [];
+    const hasCommas = toks.slice(from, -1).some((t2) => t2.stop === ",");
+    let a = from;
+    const flush = (b) => {
+      let x = a;
+      while (x < b && (ws[x] === "and" || ws[x] === "then" || ws[x] === "the" || ws[x] === "a")) x += 1;
+      if (x < b) out.push([x, b]);
+    };
+    for (let k = from; k < ws.length; k++) {
+      if (ws[k] === "and" || ws[k] === "then") {
+        flush(k);
+        a = k + 1;
+        continue;
+      }
+      if (hasCommas && toks[k].stop === ",") {
+        flush(k + 1);
+        a = k + 1;
+      }
+    }
+    flush(ws.length);
+    const known = [...COMMON_COLUMNS, ...ctx.lists.flatMap((l) => l.lanes.map((x) => norm2(x.name)))].filter((x) => x.includes(" "));
+    const pieces = [];
+    for (const [x, y] of out) {
+      if (hasCommas || y - x === 1) {
+        pieces.push([x, y]);
+        continue;
+      }
+      for (let k = x; k < y; ) {
+        const hit = known.map((p) => p.split(" ")).find((p) => p.every((q, n2) => ws[k + n2] === q) && k + p.length <= y);
+        const n = hit ? hit.length : 1;
+        pieces.push([k, k + n]);
+        k += n;
+      }
+    }
+    return pieces.map(([x, y]) => capital(said(text2, toks, x, y)).slice(0, 80)).filter(Boolean);
+  }
+  function parse3(text2, ctx) {
+    const toks = words(text2);
+    if (!toks.length) return { kind: "unknown", reason: "empty" };
+    const ws = W2(toks);
+    const it = intent(ws);
+    if (!it) return { kind: "unknown", reason: "no_verb" };
+    if (it.kind === "note") return readNote(text2, toks, it.end);
+    if (it.kind === "board") return readBoard(text2, toks, it.end, ctx);
+    return readTask(text2, toks, it.end, ctx, it.verb);
+  }
+
+  // src/ui/voice.js
+  var EXAMPLES = [
+    ["Add", ["Add buy milk to Home for tomorrow", "Add a note about parking: level 3, row B", "Add a board called Garden with columns Ideas and Planting"]],
+    ["Change", ["Mark buy milk as done", "Set call the dentist for Friday at 3 pm"]],
+    ["Delete", ["Delete buy milk"]]
+  ];
+  var CAN_CHANGE = false;
+  var shownExamples = () => EXAMPLES.filter(([g]) => CAN_CHANGE || g === "Add");
+  var onPhone = () => !!globalThis.Capacitor?.isNativePlatform?.();
+  var where3 = () => onPhone() ? "phone" : "device";
+  var pad7 = (n) => String(n).padStart(2, "0");
+  function voiceContext(now2 = /* @__PURE__ */ new Date()) {
+    return {
+      today: todayISO(),
+      now: `${pad7(now2.getHours())}:${pad7(now2.getMinutes())}`,
+      currentListId: S.currentList,
+      lists: activeLists().map((l) => ({ id: l.id, name: l.name, lanes: l.lanes.map((x) => ({ id: x.id, name: x.name })), shared: !!l.share })),
+      priorities: S.priorities.map((p) => ({ id: p.id, name: p.name })),
+      labels: allTags()
+    };
+  }
+  function openVoice({ text: text2 = null } = {}) {
+    let session2 = null, closed = false, heardText = "";
+    const { ov, close } = overlay(`<div class="sheet voice-sheet" role="dialog" aria-modal="true" aria-label="Add by voice"></div>`, {
+      onClose: () => {
+        closed = true;
+        session2?.cancel();
+        session2 = null;
+      }
+    });
+    const sheet2 = ov.querySelector(".voice-sheet");
+    const q = (s) => sheet2.querySelector(s);
+    const head = (label) => `
+    <div class="sheet-handle"></div>
+    <div class="sheet-head"><span class="section-title">${esc(label)}</span>
+      <button class="icon-btn" data-close aria-label="Close">${icon("x")}</button></div>`;
+    const bindClose = () => q("[data-close]")?.addEventListener("click", () => close());
+    function drawListen({ note = "", canListen = true } = {}) {
+      sheet2.innerHTML = `${head("Add by voice")}
+      <p class="v-privacy">${icon("lock", 14)} Your words stay on this ${where3()}.</p>
+      <div class="v-heard" data-heard aria-live="polite">${heardText ? esc(heardText) : ""}</div>
+      ${canListen ? `
+      <div class="v-mic-wrap">
+        <button class="v-mic" data-mic aria-label="Start listening">${icon("mic", 28)}</button>
+        <span class="v-state" data-state>${esc(note || "Tap to talk")}</span>
+      </div>` : `<p class="v-note" data-state>${esc(note)}</p>`}
+      <form class="v-type" data-type>
+        <input class="input" name="t" placeholder="${canListen ? "Or type it here" : "Type what to add"}" autocomplete="off" enterkeyhint="go" maxlength="400">
+        <button class="v-go" aria-label="Read it">${icon("chevronRight")}</button>
+      </form>
+      <button class="v-link" data-examples>What can I say?</button>`;
+      bindClose();
+      q("[data-examples]").addEventListener("click", () => {
+        session2?.cancel();
+        openExamples();
+      });
+      q("[data-type]").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const t2 = q("[data-type] input").value.trim();
+        if (!t2) return;
+        session2?.cancel();
+        session2 = null;
+        read4(t2);
+      });
+      q("[data-mic]")?.addEventListener("click", () => {
+        if (session2) session2.tap();
+        else start2();
+      });
+    }
+    function setListening(on, note) {
+      const mic = q("[data-mic]");
+      if (!mic) return;
+      mic.classList.toggle("on", on);
+      mic.setAttribute("aria-label", on ? "Stop listening" : "Start listening");
+      q("[data-state]").textContent = note ?? (on ? "Listening… pause to finish, or tap" : "Tap to talk");
+    }
+    async function start2() {
+      if (session2 || closed) return;
+      const st = await status2().catch(() => ({ engine: engine(), state: "none", permission: null }));
+      if (closed) return;
+      if (st.state !== "ready") {
+        drawListen({ canListen: false, note: st.state === "none" ? `This ${where3()} can't listen without the internet, so type what to add.` : "English speech is not on this device. Type what to add, or add English in the device's settings." });
+        q("[data-type] input").focus();
+        return;
+      }
+      if (st.engine === "native" && st.permission !== "granted") {
+        const p = await askPermission();
+        if (closed) return;
+        if (p !== "granted") {
+          setListening(false, `${messageFor("denied")} You can switch it on in Settings, or type.`);
+          return;
+        }
+      }
+      heardText = "";
+      q("[data-heard]").textContent = "";
+      setListening(true);
+      buzz("LIGHT");
+      session2 = listen({
+        hints: hints2(),
+        onWords: (t2) => {
+          heardText = t2;
+          const h = q("[data-heard]");
+          if (h) h.textContent = t2;
+        },
+        onEnd: (r) => {
+          session2 = null;
+          if (closed || r.how === "cancelled") return;
+          if (r.how === "error") {
+            setListening(false, messageFor(r.code));
+            return;
+          }
+          if (!r.text?.trim()) {
+            setListening(false, "Nothing was heard. Tap to try again.");
+            return;
+          }
+          read4(r.text);
+        }
+      });
+    }
+    function read4(sentence) {
+      heardText = sentence;
+      const r = parse3(sentence, voiceContext());
+      if (r.kind === "task") return taskCard(r);
+      if (r.kind === "note") return noteCard(r);
+      if (r.kind === "board") return boardCard(r);
+      return notUnderstood(sentence);
+    }
+    function notUnderstood(sentence) {
+      sheet2.innerHTML = `${head("Add by voice")}
+      <h3 class="v-title">I didn't understand that</h3>
+      <p class="v-said">You said: <q>${esc(sentence)}</q></p>
+      <div class="v-actions"><button class="btn btn-secondary" data-form>Open the form</button><button class="btn btn-primary" data-again>Try again</button></div>
+      <button class="v-link" data-examples>What can I say?</button>`;
+      bindClose();
+      q("[data-form]").addEventListener("click", () => {
+        close();
+        openSheet();
+      });
+      q("[data-again]").addEventListener("click", () => {
+        heardText = "";
+        drawListen();
+        start2();
+      });
+      q("[data-examples]").addEventListener("click", openExamples);
+    }
+    const said2 = () => `<p class="v-said">You said: <q>${esc(heardText)}</q></p>`;
+    const notes = (list3) => list3?.length ? `<ul class="v-notes">${list3.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : "";
+    const row2 = (key, ic, label, value, { muted = false, warn = false } = {}) => `
+    <button class="v-row${warn ? " warn" : ""}" data-row="${key}">
+      <span class="k">${icon(ic, 16)}${esc(label)}</span>
+      <span class="v${muted ? " muted" : ""}">${esc(value)}</span>${icon("chevronRight", 18)}
+    </button>`;
+    function taskCard(r) {
+      const d = {
+        title: r.title,
+        listId: r.board?.id || null,
+        lane: r.lane?.id || null,
+        priority: r.priority?.id || "none",
+        due: r.due,
+        dueTime: r.dueTime,
+        recur: r.recur || "none",
+        reminder: r.reminder ?? null,
+        start: null,
+        tags: (r.labels || []).map((l) => l.name),
+        needDate: r.needs.includes("date"),
+        more: false
+      };
+      const extraNotes = [...r.notes || []];
+      if (r.priorityChoices?.length && !r.priority) extraNotes.push(`More than one priority sounds like "${r.prioritySaid}". Pick one.`);
+      const list3 = () => activeLists().find((l) => l.id === d.listId);
+      const laneOf = () => list3()?.lanes.find((x) => x.id === d.lane) || list3()?.lanes.find((x) => x.id !== DONE_LANE);
+      const draw3 = () => {
+        const l = list3();
+        const pr = S.priorities.find((p) => p.id === d.priority);
+        const showAll = d.more;
+        const hidden = [d.recur === "none" && "Repeat", !d.tags.length && "Labels", d.reminder === null && "Reminder"].filter(Boolean).map((w, i) => i ? w.toLowerCase() : w);
+        const dueText = d.due ? dueLabel(d.due, d.dueTime) : d.needDate ? "Pick a date for the reminder" : "None";
+        sheet2.innerHTML = `${head("New task")}
+        <input class="input sheet-title" data-title value="${esc(d.title)}" placeholder="What needs doing?" maxlength="200" aria-label="Title">
+        <div class="v-rows">
+          ${row2("board", "board", "Board", l ? l.name : "Pick a board", { warn: !l })}
+          ${row2("lane", "listDots", "Column", l ? laneOf()?.name || "" : "—", { muted: !l })}
+          ${row2("priority", "flag", "Priority", pr ? pr.name : "None", { muted: !pr })}
+          ${row2("due", "calendar", "Due", dueText, { muted: !d.due && !d.needDate, warn: !d.due && d.needDate })}
+          ${showAll || d.recur !== "none" ? row2("recur", "repeat", "Repeat", recurLabel(d.recur), { muted: d.recur === "none" }) : ""}
+          ${showAll || d.tags.length ? row2("tags", "tag", "Labels", d.tags.length ? d.tags.map((t2) => `#${t2}`).join(" ") : "None", { muted: !d.tags.length }) : ""}
+          ${showAll || d.reminder !== null ? row2("reminder", "zap", "Reminder", reminderLabel(d.reminder), { muted: d.reminder === null }) : ""}
+          ${showAll || !hidden.length ? "" : row2("more", "more", "More", hidden.join(", "), { muted: true })}
+        </div>
+        ${notes(extraNotes)}
+        ${said2()}
+        <div class="v-actions"><button class="btn btn-secondary" data-cancel>Cancel</button><button class="btn btn-primary" data-add>Add task</button></div>
+        <button class="v-link" data-full>Edit in full</button>`;
+        bindClose();
+        const okAdd = () => {
+          q("[data-add]").disabled = !d.title.trim() || !list3() || d.needDate && !d.due;
+        };
+        okAdd();
+        q("[data-title]").addEventListener("input", (e) => {
+          d.title = e.target.value;
+          okAdd();
+        });
+        q("[data-cancel]").addEventListener("click", () => close());
+        q("[data-full]").addEventListener("click", () => {
+          close();
+          openSheet({ lane: d.lane || void 0, initial: { title: d.title.trim(), listId: d.listId, due: d.due, dueTime: d.dueTime, recur: d.recur, reminder: d.reminder, priority: d.priority, tags: d.tags } });
+        });
+        q("[data-add]").addEventListener("click", save2);
+        sheet2.querySelectorAll("[data-row]").forEach((b) => b.addEventListener("click", () => edit(b.dataset.row)));
+      };
+      async function edit(key) {
+        if (key === "more") {
+          d.more = true;
+          draw3();
+          return;
+        }
+        if (key === "board") {
+          const id = await whichBoard({ said: r.boardSaid, choices: r.boardChoices });
+          if (id) {
+            d.listId = id;
+            d.lane = r.laneSaid ? list3()?.lanes.find((x) => score(r.laneSaid, x.name) >= 0.8)?.id || null : null;
+          }
+          draw3();
+          return;
+        }
+        if (key === "lane") {
+          if (!list3()) return edit("board");
+          const id = await pickFrom("Which column?", "", list3().lanes.map((x) => ({ id: x.id, label: x.name, note: x.id === laneOf()?.id ? "Chosen" : "" })));
+          if (id) d.lane = id;
+          draw3();
+          return;
+        }
+        if (key === "priority") {
+          const id = await pickFrom("Which priority?", "", [...S.priorities, { id: "none", name: "None" }].map((p) => ({ id: p.id, label: p.name, note: p.id === d.priority ? "Chosen" : "" })));
+          if (id) d.priority = id;
+          draw3();
+          return;
+        }
+        if (key === "tags") {
+          openTagPicker({ tags: [...d.tags], onChange: (tags) => {
+            d.tags = [...tags];
+          }, onClose: draw3 });
+          return;
+        }
+        openSchedule({
+          schedule: d,
+          onSave: (sch) => {
+            Object.assign(d, sch);
+            draw3();
+          },
+          onRemove: () => {
+            Object.assign(d, { due: null, dueTime: null, recur: "none", reminder: null });
+            draw3();
+          }
+        });
+      }
+      function save2() {
+        const t2 = addTask({ listId: d.listId, title: d.title.trim(), priority: d.priority, tags: d.tags, due: d.due, dueTime: d.dueTime, recur: d.recur, reminder: d.reminder, lane: laneOf()?.id });
+        if (!t2) return;
+        const name = list3()?.name || "";
+        done3(`Added “${t2.title}” to ${name}`, () => softDelete(t2.id));
+      }
+      draw3();
+      if (!d.listId) edit("board");
+    }
+    function noteCard(r) {
+      const d = { title: r.title || "", body: r.body || "" };
+      sheet2.innerHTML = `${head("New note")}
+      <input class="input sheet-title" data-title value="${esc(d.title)}" placeholder="Title" maxlength="200" aria-label="Title">
+      <textarea class="input v-body" data-body rows="4" placeholder="Text (optional)" aria-label="Text">${esc(d.body)}</textarea>
+      ${notes(r.notes)}
+      ${said2()}
+      <div class="v-actions"><button class="btn btn-secondary" data-cancel>Cancel</button><button class="btn btn-primary" data-add>Add note</button></div>`;
+      bindClose();
+      const ok = () => {
+        q("[data-add]").disabled = !d.title.trim() && !d.body.trim();
+      };
+      ok();
+      q("[data-title]").addEventListener("input", (e) => {
+        d.title = e.target.value;
+        ok();
+      });
+      q("[data-body]").addEventListener("input", (e) => {
+        d.body = e.target.value;
+        ok();
+      });
+      q("[data-cancel]").addEventListener("click", () => close());
+      q("[data-add]").addEventListener("click", () => {
+        const body = d.body.trim() ? `<p>${esc(d.body.trim())}</p>` : "";
+        const n = addNote({ title: d.title.trim(), body });
+        if (!n) return;
+        done3(`Added the note “${n.title || "Untitled"}”`, () => softDeleteNote(n.id));
+      });
+    }
+    function boardCard(r) {
+      const d = { name: r.name || "", columns: [...r.columns || []] };
+      const cols = () => d.columns.length ? d.columns : ["Backlog", "In Progress"];
+      const draw3 = () => {
+        const taken = d.name.trim() && nameTaken("board", d.name.trim());
+        sheet2.innerHTML = `${head("New board")}
+        <input class="input sheet-title" data-title value="${esc(d.name)}" placeholder="Board name" maxlength="80" aria-label="Board name">
+        <div class="v-rows">
+          <div class="v-row static"><span class="k">${icon("listDots", 16)}Columns</span><span class="v">${esc([...cols(), "Done"].join(" · "))}</span></div>
+        </div>
+        ${notes([...(r.notes || []).filter((n) => !/^There is already/.test(n)), ...taken ? [`There is already a board called ${d.name.trim()}.`] : []])}
+        ${said2()}
+        <div class="v-actions"><button class="btn btn-secondary" data-cancel>Cancel</button><button class="btn btn-primary" data-add ${!d.name.trim() || taken ? "disabled" : ""}>Add board</button></div>`;
+        bindClose();
+        q("[data-title]").addEventListener("change", (e) => {
+          d.name = e.target.value;
+          draw3();
+          q("[data-title]").focus();
+        });
+        q("[data-title]").addEventListener("input", (e) => {
+          d.name = e.target.value;
+          q("[data-add]").disabled = !d.name.trim() || nameTaken("board", d.name.trim());
+        });
+        q("[data-cancel]").addEventListener("click", () => close());
+        q("[data-add]").addEventListener("click", () => {
+          const name = d.name.trim();
+          if (!name || nameTaken("board", name)) return;
+          const l = addList(name);
+          if (!l) return;
+          if (d.columns.length) {
+            l.lanes = l.lanes.filter((x) => x.id === DONE_LANE);
+            d.columns.forEach((c) => addLane(l.id, c));
+          }
+          done3(`Added the board “${name}”`, () => softDeleteList(l.id));
+        });
+      };
+      draw3();
+    }
+    function done3(message, undo) {
+      close();
+      buzz("MEDIUM");
+      toast(message, { action: { label: "Undo", onClick: undo } });
+    }
+    if (text2 !== null) read4(text2);
+    else {
+      drawListen();
+      start2();
+    }
+    return { close };
+  }
+  function dueLabel(due, dueTime) {
+    const { label, days } = fmtDue(due);
+    const day = (/* @__PURE__ */ new Date(`${due}T12:00:00`)).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+    const words2 = days >= 0 && days < 7 ? `${label === day.split(" ")[0] ? "" : `${label} · `}${day}` : day;
+    return dueTime ? `${words2}, ${dueTime}` : words2;
+  }
+  function hints2() {
+    const c = voiceContext();
+    return [...c.lists.map((l) => l.name), ...c.lists.flatMap((l) => l.lanes.map((x) => x.name)), ...c.priorities.map((p) => p.name), ...c.labels];
+  }
+  function whichBoard({ said: said2 = null, choices = [] } = {}) {
+    const boards3 = activeLists().map((l) => ({ id: l.id, name: l.name, shared: !!l.share }));
+    const rank = (b) => said2 ? Math.max(score(said2, b.name), choices.some((c) => c.id === b.id) ? 0.9 : 0) : b.id === S.currentList ? 2 : 0;
+    const ordered = [...boards3].sort((a, b) => rank(b) - rank(a));
+    const sub = said2 ? choices.length ? `More than one board sounds like “${said2}”.` : `You said “${said2}”. No board has that name.` : "Which board should it go on?";
+    return pickFrom("Which board?", sub, ordered.map((b) => ({ id: b.id, label: b.name, note: b.id === S.currentList ? "Open now" : b.shared ? "Shared" : "" })));
+  }
+  function pickFrom(title, sub, items) {
+    return new Promise((resolve2) => {
+      let picked = null;
+      const { ov, close } = overlay(`
+      <div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+        <div class="sheet-handle"></div>
+        <div class="sheet-head"><span class="section-title">${esc(title)}</span><button class="icon-btn" data-close aria-label="Close">${icon("x")}</button></div>
+        ${sub ? `<p class="v-sub">${esc(sub)}</p>` : ""}
+        <div class="pick-list">${items.map((it) => `<button class="pick" data-id="${esc(it.id)}"><span class="dot"></span><span class="pick-name">${esc(it.label)}</span>${it.note ? `<small>${esc(it.note)}</small>` : ""}</button>`).join("")}</div>
+        <button class="btn btn-secondary btn-block" data-close>Cancel</button>
+      </div>`, { onClose: () => resolve2(picked) });
+      ov.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => close()));
+      ov.querySelectorAll("[data-id]").forEach((b) => b.addEventListener("click", () => {
+        picked = b.dataset.id;
+        close();
+      }));
+      ov.querySelector("[data-id]")?.focus();
+    });
+  }
+  function openExamples() {
+    const { ov, close } = overlay(`
+    <div class="sheet" role="dialog" aria-modal="true" aria-label="What can I say?">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head"><span class="section-title">What can I say?</span><button class="icon-btn" data-close aria-label="Close">${icon("x")}</button></div>
+      ${shownExamples().map(([group, lines2]) => `<div class="say-group"><span class="microlabel">${esc(group)}</span>${lines2.map((l) => `<div class="say">${esc(l)}</div>`).join("")}</div>`).join("")}
+      <p class="tip">${icon("plus", 14)} Press and hold + to start talking straight away.</p>
+    </div>`);
+    ov.querySelector("[data-close]").addEventListener("click", () => close());
+    ov.querySelector("[data-close]").focus();
+  }
+
   // src/ui/addmenu.js
   var TILES = [
     { id: "task", label: "Add task", icon: "tasks", run: () => openSheet() },
@@ -13867,16 +15156,18 @@ ${xref}
     { id: "meeting", label: "Add meeting", icon: "meeting", run: () => addMeeting() },
     /* was "Add automation", which only led to a "coming soon" row (testing
        report BUG-07); it comes back when custom rules exist */
-    { id: "board", label: "Add board", icon: "board", run: () => newBoardFlow() }
+    { id: "board", label: "Add board", icon: "board", run: () => newBoardFlow() },
+    /* across the full width under the four, with a hint (PRD 1.7.0 decisions 80 and 99) */
+    { id: "voice", label: "Add by voice", hint: "Say what to add, change or delete", icon: "mic", run: () => openVoice(), wide: true }
   ];
   function openAddMenu() {
     const { ov, close } = overlay(`
     <div class="add-menu" role="dialog" aria-label="Add">
       <div class="add-grid">
         ${TILES.map((t2, i) => `
-        <button class="add-tile" data-tile="${t2.id}" style="--i: ${i}">
+        <button class="add-tile${t2.wide ? " add-tile-wide" : ""}" data-tile="${t2.id}" style="--i: ${i}">
           <span class="add-tile-icon">${icon(t2.icon, 20)}</span>
-          <span>${t2.label}</span>
+          ${t2.hint ? `<span class="add-tile-text"><span>${t2.label}</span><small>${t2.hint}</small></span>` : `<span>${t2.label}</span>`}
         </button>`).join("")}
       </div>
     </div>`);
@@ -14118,11 +15409,11 @@ ${xref}
       rerender();
     });
     app.querySelector(".detail-title-row .check").addEventListener("change", () => completeTask(t2.id, app.querySelector(".detail-title-row")));
-    const where3 = (listId, lane) => `${listById(listId).name} · ${laneName(listId, lane)}`;
+    const where4 = (listId, lane) => `${listById(listId).name} · ${laneName(listId, lane)}`;
     const move = () => openMoveCopy({ mode: "move", task: t2, onConfirm: (listId, lane) => moveWithFeedback(t2.id, listId, lane) });
     const copy2 = () => openMoveCopy({ mode: "copy", task: t2, onConfirm: (listId, lane) => {
       const c = copyTask(t2.id, listId, lane);
-      toast(`Copied to ${where3(listId, lane)}`, { action: { label: "Open", onClick: () => {
+      toast(`Copied to ${where4(listId, lane)}`, { action: { label: "Open", onClick: () => {
         S.currentList = c.listId;
         commit();
         openDetail(c.id);
@@ -14709,7 +16000,37 @@ ${xref}
       UI.screen = target;
       rerender();
     }));
-    app.querySelector(".nav-fab")?.addEventListener("click", openAddMenu);
+    bindAddButton(app.querySelector(".nav-fab"));
+  }
+  var HOLD_MS2 = 500;
+  function bindAddButton(btn) {
+    if (!btn) return;
+    let timer2 = null, held = false;
+    const stop = () => {
+      clearTimeout(timer2);
+      timer2 = null;
+    };
+    btn.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      held = false;
+      stop();
+      timer2 = setTimeout(() => {
+        timer2 = null;
+        held = true;
+        buzz("LIGHT");
+        openVoice();
+      }, HOLD_MS2);
+    });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => btn.addEventListener(ev, stop));
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    btn.addEventListener("click", (e) => {
+      if (held) {
+        held = false;
+        e.preventDefault();
+        return;
+      }
+      openAddMenu();
+    });
   }
   function desktopHTML() {
     const list3 = listById(S.currentList);
@@ -14865,25 +16186,25 @@ ${xref}
       app.querySelector("[data-signin-again]").focus();
       return;
     }
-    const pad6 = bindPinpad(app, {
+    const pad8 = bindPinpad(app, {
       onComplete: async (pin) => {
         const r = await unlockWithPin(pin);
         if (r.ok || r.code === "signed_out") return;
         if (r.code === "wait" && r.waitMs) {
-          pad6.error(r.message);
-          pad6.disable(true);
+          pad8.error(r.message);
+          pad8.disable(true);
           clearTimeout(waitTimer);
           waitTimer = setTimeout(() => {
-            pad6.disable(false);
-            pad6.error("");
+            pad8.disable(false);
+            pad8.error("");
           }, r.waitMs);
           return;
         }
-        pad6.error(r.message);
+        pad8.error(r.message);
         if (r.code === "pin_locked") app.querySelector("[data-forgot]").textContent = "Reset your PIN with an email code";
       }
     });
-    pad6.focus();
+    pad8.focus();
     app.querySelector("[data-forgot]").addEventListener("click", async () => {
       const ok = await confirmDialog("Reset your PIN?", "We send a code to your email. After the reset, your other devices are signed out.", { confirmLabel: "Send a code" });
       if (ok) openSignIn({ mode: "signin", email: current()?.email });
@@ -15217,12 +16538,12 @@ ${xref}
     peek.els.forEach((el) => el.remove());
     peeking = false;
   };
-  var shift = (px) => `translate3d(${px.toFixed(1)}px, 0, 0)`;
+  var shift2 = (px) => `translate3d(${px.toFixed(1)}px, 0, 0)`;
   function peekMenu() {
     const peek = takePeek();
     const { layer, dim } = peek;
     const w = window.innerWidth;
-    const at = (p) => shift((p - 1) * w);
+    const at = (p) => shift2((p - 1) * w);
     layer.style.transform = at(0);
     return {
       move: (p) => {
@@ -15248,8 +16569,8 @@ ${xref}
     const peek = takePeek();
     const { to, under, shade } = peek;
     const w = window.innerWidth;
-    const at = (p) => shift(p * w);
-    const behind = (p) => shift((p - 1) * 0.24 * w);
+    const at = (p) => shift2(p * w);
+    const behind = (p) => shift2((p - 1) * 0.24 * w);
     app.classList.add("is-peeking");
     under.style.transform = behind(0);
     return {
@@ -15281,7 +16602,7 @@ ${xref}
     const { to, dim } = peek;
     const menu = () => app.querySelector(".menu-screen");
     const w = window.innerWidth;
-    const at = (p) => shift(-p * w);
+    const at = (p) => shift2(-p * w);
     app.classList.add("is-leaving");
     dim.style.opacity = "1";
     return {

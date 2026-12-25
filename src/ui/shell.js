@@ -7,6 +7,8 @@ import {
 } from '../store.js';
 import { bindHold } from './gestures.js';
 import { openAddMenu } from './addmenu.js';
+import { openVoice } from './voice.js';
+import { buzz } from '../haptics.js';
 import { askRemoveBoard } from './actions.js';
 import { newBoardFlow, invitesHTML, bindInvites, invitations, sharedChipHTML, bindSharedChip } from './sharing.js';
 import * as account from '../account.js';
@@ -299,7 +301,24 @@ export function bindMobileNav() {
       UI.screen = target; rerender();
     }));
   /* one "+" everywhere: it opens the Add menu (PRD-improvements US-09) */
-  app.querySelector('.nav-fab')?.addEventListener('click', openAddMenu);
+  bindAddButton(app.querySelector('.nav-fab'));
+}
+
+/* A tap opens the Add menu; pressing and holding goes straight to Add by
+   voice, with a buzz (PRD 1.7.0 decision 87). */
+const HOLD_MS = 500;
+export function bindAddButton(btn) {
+  if (!btn) return;
+  let timer = null, held = false;
+  const stop = () => { clearTimeout(timer); timer = null; };
+  btn.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    held = false; stop();
+    timer = setTimeout(() => { timer = null; held = true; buzz('LIGHT'); openVoice(); }, HOLD_MS);
+  });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => btn.addEventListener(ev, stop));
+  btn.addEventListener('contextmenu', (e) => e.preventDefault());   // no long-press menu over it
+  btn.addEventListener('click', (e) => { if (held) { held = false; e.preventDefault(); return; } openAddMenu(); });
 }
 
 /* — desktop shell — */

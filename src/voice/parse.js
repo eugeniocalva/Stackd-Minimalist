@@ -85,6 +85,9 @@ function intent(ws) {
       if (e > 0 && (!best || e > best.end)) best = { kind, end: e, verb: p };
     }
   }
+  /* no command word ("buy milk tomorrow"): a new task, the whole sentence
+     its title less the parts found (decision 104); the card still asks */
+  if (!best && i < ws.length) best = { kind: 'task', end: i, verb: null, bare: true };
   return best;
 }
 

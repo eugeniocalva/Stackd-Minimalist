@@ -4,7 +4,7 @@ Status: **in progress, 2026-11-29.** Phases 1 to 7 are done and
 agreed; phase 8 (the release) is under way, with the accounts setup on hold
 at the owner's request. On 2026-11-29 the owner added part E, Add by voice
 (§14): a draft, nothing built, phases 9 to 12, done before phase 8 ends.
-Ninety-eight decisions taken by the owner (§02). On 2026-12-23 the owner
+One hundred and seven decisions taken by the owner (§02). On 2026-12-23 the owner
 added part F, a new logo and a Finance-style opening (§15). The decisions
 still to take are listed by phase in §11 and are
 asked when their phase starts; each answer is recorded in §02. Branch:
@@ -130,6 +130,15 @@ the exported files) are done by the owner on one TestFlight build at the end.
 | 96 | The name under the icon | Asked for on 2026-12-24, from a home screen where Stack'd Finance and Stack'd Minimalist both read "Stack'd": **Minimalist**, on the iPhone (`appName`, `CFBundleDisplayName`, set and checked by the TestFlight build) and for the web app on a home screen (`short_name`, `apple-mobile-web-app-title`). The App Store name stays Stack'd Minimalist; the bundle id is unchanged |
 | 97 | The name beside the logo at launch, now that the icon reads Minimalist | Asked on 2026-12-25: **Stack'd** stays (decision 91 confirmed), the family brand as in Finance's opening; the logo tells the two apps apart |
 | 98 | Tap areas in a transcript (deep test BUG-84) | Asked on 2026-12-25: **22 px between transcript parts** (was 12), so the speaker's name and the time reach 44 px without covering the text |
+| 99 | Add by voice: the fifth tile (E-19) | Chosen from mock-ups on 2026-12-25: **A, the same white style as the other four, across the full width, with "Say what to add, change or delete" under the name** |
+| 100 | Add by voice: the listening panel (E-19) | **A, a sheet from the bottom** like the New task sheet: the privacy line, the words as heard above the microphone, the text box and "What can I say?" below. The card replaces it in the same sheet |
+| 101 | Add by voice: the card (E-19) | **A, one line per part**: the title on top, then Board, Column, Priority and Due as tappable rows; repeat, labels and a reminder only when said, otherwise under More. "You said: …" under them; Cancel and Add; Edit in full. Change and delete use the same sheet (before → after; Delete in red with Cancel focused) |
+| 102 | Add by voice: "Which board?" (E-19) | **A, a list in a sheet**: one row per board, closest names first, the open board marked "Open now", shared boards marked; a tap picks it and goes back to the card |
+| 103 | "Next Friday" | **The coming Friday** (the first after today, as "Friday") |
+| 104 | A sentence with no command word ("buy milk tomorrow") | **Read as a new task**: the whole sentence is the title, less the parts found. The card still asks before saving |
+| 105 | A time without am or pm ("at 3") | **Daytime**: 1 to 6 is the afternoon, 7 to 12 the morning (and 12 noon) |
+| 106 | The "What can I say?" list (E-20) | **As in the mock-up**: Add buy milk to Home for tomorrow · Add a note about parking: level 3, row B · Add a board called Garden with columns Ideas and Planting · Mark buy milk as done · Set call the dentist for Friday at 3 pm · Delete buy milk; and the tip "Press and hold + to start talking straight away" |
+| 107 | "Remind me to …" with no date | **The card asks for a date**: Due is marked missing and Add waits until one is picked |
 
 ---
 
@@ -1010,8 +1019,8 @@ starts; the answer goes to §02.
 |---|---|---|
 | E-17 | The final pause length, chosen by the owner on the phone (decision 82) | 9 |
 | E-18 | A shared board itself: can voice delete or leave it, or only its tasks | 12 |
-| E-19 | The look of the tile, the panel, the card and the "which board" modal, from mock-ups with options | 11 |
-| E-20 | The sentences in the "What can I say?" list | 11 |
+| E-19 | The look of the tile, the panel, the card and the "which board" modal, from mock-ups with options | 11 · **answered: decisions 99 to 102** |
+| E-20 | The sentences in the "What can I say?" list | 11 · **answered: decision 106** |
 
 ### 14.12 Confidence
 

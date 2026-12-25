@@ -16,6 +16,9 @@ export function openSheet({ lane, initial = null, fixedList = null, submitLabel 
     listId: fixedList || S.currentList, title: '', due: null, priority: 'none', tags: [], lane,
     start: null, dueTime: null, recur: 'none', reminder: null,
     ...(initial ? { title: initial.title || '', due: initial.due || null, priority: initial.priority || 'none', tags: [...(initial.tags || [])] } : {}),
+    /* Add by voice's "Edit in full" (PRD 1.7.0 §14.6): the board and the whole schedule too */
+    ...(initial?.listId ? { listId: initial.listId } : {}),
+    ...(initial?.due ? { dueTime: initial.dueTime || null, recur: initial.recur || 'none', reminder: initial.reminder ?? null } : {}),
   };
   if (!S.priorities.some((p) => p.id === draft.priority)) draft.priority = 'none';
   /* opened away from a board: the board last open, if it is still there */
@@ -53,7 +56,7 @@ export function openSheet({ lane, initial = null, fixedList = null, submitLabel 
     <div class="chip-group">
       <span class="microlabel">Repeat</span>
       <div class="chip-row" data-recur>
-        ${RECUR_OPTIONS.map(([v, l]) => `<button class="chip ${v === 'none' ? 'on' : ''}" data-val="${v}">${l}</button>`).join('')}
+        ${RECUR_OPTIONS.map(([v, l]) => `<button class="chip ${v === draft.recur ? 'on' : ''}" data-val="${v}">${l}</button>`).join('')}
       </div>
     </div>
     <div class="chip-group">

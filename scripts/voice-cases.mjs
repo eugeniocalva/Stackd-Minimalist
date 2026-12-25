@@ -94,7 +94,11 @@ export const CASES = [
     notes: ['Boards have a name and columns only: the "about" part is left out.', 'Done is always the last column.'] }],
   ['Boards', 'add a board called Work', { kind: 'board', name: 'Work', nameTaken: true, notes: ['There is already a board called Work.'] }],
 
-  ['Not understood', 'buy milk tomorrow', { kind: 'unknown' }],
-  ['Not understood', 'what is the weather', { kind: 'unknown' }],
+  /* no command word: a new task (decision 104) */
+  ['No command word', 'buy milk tomorrow', { kind: 'task', title: 'Buy milk', due: '2026-11-30', needs: ['board'] }],
+  ['No command word', 'call the dentist on Friday at 3 in Home', { kind: 'task', title: 'Call the dentist', board: 'Home', due: '2026-12-04', dueTime: '15:00' }],
+  ['No command word', 'please water the plants every week', { kind: 'task', title: 'Water the plants', recur: 'weekly' }],
+  ['Not understood', '', { kind: 'unknown' }],
+  ['Not understood', 'please', { kind: 'unknown' }],
   ['Not understood', 'add task', { kind: 'task', title: '', needs: ['title', 'board'] }],
 ];

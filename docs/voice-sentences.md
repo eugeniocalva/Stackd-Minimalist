@@ -101,12 +101,20 @@ Nothing here is saved by itself: each result is shown on the card, where any par
 | add a board called Garden about plants with columns to do in progress and done | **Board** “Garden” · columns To do, In progress, Done | Boards have a name and columns only: the "about" part is left out. Done is always the last column. |
 | add a board called Work | **Board** “Work” · columns Backlog, In Progress, Done | There is already a board called Work. |
 
+## No command word
+
+| You say | It becomes | Still asked or said on the card |
+|---|---|---|
+| buy milk tomorrow | **Task** “Buy milk” · due Mon 30 Nov | Asks which board |
+| call the dentist on Friday at 3 in Home | **Task** “Call the dentist” · board Home · due Fri 4 Dec 15:00 |  |
+| please water the plants every week | **Task** “Water the plants” · due Sun 29 Nov · repeats weekly | Asks which board |
+
 ## Not understood
 
 | You say | It becomes | Still asked or said on the card |
 |---|---|---|
-| buy milk tomorrow | Not understood. The card shows the words heard, Try again and Open the form |  |
-| what is the weather | Not understood. The card shows the words heard, Try again and Open the form |  |
+|  | Not understood. The card shows the words heard, Try again and Open the form |  |
+| please | Not understood. The card shows the words heard, Try again and Open the form |  |
 | add task | **Task** “…” | Asks what the task is Asks which board |
 
 ## Not read in 1.7.0
