@@ -45,6 +45,7 @@ import { promptDialog, noticeDialog } from './primitives.js';
 import { APP_ORIGIN, APP_HOST, isLegacyOrigin } from '../legal.js';
 import { makeBackup } from '../backup.js';
 import { saveFile } from '../files.js';
+import { openSignIn } from './signin.js';
 
 /* — the old address (PRD-accounts AC-12.2, AC-12.3) — */
 
@@ -93,7 +94,7 @@ export function onboardingHTML() {
       </div>
       <div class="onboarding-actions">
         <button class="btn btn-primary btn-block" style="min-height:52px" data-go>Get started</button>
-        <button class="btn btn-ghost btn-block" data-go>I have an account</button>
+        ${account.availability().ok ? '<button class="btn btn-ghost btn-block" data-signin>I have an account</button>' : ''}
       </div>
     </div>
   </div>`;
@@ -102,6 +103,12 @@ export function onboardingHTML() {
 export function bindOnboarding() {
   app.querySelectorAll('[data-go]').forEach((b) =>
     b.addEventListener('click', () => { S.onboarded = true; commit(); }));
+  /* 1.7.0 (BUG-52): "I have an account" goes on to the sign-in sheet, at
+     its email step; it is only drawn where accounts can be used */
+  app.querySelector('[data-signin]')?.addEventListener('click', () => {
+    S.onboarded = true; commit();
+    openSignIn({ mode: 'signin' });
+  });
 }
 
 /* — boards in the menu and the sidebar (PRD-improvements US-10) — */
@@ -181,12 +188,13 @@ const folderEntries = () => [
   { tab: 'deleted', label: 'Deleted', icon: 'trash', count: folderCount('deleted') },
 ];
 
+/* 1.7.0 (BUG-51): buttons (role, tab stop, Enter and Space), as the board rows are */
 function bindFolderLinks() {
   app.querySelectorAll('[data-open-folder]').forEach((el) =>
-    el.addEventListener('click', () => openFolder(el.dataset.openFolder)));
-  app.querySelector('[data-open-settings]')?.addEventListener('click', () => openSettings());
-  app.querySelector('[data-open-notes]')?.addEventListener('click', () => openNotes());
-  app.querySelector('[data-open-meetings]')?.addEventListener('click', () => openMeetings());
+    pressable(el, () => openFolder(el.dataset.openFolder)));
+  pressable(app.querySelector('[data-open-settings]'), () => openSettings());
+  pressable(app.querySelector('[data-open-notes]'), () => openNotes());
+  pressable(app.querySelector('[data-open-meetings]'), () => openMeetings());
 }
 
 /* — mobile: the main menu (PRD-improvements US-08). Only the app name is
@@ -218,12 +226,12 @@ export function listsMenuHTML() {
       </div>
       <h2 class="menu-title">Notes</h2>
       <div class="card list-card">
-        <div class="lrow" data-open-notes>
+        <div class="lrow" data-open-notes role="button" tabindex="0">
           <span class="lrow-icon">${icon('note', 18)}</span>
           <span class="lname">Notes</span>
           <span class="lcount num">${activeNotes().length}</span>
         </div>
-        <div class="lrow" data-open-meetings>
+        <div class="lrow" data-open-meetings role="button" tabindex="0">
           <span class="lrow-icon">${icon('meeting', 18)}</span>
           <span class="lname">Meetings</span>
           <span class="lcount num">${activeMeetings().length}</span>
@@ -232,14 +240,14 @@ export function listsMenuHTML() {
       <h2 class="menu-title">Archive &amp; Bin</h2>
       <div class="card list-card">
         ${folderEntries().map((f) => `
-        <div class="lrow" data-open-folder="${f.tab}">
+        <div class="lrow" data-open-folder="${f.tab}" role="button" tabindex="0">
           <span class="lrow-icon">${icon(f.icon, 18)}</span>
           <span class="lname">${f.label}</span>
           <span class="lcount num">${f.count}</span>
         </div>`).join('')}
       </div>
       <div class="card list-card">
-        <div class="lrow" data-open-settings>
+        <div class="lrow" data-open-settings role="button" tabindex="0">
           <span class="lrow-icon">${icon('settings', 18)}</span>
           <span class="lname">Settings</span>
           ${dotHTML()}
@@ -335,24 +343,24 @@ export function desktopHTML() {
         <span class="count num">${openCount(l.id)}</span>
       </div>`).join('')}
       <div class="side-newlist"><button class="btn btn-secondary" data-newlist>${icon('plus', 16)}New board</button></div>
-      <div class="side-item side-notes ${onNotes ? 'active' : ''}" data-open-notes>
+      <div class="side-item side-notes ${onNotes ? 'active' : ''}" data-open-notes role="button" tabindex="0">
         ${icon('note', 16)}
         <span class="name">Notes</span>
         <span class="count num">${activeNotes().length}</span>
       </div>
-      <div class="side-item side-notes ${onMeetings ? 'active' : ''}" data-open-meetings>
+      <div class="side-item side-notes ${onMeetings ? 'active' : ''}" data-open-meetings role="button" tabindex="0">
         ${icon('meeting', 16)}
         <span class="name">Meetings</span>
         <span class="count num">${activeMeetings().length}</span>
       </div>
       <span class="section-title side-label">Archive &amp; Bin</span>
       ${folderEntries().map((f) => `
-      <div class="side-item ${inFolders && UI.folder === f.tab ? 'active' : ''}" data-open-folder="${f.tab}">
+      <div class="side-item ${inFolders && UI.folder === f.tab ? 'active' : ''}" data-open-folder="${f.tab}" role="button" tabindex="0">
         ${icon(f.icon, 16)}
         <span class="name">${f.label}</span>
         <span class="count num">${f.count}</span>
       </div>`).join('')}
-      <div class="side-item side-settings ${UI.screen === 'settings' ? 'active' : ''}" data-open-settings>
+      <div class="side-item side-settings ${UI.screen === 'settings' ? 'active' : ''}" data-open-settings role="button" tabindex="0">
         ${icon('settings', 16)}
         <span class="name">Settings</span>
         ${dotHTML()}

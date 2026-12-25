@@ -82,5 +82,9 @@ export async function readEntry(buffer, name, max = Infinity) {
   throw new Error(`unsupported compression ${entry.method}`);
 }
 
+/* 1.7.0 (BUG-77): far above any meeting's transcript (the file itself is
+   at most 5 MB), so a small zip that claims gigabytes is refused */
+export const MAX_DOCUMENT_XML_BYTES = 32 * 1024 * 1024;
+
 /** word/document.xml of a .docx, or null when the file is not one. */
-export const readDocumentXml = (buffer) => readEntry(buffer, 'word/document.xml');
+export const readDocumentXml = (buffer) => readEntry(buffer, 'word/document.xml', MAX_DOCUMENT_XML_BYTES);

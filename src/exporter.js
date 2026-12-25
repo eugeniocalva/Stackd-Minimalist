@@ -170,6 +170,9 @@ const checklistText = (items) => items.map((s) => `${s.done ? '[x]' : '[ ]'} ${s
 /** A value as one cell of text, for CSV and the text cells of Excel. */
 function cellText(key, v) {
   if (key === 'description') return toMarkdown(v);
+  /* 1.7.0 (BUG-60): a lone label with a , or ; in it (or a " in front) is written in double
+     quotes, as a CSV cell would be, so the import reads it back as one label */
+  if (key === 'labels' && v.length === 1 && /[,;]|^"/.test(v[0])) return `"${v[0].replace(/"/g, '""')}"`;
   if (key === 'labels') return v.join(v.some((l) => /[,;\n]/.test(l)) ? '\n' : ', ');
   if (key === 'subtasks') return checklistText(v);
   if (key === 'done' || key === 'archived') return v ? 'Yes' : 'No';

@@ -9,12 +9,16 @@ import { SCHEMA, validate } from './schema.js';
 import { SYSTEM, userMessage } from './prompts.js';
 
 export const DEFAULT_MODEL = 'claude-sonnet-5-5';
+/* 1.7.0 (BUG-48): the whole call, retries included, ends by this. The app
+   waits longer (src/ai.js REQUEST_TIMEOUT_MS, 150 s), so it never gives up
+   on a summary the server is still making. */
+export const DEADLINE_MS = 120_000;
 
 export class SummariseError extends Error {
   constructor(code, message, status = 502) { super(message); this.code = code; this.status = status; }
 }
 
-export async function summarise(env, { transcriptText, meetingDate, priorities }, { model = env.SUMMARY_MODEL || DEFAULT_MODEL, client = null } = {}) {
+export async function summarise(env, { transcriptText, meetingDate, priorities }, { model = env.SUMMARY_MODEL || DEFAULT_MODEL, client = null, deadlineMs = DEADLINE_MS } = {}) {
   /* the secret may carry a trailing line break (PowerShell adds one when piping the clipboard) */
   const apiKey = String(env.ANTHROPIC_API_KEY || '').trim();
   if (!client && !apiKey) { console.error('summarise: ANTHROPIC_API_KEY is not set'); throw new SummariseError('misconfigured', 'The service is not configured.', 500); }
@@ -25,6 +29,7 @@ export async function summarise(env, { transcriptText, meetingDate, priorities }
     ...(workspace ? { defaultHeaders: { 'anthropic-workspace-id': workspace } } : {}),
   });
   let res;
+  const signal = AbortSignal.timeout(deadlineMs);
   try {
     res = await anthropic.beta.messages.create({
       model,
@@ -34,12 +39,14 @@ export async function summarise(env, { transcriptText, meetingDate, priorities }
       system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
       messages: [{ role: 'user', content: userMessage({ meetingDate, priorities, transcriptText }) }],
       output_config: { effort: 'medium', format: { type: 'json_schema', schema: SCHEMA } },
-    });
+    }, { signal });
   } catch (e) {
     /* the provider's reason goes to the Worker log (wrangler tail), never the key */
     console.error('summarise: provider error', e?.status ?? '', e?.error?.error?.type ?? '', e?.message || e);
+    if (signal.aborted) throw new SummariseError('timeout', 'That took too long. Try again.', 504);   // 1.7.0 (BUG-48)
     if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) throw new SummariseError('misconfigured', 'The service is not configured.', 500);
-    if (e instanceof Anthropic.BadRequestError) throw new SummariseError('bad_request', `The service rejected the request: ${e.message}`, 400);
+    /* 1.7.0 (BUG-76): the provider's reason stays in the log above, not in the answer */
+    if (e instanceof Anthropic.BadRequestError) throw new SummariseError('bad_request', 'The service could not take this transcript.', 400);
     if (e instanceof Anthropic.RateLimitError || e instanceof Anthropic.InternalServerError || e instanceof Anthropic.APIConnectionError) {
       throw new SummariseError('provider_unavailable', 'The service is busy. Try again in a minute.', 503);
     }

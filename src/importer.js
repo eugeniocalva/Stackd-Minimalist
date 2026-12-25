@@ -156,9 +156,10 @@ function tableFromRecords(records, others = []) {
     return isRef && fits.length === 1 ? fits[0].p : null;
   };
 
-  const columns = [], cells = [];
+  const columns = [], cells = [], lined = [];
   for (const key of keys) {
     const target = pointsTo(key);
+    let asList = false;   // 1.7.0 (BUG-60): the value on hand was a list of texts, one a line in its cell
     const resolve = (v) => {
       const o = target.byId.get(String(v));
       if (!o) return '';
@@ -175,7 +176,7 @@ function tableFromRecords(records, others = []) {
           return (parts.some((p) => /^\[[ x]\] /.test(p)) ? parts.join('\n') : parts.join(', ')).slice(0, MAX_CELL);
         }
         if (itemLike(v)) return itemLines(v).slice(0, MAX_CELL);
-        if (v.every(scalar)) return v.map(String).join('\n').slice(0, MAX_CELL);   // one a line: a value may hold a comma
+        if (v.every(scalar)) { asList = true; return v.map(String).join('\n').slice(0, MAX_CELL); }   // one a line: a value may hold a comma
         if (v.every(isObj)) {
           const inner = v.map(itemsIn).filter(Boolean);
           if (inner.length) return inner.map(itemLines).join('\n').slice(0, MAX_CELL);
@@ -190,18 +191,23 @@ function tableFromRecords(records, others = []) {
         /* a wrapper around one piece of text: <labels><label>home</label></labels> */
         const keys = Object.keys(v);
         const one = keys.length === 1 ? v[keys[0]] : null;
-        if (typeof one === 'string') return cellText(one);
+        if (typeof one === 'string') { asList = true; return cellText(one); }   // a list of one
         return '';
       }
       return '';   // a mixed list: not a value a task can take
     };
-    const column = records.map((r) => cell(r?.[key]));
+    let lists = 0, others = 0;
+    const column = records.map((r) => { asList = false; const c = cell(r?.[key]); if (c !== '') { if (asList) lists++; else others++; } return c; });
     if (!column.some((c) => c !== '') && records.some((r) => isObj(r?.[key]) || Array.isArray(r?.[key]))) continue;   // only objects: no column
     /* a field resolved through another part is named after that part ("idList" → "lists"), unless that name is taken */
     columns.push(target && !seen.has(target.name) && !columns.includes(target.name) ? target.name : key);
     cells.push(column);
+    lined.push(lists > 0 && others === 0);
   }
-  return finish({ columns: uniqueNames(columns), rows: records.map((_, i) => cells.map((c) => c[i])) });
+  const names = uniqueNames(columns);
+  /* 1.7.0 (BUG-60) listed: the columns the file always wrote as lists, read one value a line (parseLabels) */
+  const listed = names.filter((_, i) => lined[i]);
+  return finish({ columns: names, rows: records.map((_, i) => cells.map((c) => c[i])), ...(listed.length ? { listed } : {}) });
 }
 
 /** The table of one part of a document with several (see findParts). */
@@ -240,8 +246,11 @@ export function readFile(name, text) {
     }
     return fromDocument(toValue(root));
   }
+  /* 1.7.0 (BUG-58): the column names and one row more than can be imported are made; the rest are only counted, for the refusal */
+  const read = parseCSV(body, { keep: MAX_ROWS + 2 });
+  if (read.dropped) throw tooMany(read.length - 1 + read.dropped);
   /* a ' before =, +, - or @ is how a CSV keeps a spreadsheet from running a cell as a formula (Stack'd's export does it): it is not part of the text */
-  const rows = parseCSV(body).map((r) => r.map((c) => (/^''*[=+\-@\t\r]/.test(c) ? c.slice(1) : c)));
+  const rows = read.map((r) => r.map((c) => (/^''*[=+\-@\t\r]/.test(c) ? c.slice(1) : c)));
   return { kind: 'table', table: tableFromRows(rows) };
 }
 
@@ -356,17 +365,29 @@ export function signature(columns) {
   return `c${columns.length}-${h.toString(36)}`;
 }
 
+/** 1.7.0 (BUG-33): what a link long enough to be unique is kept with: the name of its column,
+    not the whole layout, because a JSON or XML export leaves its empty fields out and its
+    columns change from one export to the next. A short number keeps the layout's signature
+    (see plan). Short, so the key fits what a task keeps (200 characters). */
+export const linkPrefix = (column) => `k-${norm(column).slice(0, 30)}`;
+/* keys kept before that fix: the layout's signature, then the link */
+const OLD_KEY = /^c\d+-[0-9a-z]+:([\s\S]+)$/;
+const UNIQUE_LINK = 12;  // a link this long (an address, a long id) tells one card from every other; 8 let "TASK-001" in two unrelated files match (review)
+
 /* ── Reading values ──────────────────────────────────────────────────── */
 
 export const truthy = (v) => /^(true|yes|y|1|x|done|complete|completed|✓)$/i.test(str(v).trim());
 
 const COLOURS = /^(green|yellow|orange|red|purple|blue|sky|lime|pink|black|grey|gray|white|brown|teal|violet|amber)(_(light|dark))?$/i;
-/** "home (blue_light), Q3; #urgent" → ['home', 'Q3', 'urgent']: a colour in brackets after a name is dropped. */
-export function parseLabels(cell) {
+/** "home (blue_light), Q3; #urgent" → ['home', 'Q3', 'urgent']: a colour in brackets after a name is dropped.
+    oneALine: the file wrote the labels as a list (JSON, XML), so a comma is part of a label. */
+export function parseLabels(cell, oneALine = false) {
   const seen = new Set();
   /* one label a line when the cell has lines (a list in JSON or XML, a label with a comma in it); else at commas and semicolons */
   const text = str(cell);
-  return text.split(/\n/.test(text.trim()) ? /\r?\n/ : /[,;]/).map((raw) => {
+  /* 1.7.0 (BUG-60): a cell that is one label in double quotes is that label, commas and all (Stack'd's export writes a lone one so) */
+  const quoted = oneALine ? null : /^\s*"((?:[^"]|"")*)"\s*$/.exec(text);
+  return (quoted ? [quoted[1].replace(/""/g, '"')] : text.split(oneALine || /\n/.test(text.trim()) ? /\r?\n/ : /[,;]/)).map((raw) => {
     let s = raw.trim().replace(/^#+/, '');
     const m = /^(.*\S)\s*\(([^()]+)\)$/.exec(s);
     if (m && COLOURS.test(m[2].trim())) s = m[1].trim();
@@ -512,11 +533,12 @@ export function analyse(table, mapping) {
   const lists = col('list');
   const labels = col('labels');
   const placed = new Set(Object.values(mapping).filter(Boolean));
+  const lined = !!table.listed?.includes(mapping.labels);   // 1.7.0 (BUG-60)
   return {
     rows: table.rows.length,
     untitled: titles.filter((t) => !t.trim()).length,
     lists: lists ? tally(lists.map((v) => v.trim()).filter(Boolean)) : [],
-    labels: labels ? tally(labels.flatMap(parseLabels)) : [],
+    labels: labels ? tally(labels.flatMap((c) => parseLabels(c, lined))) : [],
     dates: dateOrderOf([...(col('due') || []), ...(col('start') || [])]),
     archived: (col('archived') || []).filter(truthy).length,
     done: (col('done') || []).filter(truthy).length,
@@ -541,6 +563,7 @@ const same = (a, b) => str(a).trim().toLowerCase() === str(b).trim().toLowerCase
                labels: { [name]: 'keep' | 'drop' | { priority: id } },
                dateOrder: 'dmy' | 'mdy', archived: 'leave' | 'archive' | 'active', repeats: 'skip' | 'import' }
     ctx: { lanes: [{ id, name }] of the board the tasks go to ([] for a new board),
+           keyPrefix: the layout's signature, for a short link or number; linkPrefix: linkPrefix(its column), for a long one,
            existing: [{ title, lane, importKey }] the tasks that count for "imported before"
                      (on the target board for titles, anywhere for keys),
            priorities: [{ id, name }] }
@@ -555,9 +578,14 @@ export function plan(table, answers, ctx) {
   const order = answers.dateOrder === 'mdy' ? 'mdy' : 'dmy';
   const fallback = ctx.lanes.find((l) => l.id !== 'done') ? { id: ctx.lanes.find((l) => l.id !== 'done').id } : { name: 'Backlog' };
   const keysHere = new Set(ctx.existing.map((t) => t.importKey).filter(Boolean));
+  /* 1.7.0 (BUG-33): a card imported before that fix is known by its key in the old form, made
+     with this same layout, or, when its link is long enough to be unique, by the link alone */
+  const layoutPrefix = signature(table.columns);
+  const oldLinks = new Set([...keysHere].map((k) => OLD_KEY.exec(k)?.[1]).filter((v) => v && v.length >= UNIQUE_LINK));
   const titlesHere = new Set(ctx.existing.map((t) => `${t.lane}\n${str(t.title).trim().toLowerCase()}`));
   const out = { items: [], skipped: 0, leftOut: { untitled: 0, archived: 0, priority: 0 }, counts: { done: 0, lanes: 0, labels: 0 } };
   const newLanes = new Set(), labelsUsed = new Set();
+  const lined = !!table.listed?.includes(mapping.labels);   // 1.7.0 (BUG-60): labels the file wrote as a list
 
   for (const row of table.rows) {
     const title = get(row, 'title').replace(/\s+/g, ' ').trim().slice(0, 2000);
@@ -580,13 +608,17 @@ export function plan(table, answers, ctx) {
     if (done) lane = { id: 'done' };   // a finished card lives in Done, as in the app
 
     const written = get(row, 'key').trim().slice(0, 160);
-    const key = written ? `${ctx.keyPrefix || 'file'}:${written}` : '';
+    /* 1.7.0 (BUG-33): a link long enough to be unique is kept with its column's name (ctx.linkPrefix), so it is
+       found again when an export leaves other columns out; a short number stays with the layout (ctx.keyPrefix),
+       so 1, 2, 3 of one kind of file are not those of another (decision 17) */
+    const key = !written ? '' : written.length >= UNIQUE_LINK && ctx.linkPrefix ? `${ctx.linkPrefix}:${written}` : `${ctx.keyPrefix || 'file'}:${written}`;
     const laneRef = lane.id || `new:${lane.name.toLowerCase()}`;
-    const before = key ? keysHere.has(key) : titlesHere.has(`${laneRef}\n${title.toLowerCase()}`);
+    const before = key ? keysHere.has(key) || keysHere.has(`${layoutPrefix}:${written}`) || oldLinks.has(written)
+      : titlesHere.has(`${laneRef}\n${title.toLowerCase()}`);
     if (before && answers.repeats !== 'import') { out.skipped++; continue; }
 
     const tags = []; let priority = 'none';
-    for (const label of parseLabels(get(row, 'labels'))) {
+    for (const label of parseLabels(get(row, 'labels'), lined)) {
       const what = own(answers.labels, label) ? answers.labels[label] : 'keep';
       if (what === 'drop') continue;
       if (isObj(what) && ctx.priorities.some((p) => p.id === what.priority)) { priority = what.priority; continue; }

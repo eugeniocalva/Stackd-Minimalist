@@ -18,7 +18,7 @@ import {
   importTasks, undoImport, rememberImport, importRoom, rerender,
 } from '../store.js';
 import {
-  FIELDS, readUpload, tableOfPart, partName, guessMapping, signature, analyse, plan, defaultListChoice, parseDate, GuideError,
+  FIELDS, readUpload, tableOfPart, partName, guessMapping, signature, linkPrefix, analyse, plan, defaultListChoice, parseDate, GuideError,
 } from '../importer.js';
 import { fmtDate } from '../dates.js';
 import { esc, app } from '../util.js';
@@ -88,6 +88,11 @@ async function open(file) {
     refuse(e instanceof GuideError ? e.message : 'This file could not be read.');
     return;
   }
+  /* 1.7.0 (BUG-65): a board of mine with the name the file gives, holding imported cards, is where
+     that file went before: start on it, not on a new board whose name is taken. A first import keeps
+     "A new board, named after the file" even when a board has that name (§06.1; review) */
+  const same = boards().find((l) => l.name.trim().toLowerCase() === G.where.name.trim().toLowerCase());
+  if (same && S.tasks.some((t) => t.listId === same.id && t.importKey)) { G.where.mode = 'board'; G.where.boardId = same.id; }
   UI.settingsScroll = settingsScroll;
   UI.screen = 'settings'; UI.settingsPage = 'import';
   show();
@@ -111,7 +116,7 @@ function useTable(table) {
   G.mapping = fits ? { ...guess, ...layout.mapping } : guess;
   G.labels = bare(fits ? layout.labels : []);
   G.archived = fits ? layout.archived : 'leave';
-  G.repeats = fits ? layout.repeats : 'skip';
+  G.repeats = 'skip';   // 1.7.0 (BUG-64): Import anyway is for this import only; each one starts at Skip
   G.dateOrder = fits ? layout.dateOrder : null;
   G.lists = bare();
   G.facts = analyse(table, G.mapping);
@@ -123,6 +128,8 @@ const boards = () => activeLists().filter((l) => !l.share);
 const targetLanes = () => (G.where.mode === 'board' ? lanesOf(G.where.boardId) : []);
 const targetName = () => (G.where.mode === 'board' ? listById(G.where.boardId)?.name || '' : G.where.name.trim());
 const remembered = (name) => G.layout?.lists.find(([n]) => n === name)?.[1] || null;
+/* 1.7.0 (BUG-63): every label an import saw is remembered, kept ones too, so one it did not see brings the Labels step back */
+const seenLabel = (name) => !!G.layout?.labels.some(([n]) => n === name);
 
 /* The lane each list of the file goes to on the board chosen: what was
    chosen in this guide, else what was remembered, else by its name. */
@@ -144,7 +151,7 @@ function steps() {
   if (all) s.push('columns');
   s.push('where');
   if (G.facts.lists.length && (all || G.facts.lists.some((l) => !remembered(l.name)))) s.push('lists');
-  if (G.facts.labels.length && (all || G.facts.labels.some((l) => !(l.name in G.labels) && !G.layout))) s.push('labels');
+  if (G.facts.labels.length && (all || G.facts.labels.some((l) => !seenLabel(l.name)))) s.push('labels');
   if (G.facts.dates === 'ambiguous' && (all || !G.layout?.dateOrder)) s.push('dates');
   s.push('review');
   return s;
@@ -157,14 +164,17 @@ function answers() {
     labels: G.labels, dateOrder: dateOrder(), archived: G.archived, repeats: G.repeats,
   };
 }
-/* a link or number is kept with the layout it came from: 1, 2, 3 in one kind of file are not those of another */
+/* a link or number is kept with the layout it came from: 1, 2, 3 in one kind of file are not those of another.
+   1.7.0 (BUG-33): a link long enough to be unique is kept with its column's name instead, as the layout
+   changes when an export leaves its empty fields out */
 const keyPrefix = () => signature(G.table.columns);
 function makePlan(overrides = {}) {
   const boardId = G.where.mode === 'board' ? G.where.boardId : null;
+  const live = new Set(activeLists().map((l) => l.id));   // 1.7.0 (BUG-62): a card on an archived or deleted board is not "imported before"
   return plan(G.table, { ...answers(), ...overrides }, {
-    lanes: targetLanes(), keyPrefix: keyPrefix(),
+    lanes: targetLanes(), keyPrefix: keyPrefix(), linkPrefix: G.mapping.key ? linkPrefix(G.mapping.key) : null,
     /* a link or number is looked for on every task; a title only on the board the tasks go to */
-    existing: S.tasks.filter((t) => t.status !== 'deleted' && (t.importKey || (boardId && t.listId === boardId && t.status === 'active')))
+    existing: S.tasks.filter((t) => t.status !== 'deleted' && live.has(t.listId) && (t.importKey || (boardId && t.listId === boardId && t.status === 'active')))
       .map((t) => ({ title: t.listId === boardId ? t.title : '', lane: t.lane, importKey: t.importKey || null })),
     priorities: S.priorities,
   });
@@ -174,10 +184,11 @@ function makePlan(overrides = {}) {
 
 const chrome = (title, lead, body, primary, { disabled = false } = {}) => {
   const all = steps();
+  /* 1.7.0 (BUG-66): on the first step the back arrow goes back to Settings and says so; it was "Close the import", as the X */
   return `
   <div class="screen settings-screen set-page guide">
     <header class="page-head detail-top">
-      <button class="icon-btn" data-guide-back aria-label="${G.step === 0 ? 'Close the import' : 'Back to the step before'}">${icon('chevronLeft')}</button>
+      <button class="icon-btn" data-guide-back aria-label="${G.step === 0 ? 'Back to Settings' : 'Back to the step before'}">${icon('chevronLeft')}</button>
       <span class="kicker">Import</span>
       <button class="icon-btn" data-guide-close aria-label="Close the import">${icon('x')}</button>
     </header>
@@ -391,8 +402,10 @@ function finish() {
     signature: signature(G.table.columns), columns: G.table.columns.length, part: G.part ? G.part.join('/') : null,
     mapping: G.mapping,
     lists: Object.entries(a.lists).map(([n, c]) => [n, c.kind === 'lane' ? { kind: 'lane', name: lanes.find((l) => l.id === c.id)?.name || n } : c.kind === 'new' ? { kind: 'new', name: c.name } : { kind: 'done' }]),
-    labels: Object.keys(G.labels).map((k) => [k, G.labels[k]]).filter(([, c]) => c !== 'keep'),
-    dateOrder: G.facts.dates === 'ambiguous' ? G.dateOrder : null, archived: G.archived, repeats: G.repeats,
+    /* 1.7.0 (BUG-63): every label seen, kept ones too (this file's first, then those remembered from before),
+       so a label new to the layout is one the guide asks about. BUG-64: Import anyway is not kept */
+    labels: [...new Set([...G.facts.labels.map((l) => l.name), ...Object.keys(G.labels)])].map((k) => [k, G.labels[k] ?? 'keep']),
+    dateOrder: G.facts.dates === 'ambiguous' ? G.dateOrder : null, archived: G.archived,
   };
   const boardId = G.where.mode === 'board' ? G.where.boardId : null;
   const made = importTasks({ boardId, newBoard: name, items: p.items, show: true });
@@ -405,7 +418,7 @@ function finish() {
   }
   G = null;
   UI.settingsScroll = null;
-  rememberImport(layout);
+  made.remembered = rememberImport(layout);   // 1.7.0 (BUG-61): Undo takes back the answers this import taught, too
   toast(`Imported ${plural(made.taskIds.length, 'task')} into ${name}`, { ms: 12000, action: { label: 'Undo', onClick: () => { undoImport(made); toast('Import undone'); } } });
 }
 

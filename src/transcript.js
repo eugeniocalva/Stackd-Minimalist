@@ -79,7 +79,7 @@ export function parseSRT(text) {
      "[00:12] Name: text"  (or "(00:12) Name: text")
      "Name (00:12): text"  (or "Name [00:12]: text")
      "Name: text"
-     "Name  00:12"  on its own line, the text on the lines after it (Teams copy)
+     "Name  00:12"  on its own line, the text on the lines after it (Teams copy; a Tab works too)
    Anything else continues the current segment; with no shape at all the
    whole text is one segment. A "name" is at most 40 characters, holds no
    digits-only run and is not a URL scheme. */
@@ -88,7 +88,8 @@ const TIMED = new RegExp(`^[\\[(]\\s*(\\d{1,2}:\\d{2}(?::\\d{2})?)\\s*[\\])]\\s*
 /* "Name (00:12): text" and "Name [00:12]: text" (Zoom, Otter exports) */
 const NAMED_TIMED = new RegExp(`^${NAME}\\s*[\\[(]\\s*(\\d{1,2}:\\d{2}(?::\\d{2})?)\\s*[\\])]\\s*:\\s*(.*)$`);
 const NAMED = new RegExp(`^${NAME}:\\s+(.*)$`);
-const HEADER = new RegExp(`^${NAME}\\s{2,}(\\d{1,2}:\\d{2}(?::\\d{2})?(?:\\s*[AP]M)?)\\s*$`, 'i');
+/* 1.7.0 (BUG-77): or one Tab, as a Word table or a .docx <w:tab/> gives */
+const HEADER = new RegExp(`^${NAME}(?:\\s{2,}|\\t\\s*)(\\d{1,2}:\\d{2}(?::\\d{2})?(?:\\s*[AP]M)?)\\s*$`, 'i');
 const isName = (s) => s && !/^(https?|mailto|tel|note|nb|ps|todo|re)$/i.test(s.trim());
 
 export function parsePasted(text) {

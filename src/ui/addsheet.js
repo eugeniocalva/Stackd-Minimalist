@@ -5,7 +5,7 @@ import { daysFrom, fmtDue, RECUR_OPTIONS } from '../dates.js';
 import { openSchedule } from './schedule.js';
 import { esc } from '../util.js';
 import { icon } from './icons.js';
-import { pinToViewport } from './primitives.js';
+import { pinToViewport, makeModal } from './primitives.js';
 
 /** openSheet({ lane, initial, fixedList, submitLabel, onSaved })
     initial: title / due / priority / tags to start from (action cards,
@@ -73,8 +73,9 @@ export function openSheet({ lane, initial = null, fixedList = null, submitLabel 
   </div>`;
   document.body.appendChild(ov);
   const unpin = pinToViewport(ov);
+  const release = makeModal(ov);   // 1.7.0 (BUG-55): the page behind is inert, Tab stays in the sheet, focus goes back on close
   const q = (s) => ov.querySelector(s);
-  const close = () => { unpin(); ov.remove(); };
+  const close = () => { unpin(); ov.remove(); release(); };
   ov.addEventListener('click', (e) => { if (e.target === ov) close(); });
   q('[data-close]').addEventListener('click', close);
   q('.sheet-title').focus();
@@ -159,6 +160,6 @@ export function openSheet({ lane, initial = null, fixedList = null, submitLabel 
   q('[data-submit]').addEventListener('click', submit);
   /* no title, no task: the button waits for one (testing report BUG-13) */
   q('.sheet-title').addEventListener('input', () => { q('[data-submit]').disabled = !q('.sheet-title').value.trim(); });
-  q('.sheet-title').addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); });
+  q('.sheet-title').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } });   // review: the Enter ends here
   ov.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
 }

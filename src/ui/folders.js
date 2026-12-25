@@ -2,13 +2,13 @@
    Deleted, each with a Tasks ∕ Notes ∕ Meetings ∕ Boards switch (PRD-notes
    AC-05.2, PRD-meetings AC-10.2). Like every top-level page, the title
    carries the chevron that opens the main menu. Deleted keeps items for
-   RETENTION_DAYS, then purgeDeleted() drops them (run on boot and whenever
-   that page opens). Tapping a row opens the item read-only; a board has no
+   RETENTION_DAYS, then cleanUpDeleted() drops them (signed out: on boot and
+   whenever this page opens; signed in: after each sync, 1.7.0 BUG-26). Tapping a row opens the item read-only; a board has no
    read-only view, it is restored to be looked at. */
 
 import {
   UI, RETENTION_DAYS, listById, laneName, noteTitle, meetingTitle, folderTasks, folderNotes, folderMeetings, folderBoards,
-  boardCardCount, purgeDeleted, deleteForever, deleteNoteForever, deleteMeetingForever, deleteListForever, emptyDeleted, rerender,
+  boardCardCount, deleteForever, deleteNoteForever, deleteMeetingForever, deleteListForever, emptyDeleted, rerender,
 } from '../store.js';
 import { fmtRelative, daysLeft } from '../dates.js';
 import { esc, app } from '../util.js';
@@ -25,10 +25,11 @@ import { colorBarHTML } from './noteeditor.js';
 import { meetingChipsHTML } from './meetings.js';
 import { fmtBytes } from '../media.js';
 import { openMeeting } from './meeting.js';
+import { cleanUpDeleted } from '../sync.js';
 
 /** tab: 'archived' | 'deleted' (the page); kind (optional): 'tasks' | 'notes' | 'meetings' | 'boards' */
 export function openFolder(tab, kind) {
-  if (tab === 'deleted') purgeDeleted();
+  if (tab === 'deleted') cleanUpDeleted();   // 1.7.0 (BUG-26): signed in, sync does it after a pull
   UI.screen = 'folders';
   UI.folder = tab;
   if (kind) UI.folderKind = kind;

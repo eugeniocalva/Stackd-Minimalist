@@ -98,16 +98,23 @@ function caretToEnd(el) {
   const s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
 }
 
+/* key: 'title' | 'body' | 'ci:<id>' (item text) and, 1.7.0 (BUG-37), the
+   control that was pressed, so a redraw gives focus back to it rather than
+   to the top: 'cd:<id>' (an item's tick box, at its new place),
+   'tag:<name>' (a tag chip), 'tool:<name>' (a toolbar button). */
 function focusField(root, key) {
   if (!key || !root) return;
   let el = null;
   if (key === 'title') el = root.querySelector('[data-f="title"]');
   else if (key === 'body') el = root.querySelector('[data-f="body"]');
   else if (key.startsWith('ci:')) el = root.querySelector(`[data-ci="${key.slice(3)}"]`);
+  else if (key.startsWith('cd:')) el = root.querySelector(`[data-ci-done="${key.slice(3)}"]`);
+  else if (key.startsWith('tag:')) el = [...root.querySelectorAll('[data-tag-remove]')].find((b) => b.dataset.tagRemove === key.slice(4));
+  else if (key.startsWith('tool:')) el = root.querySelector(`[data-tool="${key.slice(5)}"]`);
   if (!el) return;
   el.focus();
   if (el.isContentEditable) caretToEnd(el);
-  else if (el.value) el.setSelectionRange(el.value.length, el.value.length);
+  else if (el.value && el.type === 'text') el.setSelectionRange(el.value.length, el.value.length);   // never on a tick box
 }
 
 /**
@@ -162,11 +169,26 @@ export function bindEditor(host, opts) {
       set({ body: sanitize(body.innerHTML) });
       updateAdd();
     });
-    /* inline styles: shortcuts on the body, buttons on the Format row (AC-02.4) */
+    /* inline styles: shortcuts on the body, buttons on the Format row (AC-02.4).
+       1.7.0 (BUG-71): a press while the body is not focused styles the text
+       it had selected when it lost focus, not the end of the note; a format
+       button reached with the keyboard keeps the focus. */
+    let lastRange = null;
+    body.addEventListener('blur', () => {
+      const s = window.getSelection();
+      lastRange = s.rangeCount && body.contains(s.getRangeAt(0).commonAncestorContainer) ? s.getRangeAt(0).cloneRange() : null;
+    });
     const applyFormat = (cmd) => {
-      if (document.activeElement !== body) focusField(root, 'body');
+      const from = document.activeElement;
+      if (from !== body) {
+        if (lastRange && body.contains(lastRange.commonAncestorContainer)) {
+          body.focus({ preventScroll: true });
+          const s = window.getSelection(); s.removeAllRanges(); s.addRange(lastRange);
+        } else focusField(root, 'body');
+      }
       exec(cmd);
       reflectFormat(root);
+      if (from?.matches?.('[data-fmt]')) from.focus();
     };
     body.addEventListener('keydown', (e) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
@@ -175,14 +197,21 @@ export function bindEditor(host, opts) {
       if (!cmd) return;
       e.preventDefault(); applyFormat(cmd);
     });
-    q('[data-tool="format"]').addEventListener('click', () => {
-      setFormatOpen(!formatOpen);
-      render(document.activeElement === body || !formatOpen ? 'body' : null);
-    });
-    qa('[data-fmt]').forEach((b) => {
+    const bindFormatRow = () => qa('[data-fmt]').forEach((b) => {
       b.addEventListener('mousedown', (e) => e.preventDefault());   // keep the body's selection
       b.addEventListener('click', () => applyFormat(b.dataset.fmt));
     });
+    /* 1.7.0 (BUG-71, BUG-37): Aa shows or hides the Format row in place.
+       Drawing the editor again lost the selection, and with nothing to
+       focus sent keyboard focus to the top of the page. */
+    const formatBtn = q('[data-tool="format"]');
+    formatBtn.addEventListener('click', () => {
+      setFormatOpen(!formatOpen);
+      formatBtn.setAttribute('aria-pressed', String(formatOpen));
+      q('.ne-format')?.remove();
+      if (formatOpen) { q('.ne-toolbar').insertAdjacentHTML('beforebegin', formatRowHTML()); bindFormatRow(); reflectFormat(root); }
+    });
+    bindFormatRow();
     body.addEventListener('paste', (e) => {
       e.preventDefault();
       const html = e.clipboardData.getData('text/html');
@@ -213,7 +242,7 @@ export function bindEditor(host, opts) {
     qa('[data-ci-done]').forEach((cb) => cb.addEventListener('change', () => {
       const c = items().find((x) => x.id === cb.dataset.ciDone); if (!c) return;
       c.done = cb.checked; setItems(items());
-      if (opts.resortOnToggle) { render(null); return; }   // detail: ticked items sink (AC-04.3)
+      if (opts.resortOnToggle) { render(`cd:${c.id}`); return; }   // detail: ticked items sink (AC-04.3); focus follows the box (1.7.0, BUG-37)
       cb.closest('.ne-ci-row').classList.toggle('done', cb.checked);
     }));
     qa('[data-ci-del]').forEach((b) => b.addEventListener('click', () => {
@@ -225,11 +254,20 @@ export function bindEditor(host, opts) {
     /* tags */
     qa('[data-tag-remove]').forEach((b) => b.addEventListener('click', () => {
       const name = b.dataset.tagRemove.toLowerCase();
-      set({ tags: get().tags.filter((t) => t.toLowerCase() !== name) });
-      render(null);
+      const tags = get().tags, i = tags.findIndex((t) => t.toLowerCase() === name);
+      const rest = tags.filter((t) => t.toLowerCase() !== name);
+      set({ tags: rest });
+      /* 1.7.0 (BUG-37): focus goes to the next chip, the one before, or Tags when none is left */
+      const next = rest[i] ?? rest[i - 1];
+      render(next !== undefined ? `tag:${next}` : 'tool:tags');
     }));
     q('[data-tool="tags"]').addEventListener('click', () => {
-      openTagPicker({ tags: get().tags, onChange: (tags) => { set({ tags }); render(null); } });
+      openTagPicker({
+        tags: get().tags,
+        onChange: (tags) => { set({ tags }); render(null); },   // the picker keeps the focus while it is open
+        /* 1.7.0 (BUG-37): closed, it gives focus back to Tags (drawn again meanwhile) */
+        onClose: () => focusField((host.isConnected ? host : document).querySelector('[data-editor]'), 'tool:tags'),
+      });
     });
 
     /* colour */

@@ -13,7 +13,8 @@ export function pinpadHTML({ label = 'Enter your PIN', error = '', disabled = fa
   return `
   <div class="pinpad ${disabled ? 'is-disabled' : ''}" data-pinpad>
     <p class="pin-label" data-pin-label>${esc(label)}</p>
-    <div class="pin-dots" role="status" aria-live="polite" aria-label="0 of ${PIN_LENGTH} digits entered" data-pin-dots>
+    <div class="pin-dots" role="status" aria-live="polite" data-pin-dots>
+      <span class="sr-only" data-pin-count>0 of ${PIN_LENGTH} digits entered</span>
       ${Array.from({ length: PIN_LENGTH }, () => '<span class="pin-dot"></span>').join('')}
     </div>
     <p class="pin-error" role="alert" data-pin-error>${esc(error)}</p>
@@ -29,12 +30,13 @@ export function pinpadHTML({ label = 'Enter your PIN', error = '', disabled = fa
 export function bindPinpad(root, { onComplete, onChange = null } = {}) {
   const pad = root.querySelector('[data-pinpad]');
   const dots = pad.querySelectorAll('.pin-dot');
-  const live = pad.querySelector('[data-pin-dots]');
+  const count = pad.querySelector('[data-pin-count]');
   let pin = '';
   let busy = false;
   const show = () => {
     dots.forEach((d, i) => d.classList.toggle('on', i < pin.length));
-    live.setAttribute('aria-label', `${pin.length} of ${PIN_LENGTH} digits entered`);
+    /* 1.7.0 (BUG-78): text inside the live region is read when it changes; an aria-label is not */
+    count.textContent = `${pin.length} of ${PIN_LENGTH} digits entered`;
     onChange?.(pin.length);
   };
   const press = (k) => {
@@ -52,6 +54,9 @@ export function bindPinpad(root, { onComplete, onChange = null } = {}) {
   const onKey = (e) => {
     if (!pad.isConnected) { document.removeEventListener('keydown', onKey); return; }
     if (e.target.closest?.('input, textarea, select')) return;
+    /* 1.7.0 (BUG-79): only the pad in the topmost layer takes keys (a sheet over the lock screen) */
+    const layers = document.querySelectorAll('.overlay');
+    if (layers.length && !layers[layers.length - 1].contains(pad)) return;
     if (/^\d$/.test(e.key)) { e.preventDefault(); press(e.key); }
     else if (e.key === 'Backspace') { e.preventDefault(); press('del'); }
   };

@@ -12,7 +12,9 @@ const VERSION = 1;
 const RECS = 'recordings', CHUNKS = 'chunks';
 
 export const available = () => typeof indexedDB !== 'undefined';
-export const keyFor = (meetingId) => `rec-${meetingId}`;
+/* 1.7.0 (BUG-31): take: each recording of a meeting has a key of its own, so
+   a new take never writes over the one its transcript was made from */
+export const keyFor = (meetingId, take = '') => (take ? `rec-${meetingId}-${take}` : `rec-${meetingId}`);
 
 let dbPromise = null;
 function open() {

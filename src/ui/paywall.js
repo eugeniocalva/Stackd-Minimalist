@@ -6,11 +6,11 @@
    else from the PRD table. */
 
 import { S, PLAN_POOLS, PLAN_PRICES, planName, commit, rerender } from '../store.js';
-import { fmtDate, fmtDuration } from '../dates.js';
+import { fmtDate } from '../dates.js';
 import { esc } from '../util.js';
 import { icon } from './icons.js';
 import { toast, pinToViewport } from './primitives.js';
-import { allowance, errorFor } from '../ai.js';
+import { allowance, errorFor, isOnline, ALLOWANCE_TTL_MS } from '../ai.js';
 import { available, offerings, buy, restore, manageUrl, PAID_TIERS, platform } from '../purchases.js';
 import { TERMS_URL, PRIVACY_URL } from '../legal.js';
 import * as agesignal from '../agesignal.js';
@@ -25,15 +25,37 @@ const BLURB = {
 };
 const poolLine = (tier) => `${PLAN_POOLS[tier].hours} h of audio · ${PLAN_POOLS[tier].summaries} summaries a month`;
 
+/** Audio in hours and minutes: "7 h 50 min", "8 h", "45 min" (1.7.0, BUG-76). */
+export function fmtHours(seconds) {
+  const mins = Math.floor(Math.max(0, seconds || 0) / 60), h = Math.floor(mins / 60), m = mins % 60;
+  return h && m ? `${h} h ${m} min` : h ? `${h} h` : `${m} min`;
+}
+
 /* ── Locked buttons and hints (AC-12.5) ──────────────────────────────── */
 
-/** For an AI button: locked (Free) with the price, or a "left" hint. */
+const stale = () => Date.now() - (S.plan.checkedAt || 0) >= ALLOWANCE_TTL_MS;
+/* 1.7.0 (BUG-46): a Free answer older than ALLOWANCE_TTL_MS is asked again
+   when a locked button is drawn from it; a changed plan redraws by itself
+   (setPlanCache commits). At most one try a minute, so a failing server is
+   not asked at every render. */
+let refreshing = false, triedAt = 0;
+function refreshIfStale() {
+  if (refreshing || !isOnline() || !stale() || Date.now() - triedAt < 60_000) return;
+  refreshing = true; triedAt = Date.now();
+  allowance().catch(() => {}).finally(() => { refreshing = false; });
+}
+
+/** For an AI button: locked (Free) with the price, or a "left" hint;
+    usedUp when the pool for this step is empty. */
 export function aiButtonState(step) {
   const p = S.plan;
-  if (p.tier === 'free' && p.checkedAt) return { locked: true, hint: `from ${PLAN_PRICES.plus} / month` };
+  if (p.tier === 'free' && p.checkedAt) { refreshIfStale(); return { locked: true, hint: `from ${PLAN_PRICES.plus} / month` }; }
   if (!p.checkedAt) return { locked: false, hint: '' };
-  if (step === 'summarise') return { locked: false, hint: `1 of ${p.summariesLeft} summar${p.summariesLeft === 1 ? 'y' : 'ies'} left` };
-  return { locked: false, hint: `${fmtDuration(p.audioSecondsLeft * 1000)} of audio left` };
+  /* 1.7.0 (BUG-76): at 0 a "used up" state, not "1 of 0 summaries left" */
+  if (step === 'summarise') {
+    return p.summariesLeft > 0 ? { locked: false, hint: `1 of ${p.summariesLeft} summar${p.summariesLeft === 1 ? 'y' : 'ies'} left` } : { locked: false, usedUp: true, hint: 'No summaries left' };
+  }
+  return p.audioSecondsLeft > 0 ? { locked: false, hint: `${fmtHours(p.audioSecondsLeft)} of audio left` } : { locked: false, usedUp: true, hint: 'No audio left' };
 }
 
 /** Before an AI step sends anything: on a device whose plan was never
@@ -44,6 +66,8 @@ export async function stopForPlan(step) {
   if (!S.plan.checkedAt) {
     try { await allowance({ force: true }); }
     catch (e) { toast(errorFor(e).message); return true; }
+  } else if (S.plan.tier === 'free' && stale()) {
+    await allowance({ force: true }).catch(() => {});   // 1.7.0 (BUG-46): an old Free answer is checked before the plan sheet; offline, the old answer stands
   }
   if (S.plan.tier === 'free' && S.plan.checkedAt) { rerender(); openPlanRequired({ step }); return true; }
   return false;
@@ -94,7 +118,7 @@ export function planSectionHTML() {
     : current === 'tester' ? 'Tester · allowance resets daily'
     : `Renews ${p.renewsAt ? fmtDate(p.renewsAt, S.dateFormat) : 'monthly'}`;
   const bars = p.checkedAt && current !== 'free' ? `
-    ${bar('Audio', p.audioSecondsLeft, p.audioSecondsTotal, `${fmtDuration(p.audioSecondsLeft * 1000)} of ${fmtDuration(p.audioSecondsTotal * 1000)}`)}
+    ${bar('Audio', p.audioSecondsLeft, p.audioSecondsTotal, `${fmtHours(p.audioSecondsLeft)} of ${fmtHours(p.audioSecondsTotal)}`)}
     ${bar('Summaries', p.summariesLeft, p.summariesTotal, `${p.summariesLeft} of ${p.summariesTotal}`)}` : '';
   return `
   <span class="section-title list-label" id="settings-plan">Plan</span>
@@ -115,7 +139,7 @@ export function planSectionHTML() {
   </div>
   <p class="hint set-hint">${available()
     ? 'Monthly subscriptions renew automatically until cancelled in your store account. The allowance resets on the renewal date; unused minutes and summaries do not carry over.'
-    : 'Subscribe in the Stack’d app on iPhone; the plan then applies there. Monthly subscriptions renew until cancelled.'}
+    : 'Subscribe in the Minimalist app on iPhone; the plan then applies there. Monthly subscriptions renew until cancelled.'}
     <a href="${TERMS_URL}" target="_blank" rel="noopener">Terms</a> · <a href="${PRIVACY_URL}" target="_blank" rel="noopener">Privacy</a></p>`;
 }
 
@@ -199,7 +223,7 @@ export function openPlanRequired({ step }) {
     </div>
     <p class="plan-intro">${esc(STEP_TEXT[step] || '')}</p>
     <div class="plan-cards">${PAID_TIERS.map((t) => cardHTML(t, S.plan.tier)).join('')}</div>
-    ${available() ? '' : '<p class="hint">Subscribe in the Stack’d app on iPhone.</p>'}
+    ${available() ? '' : '<p class="hint">Subscribe in the Minimalist app on iPhone.</p>'}
     <p class="hint">Renews monthly until cancelled · <a href="${TERMS_URL}" target="_blank" rel="noopener">Terms</a> · <a href="${PRIVACY_URL}" target="_blank" rel="noopener">Privacy</a></p>
   </div>`);
   ov.querySelectorAll('[data-buy]').forEach((b) => b.addEventListener('click', async () => { await purchase(b.dataset.buy, b); if (S.plan.tier !== 'free') close(); }));

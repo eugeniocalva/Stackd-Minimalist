@@ -4,8 +4,8 @@
 
 import './src/boot.js'; // first: tells index.html's file:// fallback the modules started
 import {
-  S, UI, isDesktop, setRenderer, setAfterCommit, setSaveFailed, rerender, commit, purgeDeleted, taskById,
-  setMediaRemover, meetingById, setRecording,
+  S, UI, isDesktop, setRenderer, setAfterCommit, setSaveFailed, rerender, commit, taskById,
+  setMediaRemover, meetingById, setRecording, recoverTake,
 } from './src/store.js';
 import { initReminders, syncReminders } from './src/notify.js';
 import { applyTheme, systemDark } from './src/theme.js';
@@ -20,9 +20,9 @@ import { detailHTML, bindDetail } from './src/ui/detail.js';
 import { foldersHTML, bindFolders } from './src/ui/folders.js';
 import { settingsHTML, bindSettings } from './src/ui/settings.js';
 import { notesHTML, bindNotes } from './src/ui/notes.js';
-import { noteDetailHTML, bindNoteDetail } from './src/ui/notedetail.js';
+import { noteDetailHTML, bindNoteDetail, noteLeft } from './src/ui/notedetail.js';
 import { meetingsHTML, bindMeetings } from './src/ui/meetings.js';
-import { meetingHTML, bindMeeting } from './src/ui/meeting.js';
+import { meetingHTML, bindMeeting, meetingLeft } from './src/ui/meeting.js';
 import { resumeJobs, setPlanErrorHandler, setTranscribedHandler } from './src/ai.js';
 import { fmtBytes } from './src/media.js';
 import { configure as configurePurchases, identify as identifyPurchases, anonymous as anonymousPurchases } from './src/purchases.js';
@@ -34,7 +34,7 @@ import { startSync } from './src/ui/signin.js';
 import { purgeOld as purgeOldBackup } from './src/backup.js';
 import * as media from './src/media.js';
 import { isRecording, recordingMeetingId } from './src/ui/recorder.js';
-import { toast } from './src/ui/primitives.js';
+import { toast, dismissToast, noticeDialog, focusKey, refocus, caretOf, putCaret, syncInert } from './src/ui/primitives.js';
 import { openPlanRequired, openAllowanceUsed } from './src/ui/paywall.js';
 import { bindSwipeRight, bindSwipeLeft, slideTo } from './src/ui/gestures.js';
 import * as agesignal from './src/agesignal.js';
@@ -83,8 +83,14 @@ let cameFrom = null;     // { screen, key, scroll }
 
 function render() {
   const was = readScroll(), from = shownScreen;
+  const focused = focusKey(document.activeElement);
+  const caret = caretOf(document.activeElement);   // review: and where its caret was
   draw();
   keepScroll(was);
+  /* 1.7.0 (BUG-56): a redraw of the same screen (a change in Settings, a row
+     or a lane moved with the keyboard) puts the focus back on the control
+     drawn in place of the one that had it, unless the screen set its own */
+  if (focused && shownKey && was.key === shownKey && [null, document.body].includes(document.activeElement) && refocus(focused)) putCaret(document.activeElement, caret);
   shownScreen = S.onboarded && !isDesktop.matches && !lock.locked() && !agesignal.waiting() ? UI.screen : null;
   if (shownScreen === 'lists' && TOP_LEVEL.includes(from)) cameFrom = { screen: from, key: was.key, scroll: was };
 }
@@ -113,11 +119,14 @@ function draw() {
     UI.screen = 'meeting'; UI.detailId = recordingMeetingId();
     toast('Stop the recording first');
   }
+  /* 1.7.0 (BUG-68): a note or a meeting left by any route, not only by its
+     Back button, is saved and tidied as Back does (this may draw at once) */
+  noteLeft(); meetingLeft();
   const focusAddsub = document.activeElement?.classList?.contains('addsub-input');
   const banner = moveBannerHTML();   // '' except on the old address
   /* a minor whose parent has not approved the app (docs/prd-age-signals.md §04, 4):
      before onboarding too */
-  if (agesignal.waiting()) { document.querySelectorAll('.overlay').forEach((o) => o.remove()); app.innerHTML = approvalHTML(); bindApproval(); return; }
+  if (agesignal.waiting()) { document.querySelectorAll('.overlay').forEach((o) => o.remove()); syncInert(); app.innerHTML = approvalHTML(); bindApproval(); return; }   // 1.7.0 (BUG-55): the page is no longer behind a sheet
   if (!S.onboarded) { app.innerHTML = banner + onboardingHTML(); bindOnboarding(); bindMoveBanner(); return; }
   /* a locked app shows the lock screen and nothing else (PRD-accounts AC-07.1) */
   if (lock.locked()) { app.innerHTML = lockHTML(); bindLock(); return; }
@@ -152,7 +161,14 @@ function draw() {
 setRenderer(render);
 /* after every commit: native reminders in step, and sync within 2 s of an edit (AC-05.4) */
 setAfterCommit(() => { syncReminders(); sync.request('edit'); });
-setSaveFailed(() => toast("Stack'd has run out of space on this device. Empty Deleted or remove old tasks; new changes are not saved until then.", { ms: 12000 }));
+/* 1.7.0 (BUG-32): in a dialog, whole (a toast cut it to one line; decision 42),
+   and again while saving keeps failing (the store says when), never twice at once */
+const NO_SPACE = "Stack'd has run out of space on this device. Empty Deleted or remove old tasks; new changes are not saved until then.";
+setSaveFailed(() => {
+  if ([...document.querySelectorAll('.overlay #dlg-body')].some((p) => p.textContent === NO_SPACE)) return;
+  dismissToast({ now: true });   // even one with Undo: it would lie over the sentence
+  noticeDialog('Changes are not saved', NO_SPACE, { holdKeys: true });
+});
 
 /* Accounts (1.6.0). Signed out, none of this sends anything (AC-01.2). */
 account.init();
@@ -162,6 +178,7 @@ purgeOldBackup();
 let wasLocked = lock.locked();
 lock.onLockChange((on) => {
   document.querySelectorAll('.overlay').forEach((o) => { if (on) o.remove(); });   // open sheets close on lock
+  syncInert();   // 1.7.0 (BUG-55): and the lock screen is not left inert behind them
   render();
   if (wasLocked && !on) sync.request('unlock');
   wasLocked = on;
@@ -212,7 +229,7 @@ window.addEventListener('online', () => syncSoon('online'));
 setInterval(() => { if (document.visibilityState === 'visible') syncSoon('poll'); }, sync.POLL_MS);   // PRD-improvements AC-11.1
 ['pointerdown', 'keydown'].forEach((t) => document.addEventListener(t, () => lock.touch(), { passive: true, capture: true }));
 setMediaRemover((keys) => keys.forEach((k) => media.remove(k).catch(() => {})));
-purgeDeleted();
+sync.cleanUpDeleted();   // 1.7.0 (BUG-26): signed in, after the first pull instead (sync.js)
 /* recordings on disk that no meeting references: a crash mid-recording left
    the chunks without the row in the document → attach them back; anything
    else is cruft → remove (architecture §19) */
@@ -221,6 +238,10 @@ if (media.available()) {
     const m = meetingById(row.meetingId);
     if (m && m.status === 'active' && !m.recording && row.sizeBytes > 0 && row.durationMs > 0) {
       setRecording(m.id, { key: row.key, mimeType: row.mimeType, durationMs: row.durationMs, sizeBytes: row.sizeBytes, recordedAt: row.updatedAt - row.durationMs });
+    } else if (m && m.status === 'active' && m.recording && row.sizeBytes > 0 && row.durationMs > 0) {
+      /* 1.7.0 (BUG-31, review): a "Record again" take cut off by a crash; the meeting kept its old recording */
+      recoverTake(m.id, { key: row.key, mimeType: row.mimeType, durationMs: row.durationMs, sizeBytes: row.sizeBytes, recordedAt: row.updatedAt - row.durationMs });
+      toast('A recording that was cut off was kept as a new meeting.', { ms: 6000 });
     } else media.remove(row.key).catch(() => {});
   })).catch(() => {});
 }
@@ -417,7 +438,7 @@ function peekReturn() {
    own, and the swipe code tells them apart. */
 bindSwipeLeft(app, {
   canStart: (target) => {
-    if (isDesktop.matches || !S.onboarded || lock.locked() || isRecording()) return false;
+    if (isDesktop.matches || !S.onboarded || lock.locked() || agesignal.waiting() || isRecording()) return false;   // 1.7.0 (BUG-82): nothing slides over the parent's approval screen
     if (peeking || document.querySelector('.overlay') || target.closest(`.bottom-nav, .hold-bar, ${FIELDS}`)) return false;
     return UI.screen === 'lists' && !!cameFrom;
   },
@@ -427,7 +448,7 @@ bindSwipeLeft(app, {
 });
 bindSwipeRight(app, {
   canStart: (target, x, edge) => {
-    if (isDesktop.matches || !S.onboarded || lock.locked() || isRecording()) return false;
+    if (isDesktop.matches || !S.onboarded || lock.locked() || agesignal.waiting() || isRecording()) return false;   // 1.7.0 (BUG-82): nothing slides over the parent's approval screen
     if (peeking || document.querySelector('.overlay') || target.closest(`.bottom-nav, ${FIELDS}`)) return false;
     if (UI.screen === 'detail') return edge || !target.closest('.subrow, .chip-row');
     if (!TOP_LEVEL.includes(UI.screen) || (UI.screen === 'notes' && UI.composer.expanded)) return false;

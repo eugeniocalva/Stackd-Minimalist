@@ -7,8 +7,9 @@
 <meta name="description" content="What Stack'd stores, where, for how long, and what you can do about it.">
 <link rel="icon" href="icons/icon-192.png">
 <style>
-  :root { color-scheme: light dark; --bg: #f4f7f9; --fg: #0b0f19; --muted: #5b6472; --accent: #ec3013; --line: #d9dee5; }
-  @media (prefers-color-scheme: dark) { :root { --bg: #0b0f19; --fg: #f4f7f9; --muted: #9aa3b2; --line: #263042; } }
+  :root { color-scheme: light dark; --bg: #f4f7f9; --fg: #0b0f19; --muted: #5b6472; --accent: #c4260e; --line: #d9dee5; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #0b0f19; --fg: #f4f7f9; --muted: #9aa3b2; --accent: #ec3013; --line: #263042; } }
+  /* 1.7.0 (BUG-57): links in a darker red on the light page, 5.4:1 (the brand red was 3.9:1); 4.6:1 on the dark one */
   body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   main { max-width: 680px; margin: 0 auto; padding: 32px 16px 64px; }
   h1 { font-size: 28px; margin: 0 0 4px; } h2 { font-size: 20px; margin: 32px 0 8px; }
@@ -20,7 +21,7 @@
 <body>
 <main>
   <h1>Privacy Policy</h1>
-  <p class="meta">Stack'd Minimalist · effective 2026-11-16 · applies from version 1.6.0</p>
+  <p class="meta">Stack'd Minimalist · effective 2026-12-24 · applies from version 1.7.0</p>
 
   <p>Stack'd is a to-do, notes and meetings app. It works without an
   account: then everything stays on your device and nothing is stored on
@@ -101,11 +102,21 @@
   keep your payment details; we never see them.</p>
 
   <h2>Recording</h2>
-  <p>The app uses the microphone only while you are recording, after you
-  tap Record and after you grant the system permission. It shows a
-  recording indicator, and the system shows its own. Make sure everyone
-  present knows and agrees to be recorded; the laws on this vary by
-  country.</p>
+  <p>The app uses the microphone only while you record a meeting or add
+  something by voice, after you tap Record or Add by voice and after you
+  grant the system permission. While it records, it shows a recording
+  indicator, and the system shows its own. Make sure everyone present
+  knows and agrees to be recorded; the laws on this vary by country.</p>
+
+  <h2>Adding by voice</h2>
+  <p>When you add a task, a note or a board by voice, what you say is
+  recognised on the device: by the iPhone's own speech recognition in the
+  iPhone app, or by the browser on a computer, and only where that works
+  without the internet; otherwise you type. Nothing is recorded. Neither
+  the sound nor the words are sent to our server or to anyone else. The
+  words heard are shown so you can check them and are dropped when you
+  close the card; only what you then add is kept, like anything you
+  type.</p>
 
   <h2>Reminders</h2>
   <p>Task reminders are notifications scheduled on each of your devices. No
@@ -126,6 +137,14 @@
   <h2>Age</h2>
   <p>Accounts are for people aged 18 or over. The app can be used without
   an account at any age; then nothing is stored on our server.</p>
+  <p>In the iPhone app, the app asks the App Store for your age range (for
+  example "18 or over"), as your Apple account shares it, where the law
+  asks for this. The answer is used only on the phone: an adult creating
+  an account is not asked the year of birth; a person under 18 is not
+  offered an account, nor a plan to buy in the app; and where a parent
+  must approve the app, the app waits for that approval. The age
+  range stays on the phone while the app is open: it is not stored and is
+  never sent to our server.</p>
 
   <h2>Changes and contact</h2>
   <p>If this policy changes, the new version is published here with a new

@@ -5,6 +5,10 @@ const VERSION = 'stackd-v1.5.0';
 const SHELL = [
   './',
   'index.html',
+  /* 1.7.0 (BUG-86): the legal pages open offline too (the app links to them) */
+  'privacy.html',
+  'terms.html',
+  'account-deletion.html',
   'app.js',
   'src/boot.js',
   'src/pretheme.js',

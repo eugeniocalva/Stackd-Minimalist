@@ -10,13 +10,15 @@
    the runner below it talks to the proxy through net.js and is a no-op on
    a signed-out device (AC-01.2). */
 
-import { S, applyRemote, replaceRecords, isUntouchedSeed, setShares, removeSharedBoard } from './store.js';
+import { S, applyRemote, replaceRecords, isUntouchedSeed, setShares, removeSharedBoard, purgeDeleted, boardOrder } from './store.js';
 import { request as call } from './net.js';
 import { signedIn, current, onForget, patch } from './account.js';
 import { cleanRemote, keep } from './backup.js';
 
 export const KINDS = ['list', 'task', 'note', 'meeting', 'settings'];
 export const SYNC_KEY = 'stackd-sync';
+/* 1.7.0 (BUG-22): what this device last synced, kept aside at a "Keep a copy" sign-out (architecture §29) */
+export const KEPT_KEY = 'stackd-sync-kept';
 export const BATCH = 200;
 export const DEBOUNCE_MS = 2000;
 export const POLL_MS = 30_000;               // while visible (PRD-improvements AC-11.1)
@@ -62,6 +64,9 @@ export function fromWire(kind, data, local) {
 }
 
 const plural = { list: 'lists', task: 'tasks', note: 'notes', meeting: 'meetings' };
+const ID = /^[A-Za-z0-9_-]{1,64}$/;
+/* 1.7.0 (BUG-73): where a shared board sits among the boards is each person's own: its position stays out of the space */
+const wireOf = (kind, x, space = null) => { const d = toWire(kind, x); if (space && kind === 'list') delete d.position; return d; };
 
 /** 'task:a1b2' → { kind, id, data } for everything that syncs. A shared
     board and its cards live in their space, never in the personal records
@@ -77,7 +82,7 @@ export function collect(state, { space = null } = {}) {
     return space ? board === space && shared.has(space) : !shared.has(board);
   };
   for (const kind of space ? ['list', 'task'] : ['list', 'task', 'note', 'meeting']) {
-    for (const x of state[plural[kind]] || []) if (inScope(kind, x)) out.set(`${kind}:${x.id}`, { kind, id: x.id, data: toWire(kind, x) });
+    for (const x of state[plural[kind]] || []) if (inScope(kind, x)) out.set(`${kind}:${x.id}`, { kind, id: x.id, data: wireOf(kind, x, space) });
   }
   if (!space) out.set('settings:settings', { kind: 'settings', id: 'settings', data: toWire('settings', state) });
   return out;
@@ -87,11 +92,13 @@ export function collect(state, { space = null } = {}) {
     the last one this record had, whatever the device clock says. */
 export const nextChangedAt = (now, offset, previous = 0) => Math.max(Math.round(now + offset), previous + 1);
 
-/** shadow: key → [hash, changedAt]. Returns the changes, each with its hash. */
-export function diff(collected, shadow, now, offset = 0) {
+/** shadow: key → [hash, changedAt]. Returns the changes, each with its hash.
+    seen, when given, gets every record's hash as it is now. */
+export function diff(collected, shadow, now, offset = 0, seen = null) {
   const changes = [];
   for (const [key, r] of collected) {
     const h = hash(canonical(r.data));
+    seen?.set(key, h);   // 1.7.0 (BUG-23): what each record was when the request left
     const s = shadow[key];
     if (!s || s[0] !== h) changes.push({ key, hash: h, kind: r.kind, id: r.id, changedAt: nextChangedAt(now, offset, s?.[1]), deleted: false, data: r.data });
   }
@@ -114,6 +121,35 @@ export function mergePlan(local, remote) {
   if (empty(remote.counts) && !remote.counts.list) return 'upload';
   if (local.untouched || empty(local.counts)) return 'download';
   return 'ask';
+}
+
+/** 1.7.0 (BUG-22): Merge, a record both hold and differently: whose copy
+    stays. kept: [hash, changedAt] of what this device last synced, if it
+    kept it at sign-out. Not changed here since → the account's. A task,
+    note or meeting changed here → this device's if the account did not
+    change it since, else the later edit (its updatedAt against the
+    account's changedAt, both on the server's clock). A board or the
+    settings changed here → this device's if the account did not change
+    since, else both together (unionOf). */
+export function mergeWinner(kind, mine, theirs, kept, offset = 0) {
+  if (kept && kept[0] === hash(canonical(mine))) return 'server';
+  if (kind === 'list' || kind === 'settings') return kept && theirs.changedAt <= kept[1] ? 'local' : 'union';
+  /* review: the account did not change it since → this device's change stands, also one that
+     does not move updatedAt (archive, delete, restore, a new order) */
+  if (kept && theirs.changedAt <= kept[1]) return 'local';
+  return (mine.updatedAt || 0) + offset > theirs.changedAt ? 'local' : 'server';
+}
+
+/** 1.7.0 (BUG-22): the account's board with this device's lanes it lacks
+    (before Done), or its settings with this device's priority levels,
+    labels and remembered imports added. */
+export function unionOf(kind, mine, theirs) {
+  const add = (a = [], b = []) => [...a, ...b.filter((x) => !a.some((y) => (y?.id ?? y) === (x?.id ?? x)))];
+  if (kind === 'list') {
+    const lanes = (l) => (l.lanes || []).filter((x) => x.id !== 'done');
+    return { ...theirs, lanes: [...add(lanes(theirs), lanes(mine)), ...(theirs.lanes || []).filter((x) => x.id === 'done')] };
+  }
+  return { ...theirs, priorities: add(theirs.priorities, mine.priorities), labels: add(theirs.labels, mine.labels), imports: add(theirs.imports, mine.imports) };
 }
 
 /* ── the runner ──────────────────────────────────────────────────────── */
@@ -174,7 +210,7 @@ async function run() {
 /* — shared boards (PRD-improvements US-12): one space per shared board — */
 
 const spacesOf = () => (doc.spaces ||= {});
-const spaceDiff = (id) => diff(collect(S, { space: id }), spacesOf()[id].shadow, Date.now(), doc.serverOffset);
+const spaceDiff = (id, seen = null) => diff(collect(S, { space: id }), spacesOf()[id].shadow, Date.now(), doc.serverOffset, seen);
 /** Everything waiting: personal and every shared board. */
 function pendingNow() {
   if (!doc) return 0;
@@ -193,23 +229,26 @@ export function onGone(fn) { goneListeners.add(fn); }
 /** Start syncing a board through its space (after creating or accepting it). */
 export function addSpace(id) {
   if (!doc) return;
-  spacesOf()[id] ||= { cursor: 0, shadow: {} };
+  spacesOf()[id] ||= { cursor: 0, shadow: {}, fresh: true };   // 1.7.0 (BUG-22): pulled before anything is sent
   saveDoc();
 }
 /** The answer to any /v1/spaces call, or the `shared` part of a sync. */
 export function applyShared(sh) {
   if (!doc || !sh) return;
   doc.shared = { spaces: sh.spaces || [], invites: sh.invites || [] };
-  for (const s of doc.shared.spaces) spacesOf()[s.id] ||= { cursor: 0, shadow: {} };
+  for (const s of doc.shared.spaces) spacesOf()[s.id] ||= { cursor: 0, shadow: {}, fresh: true };   // 1.7.0 (BUG-22): as above
   setShares(Object.fromEntries(doc.shared.spaces.map((s) => [s.id, { role: s.role, ownerEmail: s.ownerEmail, members: s.members }])));
   saveDoc();
   sharedListeners.forEach((fn) => fn(doc.shared));
 }
 function spaceGone(id) {
-  const name = S.lists.find((l) => l.id === id)?.name;
+  const board = S.lists.find((l) => l.id === id);
   delete spacesOf()[id];
   if (doc.shared) doc.shared.spaces = doc.shared.spaces.filter((s) => s.id !== id);
-  if (name !== undefined && removeSharedBoard(id)) goneListeners.forEach((fn) => fn(name));
+  /* 1.7.0 (BUG-43): only a board still shared here goes. The owner's other
+     device may have sent it back in this same sync as a personal board in
+     Deleted ("Delete for everyone"): removing that deleted it for good. */
+  if (board?.share && removeSharedBoard(id)) goneListeners.forEach((fn) => fn(board.name));
 }
 /** The owner deleted the space: the board stays here as a personal one (the caller deletes it). */
 export function dropSpace(id) {
@@ -233,8 +272,10 @@ async function once() {
     let more = true;
     const wire = (cs) => cs.map(({ key, hash: _h, ...c }) => c);
     while (more) {
-      const changes = diff(collect(S), doc.shadow, Date.now(), doc.serverOffset).slice(0, BATCH);
-      const spaceChanges = Object.fromEntries(Object.keys(spacesOf()).map((id) => [id, spaceDiff(id).slice(0, BATCH)]));
+      const seen = new Map(), seenIn = {};   // 1.7.0 (BUG-23): each record as this request found it
+      const changes = diff(collect(S), doc.shadow, Date.now(), doc.serverOffset, seen).slice(0, BATCH);
+      /* 1.7.0 (BUG-22): a shared board new to this sync sends nothing before it has been pulled */
+      const spaceChanges = Object.fromEntries(Object.keys(spacesOf()).map((id) => [id, spacesOf()[id].fresh ? [] : spaceDiff(id, (seenIn[id] = new Map())).slice(0, BATCH)]));
       const spaces = Object.fromEntries(Object.entries(spaceChanges).map(([id, cs]) => [id, { cursor: spacesOf()[id].cursor, changes: wire(cs) }]));
       const sent = performance.now?.() ?? 0;
       const r = await call('/v1/sync', { method: 'POST', body: { cursor: doc.cursor, changes: wire(changes), spaces }, timeout: 60_000 });
@@ -246,7 +287,7 @@ async function once() {
       const gone = (r.rejected || []).filter((x) => x.reason === 'deleted')
         .map((x) => ({ kind: x.kind, id: x.id, changedAt: 0, deleted: true, data: null }));
       /* true when something that came in has to go back out (a description an old device left out) */
-      const again = applyInbound([...(r.changes || []), ...gone]);
+      const again = applyInbound([...(r.changes || []), ...gone], { seen });
       doc.cursor = r.cursor;
       more = r.more || changes.length === BATCH || !!again;
       for (const [id, res] of Object.entries(r.spaces || {})) {
@@ -259,11 +300,21 @@ async function once() {
         /* refused for permission: take the server's version back on the next full pull */
         if ((res.rejected || []).some((x) => x.reason === 'not_allowed')) sp.cursor = 0;
         else sp.cursor = res.cursor;
-        if (applyInbound([...(res.changes || []), ...dead], { space: id })) more = true;
+        if (sp.fresh) {
+          /* 1.7.0 (BUG-22): its first pull sets the shadow; what this device holds newer goes in the next round */
+          seed([...(res.changes || []), ...dead], doc.kept?.[id], { space: id });
+          if (!res.more) { delete sp.fresh; if (doc.kept) delete doc.kept[id]; more = true; }
+        } else if (applyInbound([...(res.changes || []), ...dead], { space: id, seen: seenIn[id] })) more = true;
         if (res.more || (spaceChanges[id] || []).length === BATCH) more = true;
       }
       applyShared(r.shared);
     }
+    if (doc.kept && !Object.values(spacesOf()).some((s) => s.fresh)) delete doc.kept;
+    /* 1.7.0 (BUG-26): signed in, the 30-day clean-up of Deleted runs here,
+       after a pull, and takes only what the account still holds the same
+       (deleted, same deletedAt). A copy restored on another device came
+       back in the pull and stays. The removals go in another round. */
+    if (purgeDeleted(Date.now(), synced)) again = true;
     doc.lastSyncAt = Date.now(); doc.paused = null;
     saveDoc();
     setStatus({ state: 'synced', pending: 0, lastSyncAt: doc.lastSyncAt, paused: null });
@@ -292,11 +343,13 @@ function latestByKey(changes) {
 
 /** Pulled changes → the store, cleaned first; the shadow moves before the
     store does, so applying never looks like a local edit. Returns true when
-    a record has to be sent again (see resend below). */
-function applyInbound(changes, { space = null } = {}) {
+    a record has to be sent again (see resend below). seen: the hashes the
+    request went out with (diff), so an edit made meanwhile is kept. */
+function applyInbound(changes, { space = null, seen = null } = {}) {
   /* a space's cards that came before its board wait for it (below) */
   const sp = space ? spacesOf()[space] : null;
-  if (sp?.held) changes = latestByKey([...Object.values(sp.held), ...changes]);
+  const waiting = space ? sp : doc;      // 1.7.0 (BUG-44): personal cards wait for their board too
+  if (waiting?.held) changes = latestByKey([...Object.values(waiting.held), ...changes]);
   if (!changes.length) return;
   /* a space whose id is a personal board here is not that board: ignore it */
   if (space && S.lists.some((l) => l.id === space && !l.share)) return;
@@ -325,15 +378,41 @@ function applyInbound(changes, { space = null } = {}) {
     if (c.deleted) { shadow[key] = [null, c.changedAt]; if (!foreign) deletes.push({ kind: c.kind, id: c.id }); continue; }
     if (foreign) continue;
     if (!boardHere) { held[key] = c; continue; }
+    /* 1.7.0 (BUG-23): changed here while the request was out: the answer
+       (often the echo of what was sent) is not put over it; the change goes
+       in the next request, later than this one */
+    const here = c.kind === 'settings' ? S : (S[plural[c.kind]] || []).find((x) => x.id === c.id);
+    if (seen?.has(key) && here && hash(canonical(wireOf(c.kind, here, space))) !== seen.get(key)) {
+      /* review: the shadow takes the server's copy, so this device's record, whatever it is by the
+         next sync (even a change undone back to the old one), differs from it and is sent: both
+         devices end with the same copy, the last one written */
+      shadow[key] = [hash(canonical(c.data)), Math.max(shadow[key]?.[1] || 0, c.changedAt || 0)];
+      continue;
+    }
+    /* 1.7.0 (BUG-44): a personal card whose board is not here is never put on
+       another board. A live one waits for its board (on a later page), as a
+       shared board's cards do; one in Archived or Deleted keeps its board's
+       id (the board may be gone for good; Restore then picks one). */
+    const homeless = !space && c.kind === 'task' && !lists.some((l) => l?.id === c.data?.listId);
+    /* its board was deleted for good: a live card is not brought back onto nothing; one archived or
+       deleted still follows the account (review), keeping its board's id like the others below */
+    if (homeless && shadow[`list:${c.data?.listId}`]?.[0] === null && (c.data?.status ?? 'active') === 'active') continue;
+    if (homeless && (c.data?.status ?? 'active') === 'active') { held[key] = c; continue; }
     /* another person's priority level may not exist here: shown as none, kept as it is (AC-12.10) */
     const prios = space && c.kind === 'task' && typeof c.data?.priority === 'string' && !priorities.some((p) => p.id === c.data.priority)
       ? [...priorities, { id: c.data.priority }] : priorities;
     let clean;
     try { clean = cleanRemote(c.kind, c.data, { lists, priorities: prios }); } catch { continue; }   // unreadable: skip, keep ours
     if (space && c.kind === 'task' && clean.listId !== space) continue;                               // never onto another board
+    const isId = (v) => typeof v === 'string' && ID.test(v);
+    if (homeless && isId(c.data.listId)) { clean.listId = c.data.listId; if (isId(c.data.lane)) clean.lane = c.data.lane; }   // 1.7.0 (BUG-44)
     const local = c.kind === 'settings' ? null : (S[plural[c.kind]] || []).find((x) => x.id === c.id);
     const record = c.kind === 'settings' ? clean : fromWire(c.kind, clean, local);
-    if (space && c.kind === 'list') record.share = { role: share.role, ownerEmail: share.ownerEmail, members: share.members || [] };
+    if (space && c.kind === 'list') {
+      record.share = { role: share.role, ownerEmail: share.ownerEmail, members: share.members || [] };
+      /* 1.7.0 (BUG-73): its place among this person's boards is this device's */
+      if (Number.isFinite(local?.position)) record.position = local.position; else delete record.position;
+    }
     /* A device still on 1.6.0 does not know descriptions: when it edits a
        task it sends the whole task without one, and the account takes that
        as the newest copy. 1.7.0 always writes the field once a task has had
@@ -351,9 +430,11 @@ function applyInbound(changes, { space = null } = {}) {
        leaves out of the settings: kept here (the store only takes a list
        that was sent) and sent again */
     if (c.kind === 'settings' && !('imports' in clean) && S.importLayouts?.length) resend = true;
+    /* 1.7.0 (BUG-73): and for a board's position, which such a device leaves out */
+    if (!space && c.kind === 'list' && !('position' in clean) && Number.isFinite(local?.position)) { record.position = local.position; resend = true; }
     upserts.push({ kind: c.kind, record, key, changedAt: c.changedAt, resend });
   }
-  if (sp) { if (Object.keys(held).length) sp.held = held; else delete sp.held; }
+  if (waiting) { if (Object.keys(held).length) waiting.held = held; else delete waiting.held; }
   applyRemote({ upserts, deletes });
   /* the shadow takes what the store now holds, so the next diff sees no change */
   const now = collect(S, { space });
@@ -364,6 +445,42 @@ function applyInbound(changes, { space = null } = {}) {
   }
   return upserts.some((u) => u.resend);
 }
+
+/** 1.7.0 (BUG-22): a Merge after a sign-in, and a shared board new to this
+    sync, start from the account's copies, pulled first. What both hold the
+    same counts as synced; where they differ mergeWinner decides, from what
+    this device kept when it signed out (kept: key → [hash, changedAt]).
+    Only what the account lacks, or holds older, goes up: the shadow takes
+    the account's copy, so the next diff sends this device's, later. */
+function seed(changes, kept, { space = null } = {}) {
+  const shadow = space ? spacesOf()[space].shadow : doc.shadow;
+  const mineAll = collect(S, { space });
+  const take = [], theirs = {};
+  for (const c of latestByKey(changes)) {
+    const key = `${c.kind}:${c.id}`;
+    const mine = mineAll.get(key);
+    if (c.deleted || !mine) { take.push(c); continue; }        // deleted there, or not here: as any pull
+    const h = hash(canonical(c.data));
+    const win = hash(canonical(mine.data)) === h ? 'same' : mergeWinner(c.kind, mine.data, c, kept?.[key], doc.serverOffset);
+    if (win === 'server') { take.push(c); continue; }
+    if (win === 'union') take.push({ ...c, data: unionOf(c.kind, mine.data, c.data) });
+    theirs[key] = [h, c.changedAt];
+  }
+  applyInbound(take, { space });
+  Object.assign(shadow, theirs);
+}
+
+/** 1.7.0 (BUG-26): this device's copy is the one it last synced, unchanged. */
+function synced(kind, x) {
+  const space = kind === 'task' && S.lists.find((l) => l.id === x.listId)?.share ? x.listId : null;
+  const s = (space ? spacesOf()[space]?.shadow : doc.shadow)?.[`${kind}:${x.id}`];
+  return !!s && s[0] === hash(canonical(wireOf(kind, x, space)));
+}
+
+/** The 30-day clean-up of Deleted at launch and on opening Deleted. 1.7.0
+    (BUG-26): signed in, it waits for a sync (see once), so a copy restored
+    on another device is pulled before anything is removed for good. */
+export const cleanUpDeleted = () => (signedIn() ? 0 : purgeDeleted());
 
 /* — first sign-in (AC-06.1 to 06.5) — */
 
@@ -378,18 +495,33 @@ export async function firstPlan() {
     'merge' (keep both) or 'replace' (use the account). */
 export async function firstSync(choice) {
   const a = current(); if (!a) return;
-  doc = { userId: a.userId, cursor: 0, serverOffset: 0, shadow: {}, lastSyncAt: null, paused: null, spaces: {}, shared: null };
+  /* 1.7.0 (BUG-25): the new sync state goes in place only once its pulls are
+     in. Until then no sync runs with it; if a pull fails there is none, and
+     the next try plans again instead of uploading the samples over the account. */
+  doc = null; localStorage.removeItem(SYNC_KEY);
+  const next = { userId: a.userId, cursor: 0, serverOffset: 0, shadow: {}, lastSyncAt: null, paused: null, spaces: {}, shared: null };
+  let kept = null;
+  try { kept = JSON.parse(localStorage.getItem(KEPT_KEY)); } catch { /* none */ }
+  if (kept?.userId !== a.userId) kept = null;
   if (choice === 'merge' || choice === 'replace') keep(choice);
-  if (choice === 'download' || choice === 'replace') {
-    /* everything the account has, then installed in place of this device's */
-    const all = [];
+  const all = [];
+  if (choice !== 'upload') {
+    /* everything the account has (a Merge starts from it too: BUG-22) */
     let cursor = 0, more = true;
     while (more) {
       const r = await call('/v1/sync', { method: 'POST', body: { cursor, changes: [] }, timeout: 60_000 });
       all.push(...r.changes); cursor = r.cursor; more = r.more;
+      next.serverOffset = Math.round(r.serverTime - Date.now());
     }
+    next.cursor = cursor;
+    if (current()?.userId !== a.userId) return;      // signed out meanwhile
+  }
+  if (choice === 'upload') doc = next;
+  if (choice === 'merge') { doc = next; seed(all, kept?.shadow); doc.kept = kept?.spaces || null; }
+  if (choice === 'download' || choice === 'replace') {
+    /* everything the account has, installed in place of this device's */
     const live = all.filter((c) => !c.deleted);
-    const lists = live.filter((c) => c.kind === 'list').map((c) => cleanRemote('list', c.data, { lists: [], priorities: [] }));
+    const lists = boardOrder(live.filter((c) => c.kind === 'list').map((c) => cleanRemote('list', c.data, { lists: [], priorities: [] })));   // 1.7.0 (BUG-73): in the account's order
     const set = live.find((c) => c.kind === 'settings');
     const settings = set ? cleanRemote('settings', set.data, { lists, priorities: [] }) : { dateFormat: S.dateFormat, priorities: S.priorities, labels: S.labels };
     const read = (kind) => live.filter((c) => c.kind === kind).flatMap((c) => {
@@ -398,26 +530,36 @@ export async function firstSync(choice) {
     if (lists.some((l) => l.status === 'active')) {
       replaceRecords({ lists, tasks: read('task'), notes: read('note'), meetings: read('meeting'), settings });
     }
-    doc.cursor = cursor;
     for (const [key, r] of collect(S)) {
       const c = all.find((x) => `${x.kind}:${x.id}` === key);
-      doc.shadow[key] = [hash(canonical(r.data)), c?.changedAt || 0];
+      next.shadow[key] = [hash(canonical(r.data)), c?.changedAt || 0];
     }
-    all.filter((c) => c.deleted).forEach((c) => { doc.shadow[`${c.kind}:${c.id}`] = [null, c.changedAt]; });
+    all.filter((c) => c.deleted).forEach((c) => { next.shadow[`${c.kind}:${c.id}`] = [null, c.changedAt]; });
+    doc = next;
   }
+  localStorage.removeItem(KEPT_KEY);
   saveDoc();
   await run();
 }
 
-/** Sign-out: the shadow belongs to the account, it goes with it. */
-export function reset() {
+/** Sign-out: the shadow belongs to the account, it goes with it.
+    1.7.0 (BUG-22): after "Keep a copy" what this device last synced is kept
+    aside (architecture §29), so a later Merge with the same account can tell
+    this device's own changes from the account's. It is never resumed as it is. */
+export function reset({ keepShadow = false } = {}) {
   clearTimeout(timer); timer = null;
+  let d = doc;
+  if (!d) try { d = JSON.parse(localStorage.getItem(SYNC_KEY)); } catch { d = null; }
   doc = null;
   localStorage.removeItem(SYNC_KEY);
+  localStorage.removeItem(KEPT_KEY);
+  if (keepShadow && d?.userId) {
+    const spaces = Object.fromEntries(Object.entries(d.spaces || {}).map(([id, sp]) => [id, sp.shadow || {}]));
+    try { localStorage.setItem(KEPT_KEY, JSON.stringify({ userId: d.userId, shadow: d.shadow || {}, spaces })); } catch { /* no room: a Merge goes by dates */ }
+  }
   setStatus({ state: 'synced', pending: 0, lastSyncAt: null, paused: null });
 }
-onForget(reset);
+onForget(({ keepData = true, reason } = {}) => reset({ keepShadow: keepData && reason !== 'deleted' }));
 
 /** Unsynced changes, for the sign-out dialog (AC-06.6). */
 export const pendingCount = () => pendingNow();
-

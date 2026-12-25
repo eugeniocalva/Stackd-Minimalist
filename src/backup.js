@@ -184,7 +184,11 @@ function cleanBoard(r, now) {
   if (!lanes.some((l) => l.id === DONE_LANE)) lanes.push({ id: DONE_LANE, name: 'Done' });
   if (lanes.length === 1) lanes.unshift({ id: 'backlog', name: 'Backlog' });   // a board always has a lane beside Done
   lanes = [...lanes.filter((l) => l.id !== DONE_LANE), lanes.find((l) => l.id === DONE_LANE)];   // Done is always last
-  return { id: idOf(r.id, 'a board'), name: text(r.name, 80).trim() || 'Board', lanes, ...lifecycle(r, now) };
+  return {
+    id: idOf(r.id, 'a board'), name: text(r.name, 80).trim() || 'Board', lanes,
+    ...(Number.isFinite(r.position) ? { position: r.position } : {}),   // 1.7.0 (BUG-73): its place among the boards; absent before 1.7.0
+    ...lifecycle(r, now),
+  };
 }
 
 function cleanPriority(r) {
@@ -277,6 +281,7 @@ function cleanMeeting(r, i, ctx) {
       priority: ctx.priorities.has(a.priority) ? a.priority : 'none',
       excerpt: text(a.excerpt, 4000), status: pick(a.status, ACTION_STATUSES, 'proposed'),
       taskId: typeof a.taskId === 'string' && ID.test(a.taskId) ? a.taskId : null,
+      ...(typeof a.proposedTitle === 'string' && a.proposedTitle.trim() ? { proposedTitle: text(a.proposedTitle).trim() } : {}),   // 1.7.0 (BUG-75)
     };
   }).filter((a) => a.title), 'actions');
   return {

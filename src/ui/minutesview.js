@@ -12,7 +12,7 @@ import { esc } from '../util.js';
 import { icon } from './icons.js';
 import { confirmDialog } from './primitives.js';
 import { summarise, isOnline, isRunning } from '../ai.js';
-import { aiButtonState, openPlanRequired, openAllowanceUsed, stopForPlan } from './paywall.js';
+import { aiButtonState, openAllowanceUsed, stopForPlan } from './paywall.js';
 
 export const DISCLOSURE = 'The transcript, with the speaker names you gave, is sent to our server and to an AI model provider to write the minutes and find the actions. Nothing is kept there after the result comes back, and nothing is sent until you press this button.';
 
@@ -54,7 +54,9 @@ export function bindSummariseCta(root, m) {
   root.querySelector('[data-plan-sheet]')?.addEventListener('click', () =>
     openAllowanceUsed({ step: 'summarise', resetsAt: m.lastError?.resetsAt || null }));
   root.querySelector('[data-summarise]')?.addEventListener('click', async (e) => {
-    if (e.currentTarget.dataset.locked) { openPlanRequired({ step: 'summarise' }); return; }   // Free: the paywall, no request (AC-12.6)
+    /* Free: the paywall, nothing sent (AC-12.6); 1.7.0 (BUG-46): drawn locked
+       from an old Free answer, the server is asked again before the sheet */
+    if (e.currentTarget.dataset.locked && await stopForPlan('summarise')) return;
     if (!S.ai.disclosed) {
       if (!await confirmDialog('Before the first summary', DISCLOSURE, { confirmLabel: 'Continue' })) return;
       markDisclosed();

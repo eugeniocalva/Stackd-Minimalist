@@ -7,7 +7,7 @@ import {
   S, UI, isDesktop, DONE_LANE, RETENTION_DAYS, TASK_SORTS, isManualSort, priorityById,
   listById, taskById, tasksOf, openCount, sortedTasks, lanesOf, laneName, laneTaskCount, canDeleteLane, laneHeir,
   reorderTask, moveToLane, nameTaken, restoreLane, addLane, renameLane, reorderLane, deleteLane, commit, rerender,
-  hasDescription,
+  hasDescription, canMoveLane, moveLane,
 } from '../store.js';
 import { bindHold } from './gestures.js';
 import { sharedChipHTML, bindSharedChip } from './sharing.js';
@@ -79,6 +79,8 @@ export function viewbarHTML() {
 
 /** Rows and cards can be dragged into a new order only in manual sort on the full board. */
 const canReorder = () => isManualSort() && !UI.query;
+/* 1.7.0 (BUG-42, BUG-74): the keys a focused row or card answers */
+const keysOf = (t) => `Enter Delete Backspace${t.done || !canReorder() ? '' : ' Alt+ArrowUp Alt+ArrowDown'}`;
 
 /** Priority chip in the level's colour; '' for none or a deleted level. */
 export function priorityTagHTML(t) {
@@ -129,12 +131,12 @@ export function kanbanHTML({ desktop = false } = {}) {
       <div class="lane-head">
         ${isDone
           ? `<span class="lane-name">${esc(lane.name)}</span>`
-          : `<button class="lane-name" data-lane-rename="${lane.id}" title="Rename" aria-label="Rename lane ${esc(lane.name)}" aria-keyshortcuts="Delete">${esc(lane.name)}</button>`}
+          : `<button class="lane-name" data-lane-rename="${lane.id}" title="Rename" aria-label="Rename lane ${esc(lane.name)}" aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight Delete Backspace">${esc(lane.name)}</button>`}
         <span class="lane-count num">${UI.query ? `${cards.length} of ${inLane}` : cards.length}</span>
       </div>
       <div class="lane-cards">
         ${paged.shown.map((t) => `
-          <div class="kcard ${t.done ? 'done-card' : ''}" data-id="${t.id}" tabindex="0" role="group" aria-label="${esc(t.title)}" aria-keyshortcuts="Enter Delete">
+          <div class="kcard ${t.done ? 'done-card' : ''}" data-id="${t.id}" tabindex="0" role="group" aria-label="${esc(t.title)}" aria-keyshortcuts="${keysOf(t)}">
             <div class="kcard-line">
               <input type="checkbox" aria-label="${esc(checkLabel(t))}" class="check sm" ${t.done ? 'checked' : ''} data-id="${t.id}">
               <span class="t-title">${esc(t.title)}</span>
@@ -178,7 +180,7 @@ export function mobileListHTML() {
       <span class="hint list-hint">Double-tap to complete · long-press or swipe left to delete</span>
       <div class="card list-card">
         ${page('list', ts).shown.map((t) => `
-        <div class="row trow ${t.done ? 'done' : ''}" data-id="${t.id}" tabindex="0" aria-label="${esc(t.title)}" aria-keyshortcuts="Enter Delete">
+        <div class="row trow ${t.done ? 'done' : ''}" data-id="${t.id}" tabindex="0" aria-label="${esc(t.title)}" aria-keyshortcuts="${keysOf(t)}">
           <input type="checkbox" aria-label="${esc(checkLabel(t))}" class="check" ${t.done ? 'checked' : ''} data-id="${t.id}">
           <div class="t-main">
             <span class="t-title">${esc(t.title)}</span>
@@ -223,6 +225,10 @@ export function bindMobileList() {
 
 /* — desktop: table — */
 
+/* 1.7.0 (BUG-85): an empty cell is a dash to the eye (4.5:1, .cell-muted)
+   and a word to a screen reader, not "em dash" */
+const emptyCell = (said) => `<span class="cell-muted"><span aria-hidden="true">—</span><span class="sr-only">${said}</span></span>`;
+
 export function desktopTableHTML() {
   boardKey();
   const ts = visibleTasks(S.currentList);
@@ -239,13 +245,13 @@ export function desktopTableHTML() {
       const sub = t.subtasks.length
         ? `${t.subtasks.filter((s) => s.done).length}/${t.subtasks.length}` : null;
       return `
-      <div class="tgrid tgrid-row ${t.done ? 'done' : ''}" data-id="${t.id}">
+      <div class="tgrid tgrid-row ${t.done ? 'done' : ''}" data-id="${t.id}" tabindex="0" aria-keyshortcuts="${keysOf(t)}">
         <input type="checkbox" aria-label="${esc(checkLabel(t))}" class="check" ${t.done ? 'checked' : ''} data-id="${t.id}">
         <span class="t-title">${esc(t.title)}${t.done ? '' : descMarkHTML(t)}</span>
         ${t.done ? '<span></span><span></span><span></span>' : `
-        ${t.due ? dueChipHTML(t) : '<span class="cell-muted">—</span>'}
-        ${priorityTagHTML(t) || '<span class="cell-muted">—</span>'}
-        ${sub ? `<span class="cell-num num">${sub}</span>` : '<span class="cell-muted">—</span>'}`}
+        ${t.due ? dueChipHTML(t) : emptyCell('No due date')}
+        ${priorityTagHTML(t) || emptyCell('No priority')}
+        ${sub ? `<span class="cell-num num">${sub}</span>` : emptyCell('No subtasks')}`}
       </div>`;
     }).join('')}
     ${moreHTML('table', page('table', ts).rest)}
@@ -259,8 +265,32 @@ export function desktopTableHTML() {
 export const taskReorder = (t, rowSel) => ({
   rowSel,
   enabled: () => canReorder() && !t.done,
-  onDrop: (beforeId) => reorderTask(t.id, beforeId),
+  halves: true,   // 1.7.0 (BUG-72)
+  onDrop: (overId, after) => dropTask(t.id, overId, after),
 });
+
+/** 1.7.0 (BUG-72): a task dropped on a row goes before it, or after it when
+    dropped on the row's lower half, so the end of the list can be reached. */
+export function dropTask(id, overId, after = false) {
+  const t = taskById(id);
+  if (!t || !overId || overId === id) return;
+  if (!after) { reorderTask(id, overId); return; }
+  const rest = sortedTasks(t.listId).filter((x) => x.id !== id);
+  const i = rest.findIndex((x) => x.id === overId);
+  if (i !== -1) reorderTask(id, rest[i + 1]?.id ?? null);
+}
+
+/** 1.7.0 (BUG-42): Alt+↑ / Alt+↓, the way to reorder a task without
+    dragging: one place among the open tasks, in manual order only. On
+    Kanban (sameLane) among the cards of its own lane. */
+export function stepTask(id, dir, { sameLane = false } = {}) {
+  const t = taskById(id);
+  if (!t || t.done || !canReorder()) return;
+  const peers = sortedTasks(t.listId).filter((x) => !x.done && (!sameLane || x.lane === t.lane));
+  const j = peers.findIndex((x) => x.id === id) + dir;
+  if (j < 0 || j >= peers.length) return;
+  dropTask(id, peers[j].id, dir > 0);
+}
 
 /* — shared bindings — */
 
@@ -304,15 +334,20 @@ export function bindKanban() {
     if (grip) bindReorder(grip, card, {
       ...taskReorder(t, '.kcard'),
       /* only a card in the same lane is a drop target; the board order is shared across lanes */
-      onDrop: (beforeId) => { if (taskById(beforeId)?.lane === t.lane) reorderTask(t.id, beforeId); },
+      onDrop: (overId, after) => { if (taskById(overId)?.lane === t.lane) dropTask(t.id, overId, after); },   // 1.7.0 (BUG-72): its lower half too
     });
   });
   app.querySelectorAll('[data-lane-add]').forEach((b) =>
     b.addEventListener('click', () => openSheet({ lane: b.dataset.laneAdd })));
   app.querySelectorAll('[data-lane-rename]').forEach((b) => {
     b.addEventListener('click', () => editLaneName(b.dataset.laneRename));
-    /* the keyboard way to remove a lane: Delete on its focused name */
-    b.addEventListener('keydown', (e) => { if (e.key === 'Delete') { e.preventDefault(); confirmDeleteLane(b.dataset.laneRename); } });
+    /* the keyboard way to remove a lane: Delete on its focused name, or
+       Backspace, the Mac and iPad delete key (1.7.0, BUG-74); Alt+← / Alt+→
+       move it a place, as its hold bar does (1.7.0, BUG-42) */
+    b.addEventListener('keydown', (e) => {
+      if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); confirmDeleteLane(b.dataset.laneRename); }
+      else if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); moveLane(S.currentList, b.dataset.laneRename, e.key === 'ArrowLeft' ? -1 : 1); }
+    });
   });
   app.querySelectorAll('.lane:not(.lane-fixed)').forEach(bindLane);
   app.querySelector('[data-lane-new]')?.addEventListener('click', async () => {
@@ -391,7 +426,12 @@ function bindLane(lane) {
       const i = rest.findIndex((l) => l.id === before);
       reorderLane(S.currentList, laneId, i === -1 ? rest.length : i);
     },
-    armButtons: () => [{ icon: 'x', label: `Remove lane ${laneName(S.currentList, laneId)}`, onClick: () => confirmDeleteLane(laneId) }],
+    /* 1.7.0 (BUG-42): and the two that move it a place, the way to reorder without dragging (WCAG 2.5.7), as on a board row */
+    armButtons: () => [
+      ...(canMoveLane(S.currentList, laneId, -1) ? [{ icon: 'chevronLeft', label: `Move lane ${laneName(S.currentList, laneId)} left`, onClick: () => moveLane(S.currentList, laneId, -1) }] : []),
+      ...(canMoveLane(S.currentList, laneId, 1) ? [{ icon: 'chevronRight', label: `Move lane ${laneName(S.currentList, laneId)} right`, onClick: () => moveLane(S.currentList, laneId, 1) }] : []),
+      { icon: 'x', label: `Remove lane ${laneName(S.currentList, laneId)}`, onClick: () => confirmDeleteLane(laneId) },
+    ],
   });
 }
 
@@ -516,9 +556,10 @@ export function bindRowGestures(el, task) {
   });
   /* the keyboard way in, as on a Kanban card (testing report BUG-08) */
   el.addEventListener('keydown', (e) => {
-    if (e.target !== el) return;
+    if (e.target !== el) return;   // never from a text field inside it
     if (e.key === 'Enter') openDetail(task.id);
-    else if (e.key === 'Delete') { e.preventDefault(); deleteWithUndo(task.id); }
+    else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteWithUndo(task.id); }   // 1.7.0 (BUG-74): Backspace is the Mac and iPad delete key
+    else if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); stepTask(task.id, e.key === 'ArrowUp' ? -1 : 1); }   // 1.7.0 (BUG-42)
   });
 }
 
@@ -533,7 +574,12 @@ export function openDetail(id) {
 
 /* Drag a row (via a handle or the row itself) to reorder. Shared by task rows
    and note rows: { rowSel, enabled(), onDrop(beforeId) }. */
-export function bindReorder(dragEl, rowEl, { rowSel, enabled = () => true, onDrop }) {
+export function bindReorder(dragEl, rowEl, { rowSel, enabled = () => true, onDrop, halves = false }) {
+  /* 1.7.0 (BUG-72) halves: the row's upper half means before it, its lower
+     half after it (onDrop(id, after)), as the board rows do; the line shows
+     on the side the row goes. Off, every drop means "before". */
+  let after = false;
+  const mark = (el, on) => el?.classList.toggle(after ? 'dropover-after' : 'dropover', on);
   dragEl.addEventListener('pointerdown', (e) => {
     if (!enabled()) return;
     if (dragEl === rowEl && e.target.closest('.check')) return;
@@ -550,16 +596,18 @@ export function bindReorder(dragEl, rowEl, { rowSel, enabled = () => true, onDro
       if (!dragging) return;
       ev.preventDefault();
       const target = document.elementFromPoint(ev.clientX, ev.clientY)?.closest(rowSel);
-      if (over && over !== target) over.classList.remove('dropover');
+      mark(over, false);
       over = target && target !== rowEl ? target : null;
-      if (over) over.classList.add('dropover');
+      if (over && halves) { const r = over.getBoundingClientRect(); after = ev.clientY > r.top + r.height / 2; }
+      mark(over, true);
     };
     const up = () => {
       dragEl.removeEventListener('pointermove', move);
       dragEl.removeEventListener('pointercancel', up);
       rowEl.classList.remove('dragging');
-      over?.classList.remove('dropover');
-      if (dragging && over) onDrop(over.dataset.id);
+      mark(over, false);
+      if (dragging && over) onDrop(over.dataset.id, after);
+      after = false;
     };
     dragEl.addEventListener('pointermove', move);
     dragEl.addEventListener('pointerup', up, { once: true });
@@ -605,6 +653,7 @@ export function bindCard(card, task) {
     if (e.target !== card) return;
     if (e.key === 'Enter') openDetail(task.id);
     else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); confirmDeleteCard(task); }
+    else if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); stepTask(task.id, e.key === 'ArrowUp' ? -1 : 1, { sameLane: true }); }   // 1.7.0 (BUG-42)
   });
 }
 

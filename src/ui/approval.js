@@ -8,8 +8,10 @@ import { app } from '../util.js';
 import { icon } from './icons.js';
 import { toast } from './primitives.js';
 import * as agesignal from '../agesignal.js';
+import { appName } from '../legal.js';
 
 const store = () => 'Screen Time';   // the app is iPhone-only (PRD 1.7.0, decision 95)
+/* 1.7.0 (BUG-53): Screen Time lists the app as "Minimalist", the name under its icon (appName) */
 
 export function approvalHTML() {
   return `
@@ -17,7 +19,7 @@ export function approvalHTML() {
     <div class="lock-card">
       <span class="lock-icon" aria-hidden="true">${icon('lock', 22)}</span>
       <h1 class="lock-title" id="approval-title" tabindex="-1">Waiting for a parent</h1>
-      <p class="hint">A parent or guardian needs to approve Stack'd for your account in ${store()}. Your boards, notes and meetings stay on this device.</p>
+      <p class="hint">A parent or guardian needs to approve ${appName()} for your account in ${store()}. Your boards, notes and meetings stay on this device.</p>
       <button type="button" class="btn btn-secondary btn-block" data-approval-check>Check again</button>
     </div>
   </main>`;

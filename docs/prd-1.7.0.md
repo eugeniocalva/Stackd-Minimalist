@@ -4,7 +4,7 @@ Status: **in progress, 2026-11-29.** Phases 1 to 7 are done and
 agreed; phase 8 (the release) is under way, with the accounts setup on hold
 at the owner's request. On 2026-11-29 the owner added part E, Add by voice
 (§14): a draft, nothing built, phases 9 to 12, done before phase 8 ends.
-Ninety-five decisions taken by the owner (§02). On 2026-12-23 the owner
+Ninety-eight decisions taken by the owner (§02). On 2026-12-23 the owner
 added part F, a new logo and a Finance-style opening (§15). The decisions
 still to take are listed by phase in §11 and are
 asked when their phase starts; each answer is recorded in §02. Branch:
@@ -127,6 +127,9 @@ the exported files) are done by the owner on one TestFlight build at the end.
 | 93 | The mark inside the app (top bar, sidebar) | **The new mark, in red**, about 18 px wide, beside STACK'D, in place of the red square |
 | 94 | The web version's opening | **Like Finance's web version**: the lockup on the app's own background (dark on light in Light theme, white on dark in Dark theme), then a 0.3 s fade |
 | 95 | Android | **Removed completely: Stack'd Minimalist is an iPhone-only app** (asked about the Android icon on 2026-12-23). The Android project, its workflow, its dependency and the Android-only code paths go. Replaces "Android on hold" and decision 72 |
+| 96 | The name under the icon | Asked for on 2026-12-24, from a home screen where Stack'd Finance and Stack'd Minimalist both read "Stack'd": **Minimalist**, on the iPhone (`appName`, `CFBundleDisplayName`, set and checked by the TestFlight build) and for the web app on a home screen (`short_name`, `apple-mobile-web-app-title`). The App Store name stays Stack'd Minimalist; the bundle id is unchanged |
+| 97 | The name beside the logo at launch, now that the icon reads Minimalist | Asked on 2026-12-25: **Stack'd** stays (decision 91 confirmed), the family brand as in Finance's opening; the logo tells the two apps apart |
+| 98 | Tap areas in a transcript (deep test BUG-84) | Asked on 2026-12-25: **22 px between transcript parts** (was 12), so the speaker's name and the time reach 44 px without covering the text |
 
 ---
 

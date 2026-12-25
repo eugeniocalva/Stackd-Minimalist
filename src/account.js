@@ -38,7 +38,12 @@ export let ready = Promise.resolve();
 
 export function init() {
   state = read();
-  onSignedOut(() => { if (state) forget({ keepData: true, reason: 'signed_out' }); });
+  /* 1.7.0 (BUG-20): signed out by the server (another device, Sign out everywhere,
+     a PIN reset, 90 idle days), a device keeps its data, unsynced changes
+     included; a locked one stays locked to the account (lock.js). Removing the
+     browser's data when the account was deleted (AC-10.6) needs the server to
+     say so, and stays open (review) */
+  onSignedOut(() => { if (state) forget(leaving || { keepData: true, reason: 'signed_out' }); });
   if (state && client() !== 'web') ready = secure.get(TOKEN_KEY).then((t) => { setBearer(t); if (!t) forget({ keepData: true }); });
 }
 
@@ -78,8 +83,24 @@ export function deviceLabel(ua = globalThis.navigator?.userAgent || '', platform
 export const start = (email) => request('/v1/auth/start', { method: 'POST', body: { email } });
 export const verify = (email, code) => request('/v1/auth/verify', { method: 'POST', body: { email, code } });
 
+/* 1.7.0 (BUG-21): while the app is locked only the account it is locked to
+   may sign in here (lock.js says which: { userId, email }, or null) */
+let lockedTo = () => null;
+export function setLockedTo(fn) { lockedTo = fn; }
+const notTheLockedOne = (who) => Object.assign(new Error(`This device is locked to ${who.email}. Sign in with that email, or remove the data from this device.`), { code: 'not_allowed' });
+function onlyLockedTo(email) {
+  const who = lockedTo();
+  if (who && String(email ?? '').trim().toLowerCase() !== String(who.email ?? '').toLowerCase()) throw notTheLockedOne(who);
+}
+
 async function established(answer, pin) {
   const a = answer.account;
+  const who = lockedTo();
+  if (who && a.id !== who.userId) {          // 1.7.0 (BUG-21): the same email, another account (the first was deleted)
+    /* the browser already holds that session's cookie in place of this device's: end it */
+    if (!answer.token) await request('/v1/account/signout', { method: 'POST', body: {} }).catch(() => {});
+    throw notTheLockedOne(who);
+  }
   if (answer.token) {
     if (!await secure.set(TOKEN_KEY, answer.token)) throw Object.assign(new Error('This device cannot keep a session safely.'), { code: 'misconfigured' });
     setBearer(answer.token);
@@ -101,6 +122,7 @@ export function onPinProved(fn) { pinProved.add(fn); }
 const common = () => ({ label: deviceLabel(), legacyId: S.plan.subscriberId });
 
 export async function register(email, ticket, pin) {
+  onlyLockedTo(email);   // 1.7.0 (BUG-21)
   const a = await request('/v1/auth/register', {
     method: 'POST',
     body: { email, ticket, pin, adult: true, termsVersion: TERMS_VERSION, privacyVersion: PRIVACY_VERSION, ...common() },
@@ -108,9 +130,11 @@ export async function register(email, ticket, pin) {
   return established(a, pin);
 }
 export async function signIn(email, ticket, pin) {
+  onlyLockedTo(email);   // 1.7.0 (BUG-21)
   return established(await request('/v1/auth/signin', { method: 'POST', body: { email, ticket, pin, ...common() } }), pin);
 }
 export async function resetPin(email, ticket, pin) {
+  onlyLockedTo(email);   // 1.7.0 (BUG-21)
   return established(await request('/v1/auth/pin/reset', { method: 'POST', body: { email, ticket, pin, label: deviceLabel() } }), pin);
 }
 
@@ -140,8 +164,11 @@ export async function refresh() {
 export const signOutDevice = (sessionId) => request('/v1/account/signout', { method: 'POST', body: { sessionId } });
 
 /** Ends the session on the server (best effort: offline still signs out here). */
+let leaving = null;   // 1.7.0 (BUG-20): a session already gone while signing out: the person's own choice still holds
 export async function signOut({ everywhere = false, keepData = true } = {}) {
+  leaving = { keepData };
   try { await request('/v1/account/signout', { method: 'POST', body: everywhere ? { all: true } : {} }); } catch (e) { if (e.code !== 'signed_out') { /* the server forgets idle sessions anyway */ } }
+  finally { leaving = null; }
   forget({ keepData });
 }
 
@@ -153,7 +180,7 @@ export async function exportData() {
 /** pin, or (email code) ticket when the PIN is locked or forgotten (AC-10.3). */
 export async function deleteAccount({ pin, ticket, keepData }) {
   await request('/v1/account/delete', { method: 'POST', body: ticket ? { ticket } : { pin } });
-  forget({ keepData });
+  forget({ keepData, reason: 'deleted' });   // 1.7.0 (BUG-22): nothing is kept for a later Merge
 }
 
 const forgetHooks = new Set();

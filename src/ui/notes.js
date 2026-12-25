@@ -13,7 +13,7 @@ import { firstLine, isEmpty } from '../richtext.js';
 import { esc, app, uid } from '../util.js';
 import { icon } from './icons.js';
 import { bindScrollShadow, bindReorder, pageTitleHTML, bindPageTitle } from './board.js';
-import { toast } from './primitives.js';
+import { toast, openMenu } from './primitives.js';
 import { editorHTML, bindEditor, colorBarHTML, colorName } from './noteeditor.js';
 import { openNote } from './notedetail.js';
 import { filterNotes } from '../search.js';
@@ -95,24 +95,28 @@ export function noteMetaHTML(n, { links = false } = {}) {
   return chips.length ? `<div class="t-meta">${chips.join('')}</div>` : '';
 }
 
-/** One list row. dateLabel follows the sort; a grip appears when the list can be reordered. */
+/** One list row. dateLabel follows the sort; a grip appears when the list can be reordered.
+    1.7.0 (BUG-36): a list item with its own buttons (open, tag chips, move);
+    it was a role="button" row holding the chips, so a chip pressed with the
+    keyboard opened the note. 1.7.0 (BUG-39): the grip is a button too
+    (Move up / Move down), no longer hidden from assistive tech. */
 export function noteRowHTML(n, { dateLabel = 'Created', grip = false } = {}) {
   const hasTitle = !!n.title.trim();
   const title = noteTitle(n);
   const preview = hasTitle && !isEmpty(n.body) ? firstLine(n.body) : '';
   const when = fmtDateOrRelative(dateLabel === 'Created' ? n.createdAt : n.updatedAt, S.dateFormat);
   return `
-  <div class="row nrow" data-id="${n.id}" role="button" tabindex="0" aria-label="${esc(title)}${n.color ? `, ${colorName(n.color)}` : ''}">
+  <div class="row nrow" data-id="${n.id}" role="listitem">
     ${colorBarHTML(n.color)}
     <div class="t-main">
       <div class="nrow-line">
-        <span class="t-title ${hasTitle ? '' : 'untitled'}">${esc(title)}</span>
+        <button type="button" class="t-title nrow-open${hasTitle ? '' : ' untitled'}" data-open-note aria-label="${esc(title)}${n.color ? `, ${colorName(n.color)}` : ''}"${grip ? ' aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"' : ''}>${esc(title)}</button>
         <span class="nrow-date num">${dateLabel} ${esc(when)}</span>
       </div>
       ${noteMetaHTML(n, { links: true })}
       ${preview ? `<span class="nrow-preview">${esc(preview)}</span>` : ''}
     </div>
-    ${grip ? `<span class="grip" aria-hidden="true">${icon('grip')}</span>` : ''}
+    ${grip ? `<button type="button" class="grip" data-grip aria-label="Move ${esc(title)}" aria-haspopup="menu">${icon('grip')}</button>` : ''}
   </div>`;
 }
 
@@ -127,6 +131,36 @@ const SHORT = {
 };
 /** Manual drag only in manual sort and on the full list (no search / tag filter). */
 const canReorder = () => S.notesSort === 'manual' && !UI.query && !UI.tagFilter;
+
+/* 1.7.0 (BUG-39): a drop always went above the row under the pointer, so A
+   dropped on B (just below it) changed nothing and no note could go last.
+   Now: dropped on a row below, the note goes after it (on the last row:
+   last); on a row above, before it. reorderNote() keeps it to manual order. */
+const manualIds = () => sortedNotes('manual').map((n) => n.id);
+export function dropNote(id, overId) {
+  const ids = manualIds(), from = ids.indexOf(id), to = ids.indexOf(overId);
+  if (from === -1 || to === -1 || from === to) return;
+  reorderNote(id, to > from ? (ids[to + 1] ?? null) : overId);
+}
+/** One place up (-1) or down (1): Move up / Move down, Alt+↑ / Alt+↓ (1.7.0, BUG-39). */
+export function stepNote(id, dir) {
+  const ids = manualIds(), j = ids.indexOf(id) + dir;
+  if (ids.includes(id) && j >= 0 && j < ids.length) dropNote(id, ids[j]);
+}
+/* the list is drawn again: focus goes back to the moved note's control */
+function stepAndFocus(id, dir, sel) {
+  stepNote(id, dir);
+  app.querySelector(`.nrow[data-id="${id}"] ${sel}`)?.focus();
+}
+/** The way to reorder without dragging (WCAG 2.5.7): a tap on the grip. */
+function openMoveMenu(grip, id) {
+  const ids = manualIds(), i = ids.indexOf(id);
+  const items = [
+    ...(i > 0 ? [{ label: 'Move up', icon: 'chevronUp', onClick: () => stepAndFocus(id, -1, '[data-grip]') }] : []),
+    ...(i !== -1 && i < ids.length - 1 ? [{ label: 'Move down', icon: 'chevronDown', onClick: () => stepAndFocus(id, 1, '[data-grip]') }] : []),
+  ];
+  if (items.length) openMenu(grip, items);
+}
 
 function sortbarHTML() {
   return `
@@ -178,7 +212,7 @@ export function notesHTML() {
       ${notes.length
         ? `<div class="card list-card" role="list">${notes.map((n) => noteRowHTML(n, { dateLabel: dateLabel(), grip: canReorder() })).join('')}</div>`
         : `<p class="empty">${empty}</p>`}
-      ${notes.length > 1 && canReorder() ? '<span class="hint">Drag the handle to reorder</span>' : ''}
+      ${notes.length > 1 && canReorder() ? '<span class="hint">Drag or tap the handle to reorder</span>' : ''}
     </div>
   </div>`;
 }
@@ -210,8 +244,19 @@ export function bindNotes() {
       if (e.target.closest('.grip') || row.dataset.dragged) { delete row.dataset.dragged; return; }
       openNote(id);
     });
-    row.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openNote(id); } });
+    /* 1.7.0 (BUG-36): Enter and Space work each button as a click (open, tag
+       chip, grip); the row no longer opens the note on keys meant for a chip */
+    row.querySelector('[data-open-note]').addEventListener('keydown', (e) => {
+      if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || !canReorder()) return;
+      e.preventDefault();
+      stepAndFocus(id, e.key === 'ArrowUp' ? -1 : 1, '[data-open-note]');   // 1.7.0 (BUG-39)
+    });
     const grip = row.querySelector('.grip');
-    if (grip) bindReorder(grip, row, { rowSel: '.nrow', enabled: canReorder, onDrop: (beforeId) => reorderNote(id, beforeId) });
+    if (grip) {
+      /* a touch drag that ended off the list sends no click to clear the mark: the next press does */
+      row.addEventListener('pointerdown', () => { delete row.dataset.dragged; });
+      bindReorder(grip, row, { rowSel: '.nrow', enabled: canReorder, onDrop: (overId) => dropNote(id, overId) });   // 1.7.0 (BUG-39)
+      grip.addEventListener('click', () => { if (!row.dataset.dragged) openMoveMenu(grip, id); });
+    }
   });
 }

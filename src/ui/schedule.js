@@ -15,6 +15,7 @@ import {
 import { isNative, reminderPermission, requestReminderPermission } from '../notify.js';
 import { icon } from './icons.js';
 import { toast } from './primitives.js';
+import { appName } from '../legal.js';
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const TABBABLE = 'button:not([disabled]):not([tabindex="-1"]), input:not([disabled]), select:not([disabled])';
@@ -36,7 +37,7 @@ function reminderHint(d, done) {
   switch (reminderPermission()) {
     case 'granted': return isNative() ? `${when}.` : `${when}, while Stack'd is open.`;
     case 'default': return `${when}. Saving asks to allow notifications.`;
-    case 'denied': return "Notifications are blocked for Stack'd. Allow them in settings to get this reminder.";
+    case 'denied': return `Notifications are blocked for ${appName()}. Allow them in settings to get this reminder.`;   // 1.7.0 (BUG-53)
     case 'install': return "Reminders need Stack'd on your Home Screen (iOS 16.4 or later). Tasks in this Safari tab don't move there.";
     case 'file': return "Reminders don't work when index.html is opened from disk. Open Stack'd from the website or a local web server instead (tasks made here don't move there).";
     default: return "This browser can't show reminder notifications.";
@@ -164,6 +165,9 @@ export function openSchedule({ schedule, done = false, onSave, onRemove }) {
   };
   /* capture phase: Esc must close only this dialog, not a sheet beneath it */
   const onKey = (e) => {
+    /* review: a dialog opened over this sheet (out of space) handles its own keys */
+    const at = document.activeElement;
+    if (at && !ov.contains(at) && at.closest?.('.overlay')) return;
     if (e.key === 'Escape') { e.stopPropagation(); close(); return; }
     if (e.key !== 'Tab') return;
     const items = [...sheet.querySelectorAll(TABBABLE)];

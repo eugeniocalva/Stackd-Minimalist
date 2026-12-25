@@ -45,6 +45,19 @@ function authoringOrder(prev, shown) {
 let flushCurrent = null;
 window.addEventListener('pagehide', () => flushCurrent?.());
 
+/* 1.7.0 (BUG-68): the note on screen, until it is left. Back leaves it
+   itself; any other way out (the sidebar, the main menu, a reminder, the ⋯
+   menu) is caught by app.js before the next screen is drawn, and saves and
+   tidies the note as Back does: an emptied note goes, blank items too. */
+let editing = null;
+export function noteLeft() {
+  if (!editing || (UI.screen === 'note' && UI.detailId === editing)) return;
+  const id = editing;
+  editing = null;
+  flushCurrent?.(); flushCurrent = null;
+  finalizeNote(id);
+}
+
 export function noteDetailHTML() {
   const n = noteById(UI.detailId);
   if (!n) { UI.screen = 'notes'; return '<div class="screen"></div>'; }
@@ -78,6 +91,7 @@ export function bindNoteDetail() {
     const d = app.querySelector('[data-dates]'); if (d) d.textContent = datesLine(n);
   };
   flushCurrent = flush;
+  editing = n.id;   // 1.7.0 (BUG-68)
   const set = (patch) => {
     if (patch.checklist !== undefined && patch.checklist !== null) patch = { ...patch, checklist: authoringOrder(n.checklist, patch.checklist) };
     Object.assign(n, patch);
@@ -90,7 +104,7 @@ export function bindNoteDetail() {
 
   /* back: save, tidy, drop an empty note (AC-04.6) */
   app.querySelector('[data-back]').addEventListener('click', () => {
-    flush(); flushCurrent = null;
+    flush(); flushCurrent = null; editing = null;
     UI.detailId = null; UI.screen = 'notes';
     finalizeNote(n.id);
   });

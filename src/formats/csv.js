@@ -4,11 +4,12 @@
    comma, a semicolon (spreadsheets in much of Europe) or a tab. Pure: no
    DOM, no store, so scripts/check-import.mjs runs it under Node. */
 
-function parse(s, sep, maxRows = Infinity) {
+function parse(s, sep, maxRows = Infinity, keep = Infinity) {
   const rows = [];
-  let row = [], cell = '', quoted = false, i = 0;
+  let row = [], cell = '', quoted = false, i = 0, dropped = 0;
   const endCell = () => { row.push(cell); cell = ''; };
-  const endRow = () => { endCell(); if (row.some((c) => c !== '')) rows.push(row); row = []; };
+  /* 1.7.0 (BUG-58): past `keep` rows, a row is counted and let go: a file of millions of short rows held a gigabyte before it was refused */
+  const endRow = () => { endCell(); if (row.some((c) => c !== '')) { if (rows.length < keep) rows.push(row); else dropped++; } row = []; };
   while (i < s.length && rows.length < maxRows) {
     const c = s[i];
     if (quoted) {
@@ -25,6 +26,7 @@ function parse(s, sep, maxRows = Infinity) {
     cell += c; i++;
   }
   if (rows.length < maxRows && (cell !== '' || row.length)) endRow();
+  if (keep !== Infinity) rows.dropped = dropped;
   return rows;
 }
 
@@ -46,11 +48,12 @@ function sniff(s) {
 
 /** text → rows of cells, every cell a string. Rows that are wholly empty
     are dropped. A first line "sep=;", which spreadsheets write, names the
-    separator. */
-export function parseCSV(text) {
+    separator. With keep, only the first `keep` rows are made, and
+    rows.dropped says how many came after them. */
+export function parseCSV(text, { keep = Infinity } = {}) {
   let s = String(text ?? '');
   if (s.charCodeAt(0) === 0xFEFF) s = s.slice(1);
   const named = /^sep=(.)\r?\n/.exec(s);
   if (named) s = s.slice(named[0].length);
-  return parse(s, named ? named[1] : sniff(s));
+  return parse(s, named ? named[1] : sniff(s), Infinity, keep);
 }

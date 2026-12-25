@@ -13,6 +13,7 @@
 import * as account from './account.js';
 import * as secure from './secure.js';
 import { randomHex, pbkdf2Hex } from './webcrypto.js';
+import { appName } from './legal.js';
 
 export const AFTER = [['immediately', 'Immediately'], ['5m', 'After 5 minutes'], ['1h', 'After 1 hour'], ['off', 'Off']];
 const AFTER_MS = { immediately: 0, '5m': 5 * 60_000, '1h': 3600_000 };
@@ -41,9 +42,21 @@ export async function checkVerifier(pin, v) {
 /* ── state ───────────────────────────────────────────────────────────── */
 
 let isLocked = false;
-let reason = null;            // 'pin_required' when another device changed the PIN
+let reason = null;            // 'pin_required' when another device changed the PIN; 'signed_out' (below)
 const listeners = new Set();
 export const locked = () => isLocked;
+
+/* 1.7.0 (BUG-20): signed out by the server while locked. Nothing here can
+   check a PIN any more, so the lock stays, across restarts, until the same
+   account signs in again or the data is removed from this device. */
+export const LOCKOUT_KEY = 'stackd-lockout';
+let lockout = null;           // { userId, email } of the account the lock belongs to
+export const lockedOut = () => lockout;
+function setLockout(v) {
+  lockout = v;
+  if (v) localStorage.setItem(LOCKOUT_KEY, JSON.stringify(v)); else localStorage.removeItem(LOCKOUT_KEY);
+}
+const SIGNED_OUT = 'This device was signed out. Sign in again, or remove the data from this device.';
 export const lockReason = () => reason;
 export function onLockChange(fn) { listeners.add(fn); }
 const emit = () => listeners.forEach((fn) => fn(isLocked));
@@ -82,6 +95,7 @@ async function keepVerifier(pin) {
 
 /** → { ok: true } | { ok: false, code: 'pin_wrong'|'pin_locked'|'wait', left?, waitMs?, message } */
 export async function unlockWithPin(pin) {
+  if (lockout) return { ok: false, code: 'signed_out', message: SIGNED_OUT };   // 1.7.0 (BUG-20)
   const a = account.current(); if (!a) return { ok: true };
   const now = Date.now();
   if (a.offlineWaitUntil > now) return { ok: false, code: 'wait', waitMs: a.offlineWaitUntil - now, message: 'Too many wrong PINs. Wait a moment.' };
@@ -91,7 +105,7 @@ export async function unlockWithPin(pin) {
     return { ok: true };
   } catch (e) {
     if (e.code === 'pin_wrong' || e.code === 'pin_locked') return { ok: false, code: e.code, left: e.left, message: e.message };
-    if (e.code === 'signed_out') return { ok: true };            // the app is signed out now: nothing to unlock
+    if (e.code === 'signed_out') return { ok: false, code: 'signed_out', message: SIGNED_OUT };   // 1.7.0 (BUG-20): the lock stays (init)
     if (reason === 'pin_required') return { ok: false, code: 'wait', waitMs: 0, message: 'Connect to the internet to enter the new PIN.' };
     /* no answer: the device's own check, with its own waits */
     if (await checkVerifier(pin, await verifier())) { unlocked(); return { ok: true }; }
@@ -113,7 +127,7 @@ export async function biometricsAvailable() {
 }
 export async function unlockWithBiometrics() {
   if (!settings().biometrics || !(await biometricsAvailable())) return false;
-  try { await bio().verify({ reason: 'Unlock Stack\'d' }); unlocked(); return true; } catch { return false; }
+  try { await bio().verify({ reason: `Unlock ${appName()}` })   /* 1.7.0 (BUG-53) */; unlocked(); return true; } catch { return false; }
 }
 
 /** Change the timing or the biometrics switch; the caller has asked for the PIN. */
@@ -124,9 +138,24 @@ export function setLock(patch) {
 /* ── wiring ──────────────────────────────────────────────────────────── */
 
 export function init() {
+  /* 1.7.0 (BUG-21): while locked, only the account the lock belongs to signs in here */
+  account.setLockedTo(() => {
+    const a = account.current();
+    return !isLocked ? null : lockout || (a && { userId: a.userId, email: a.email });
+  });
   /* a PIN proved anywhere (sign-in, reset, Change PIN) also opens the app */
-  account.onPinProved((pin) => { keepVerifier(pin).catch(() => {}); if (isLocked) unlocked(); });
-  account.onForget(() => { isLocked = false; reason = null; secure.remove(VERIFIER_KEY); emit(); });
+  account.onPinProved((pin) => { keepVerifier(pin).catch(() => {}); if (isLocked) { setLockout(null); unlocked(); } });
+  account.onForget(({ was } = {}) => {
+    secure.remove(VERIFIER_KEY);
+    /* 1.7.0 (BUG-20): signed out while locked (from another device, Sign out
+       everywhere, a PIN reset, the account deleted): the lock stays */
+    if (isLocked && was) { setLockout({ userId: was.userId, email: was.email }); reason = 'signed_out'; }
+    else { isLocked = false; reason = null; }
+    emit();
+  });
+  try { lockout = JSON.parse(localStorage.getItem(LOCKOUT_KEY)) || null; } catch { lockout = null; }
+  if (lockout && account.current()) setLockout(null);          // signed in again meanwhile
+  if (lockout) { isLocked = true; reason = 'signed_out'; }
   const a = account.current();
   if (a && shouldLock({ after: settings().after, lastActiveAt: a.lastActiveAt, booting: true })) { isLocked = true; }
   let hiddenAt = 0;

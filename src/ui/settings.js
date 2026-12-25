@@ -4,7 +4,7 @@
    leaving the field saves, Esc reverts. */
 
 import {
-  S, UI, PRIORITY_COLORS, THEMES, PROXY_URL, allTags, tagUseCount, tagUseCounts, priorityUseCount, nameTaken,
+  S, UI, PRIORITY_COLORS, THEMES, PROXY_URL, ownTags, labelMergeTarget, tagUseCounts, priorityUseCount, nameTaken,
   setTheme, setDateFormat, addPriority, updatePriority, movePriority, deletePriority,
   addLabel, renameLabel, deleteLabel, setProxyUrl, resetNotices, rerender,
 } from '../store.js';
@@ -16,7 +16,7 @@ import { resolvedTheme } from '../theme.js';
 import { esc, app } from '../util.js';
 import { icon } from './icons.js';
 import { bindScrollShadow } from './board.js';
-import { confirmDialog, openMenu } from './primitives.js';
+import { confirmDialog, openMenu, focusKey, refocus } from './primitives.js';
 import { PRIVACY_URL } from '../legal.js';
 import { dataSectionHTML, bindDataSection, settingsPageHTML, bindSettingsPage } from './data.js';
 import { accountSectionHTML, bindAccountSection } from './account.js';
@@ -28,7 +28,9 @@ const THEME_LABEL = { light: 'Light', dark: 'Dark', system: 'System' };
 const THEME_ICON = { light: 'sun', dark: 'moon', system: 'monitor' };
 const COLOR_NAME = { red: 'Red', amber: 'Amber', green: 'Green', blue: 'Blue', violet: 'Violet', gray: 'Gray' };
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-const sameTag = (a, b) => a.toLowerCase() === b.toLowerCase();
+/** "2 tasks and 3 notes", "1 note": where a label is used (1.7.0, BUG-70). */
+export const labelUseText = ({ tasks, notes }) =>
+  [tasks ? plural(tasks, 'task') : '', notes ? plural(notes, 'note') : ''].filter(Boolean).join(' and ');
 
 /** section: 'account' | 'appearance' | 'dates' | 'priorities' | 'labels' | 'plan' | 'ai' | 'data' | 'automations' */
 export function openSettings(section) {
@@ -88,7 +90,7 @@ const addRowHTML = (attr, label) => `
 export function settingsHTML() {
   const page = settingsPageHTML();   // Backup or Remembered imports, drawn in place of Settings
   if (page) return page;
-  const labels = allTags().sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+  const labels = ownTags().sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));   // 1.7.0 (BUG-35, review)
   const n = S.priorities.length;
   return `
   <div class="screen settings-screen">
@@ -217,13 +219,21 @@ export function settingsHTML() {
 function bindName(input, save) {
   const original = input.value;
   input.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') input.blur();
+    /* review: the Enter ends here, so a Merge question it opens is not answered by its keypress */
+    if (e.key === 'Enter') { e.preventDefault(); input.blur(); }
     else if (e.key === 'Escape') { input.value = original; input.blur(); }
   });
   input.addEventListener('change', () => {
     const v = input.value.trim();
     if (!v || v === original) { input.value = original; return; }
-    save(v);
+    /* 1.7.0 (BUG-56, review): saved once the blur is over, so the redraw finds the control Tab moved
+       to; after Enter (nothing focused) the field itself is focused again */
+    const key = focusKey(input);
+    setTimeout(() => {
+      save(v);
+      const at = document.activeElement;
+      if (!at || at === document.body) refocus(key);
+    }, 0);
   });
 }
 
@@ -281,15 +291,17 @@ export function bindSettings() {
   app.querySelectorAll('[data-label]').forEach((row) => {
     const name = row.dataset.label;
     bindName(row.querySelector('[data-name]'), async (next) => {
-      const target = allTags().find((x) => sameTag(x, next) && !sameTag(x, name));
-      if (target && !await confirmDialog(`Merge #${name} into #${target}?`, `Every task with #${name} gets #${target} instead.`, { confirmLabel: 'Merge' })) {
+      /* 1.7.0 (BUG-70): "#Work" is read as the store saves it, "Work", so the
+         Merge question is asked; labels are on notes too */
+      const target = labelMergeTarget(name, next);
+      if (target && !await confirmDialog(`Merge #${name} into #${target}?`, `Every task and note with #${name} gets #${target} instead.`, { confirmLabel: 'Merge' })) {
         rerender(); return;
       }
       renameLabel(name, target || next);
     });
     row.querySelector('[data-delete]').addEventListener('click', async () => {
-      const used = tagUseCount(name);
-      if (used && !await confirmDialog(`Delete #${name}?`, `It is removed from ${plural(used, 'task')}.`, { confirmLabel: 'Delete', danger: true })) return;
+      const use = tagUseCounts(name);   // 1.7.0 (BUG-70): tasks and notes counted apart
+      if (use.tasks + use.notes && !await confirmDialog(`Delete #${name}?`, `It is removed from ${labelUseText(use)}.`, { confirmLabel: 'Delete', danger: true })) return;
       deleteLabel(name);
     });
   });

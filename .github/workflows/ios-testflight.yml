@@ -291,6 +291,15 @@ jobs:
           /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes array" "$PLIST"
           /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes:0 string audio" "$PLIST"
 
+      # The name under the icon (PRD 1.7.0 decision 96): Minimalist, so it is not
+      # taken for Stack'd Finance or the other Stack'd apps. capacitor.config.json
+      # says so too; set here as well so the generated project cannot differ.
+      - name: Name under the icon
+        run: |
+          PLIST=ios/App/App/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName Minimalist" "$PLIST" 2>/dev/null \
+            || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string Minimalist" "$PLIST"
+
       # The launch page is black, so the clock starts white (Finance's L5);
       # src/launch.js gives it back to the phone when the launch screen fades.
       - name: White clock on the launch screen
@@ -355,6 +364,9 @@ jobs:
           speech="$(/usr/libexec/PlistBuddy -c 'Print NSSpeechRecognitionUsageDescription' "$APP/Info.plist" 2>/dev/null || echo absent)"
           echo "NSSpeechRecognitionUsageDescription: $speech"
           [ "$speech" != "absent" ] || { echo "::error::NSSpeechRecognitionUsageDescription is missing - iOS would crash on the first voice add"; exit 1; }
+          shown="$(/usr/libexec/PlistBuddy -c 'Print CFBundleDisplayName' "$APP/Info.plist" 2>/dev/null || echo absent)"
+          echo "CFBundleDisplayName: $shown"
+          [ "$shown" = "Minimalist" ] || { echo "::error::the name under the icon is '$shown', not Minimalist"; exit 1; }
           bar="$(/usr/libexec/PlistBuddy -c 'Print UIStatusBarStyle' "$APP/Info.plist" 2>/dev/null || echo absent)"
           echo "UIStatusBarStyle: $bar"
           [ "$bar" = "UIStatusBarStyleLightContent" ] || { echo "::error::UIStatusBarStyle is not UIStatusBarStyleLightContent - the clock would be dark on the black launch screen"; exit 1; }

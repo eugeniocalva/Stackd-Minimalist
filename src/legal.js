@@ -13,8 +13,14 @@ export const DELETION_URL = `${APP_ORIGIN}/account-deletion.html`;
 /* The effective dates printed on the two pages. An account stores the
    versions it accepted (AC-02.8); scripts/check-origins.mjs fails when a
    page's date and its constant drift apart. */
-export const TERMS_VERSION = '2026-11-16';
-export const PRIVACY_VERSION = '2026-11-16';
+export const TERMS_VERSION = '2026-12-24';     // 1.7.0 (BUG-57): the store's age range
+export const PRIVACY_VERSION = '2026-12-24';   // 1.7.0 (BUG-57): adding by voice and the store's age range
+
+/** The app's name where the phone shows it: "Minimalist" under the icon and
+    in the iPhone's Settings and Screen Time (PRD 1.7.0, decision 96);
+    Stack'd on the web. For text that sends the person to one of those
+    places, such as permission help. 1.7.0 (BUG-53) */
+export const appName = () => (globalThis.Capacitor?.isNativePlatform?.() ? 'Minimalist' : "Stack'd");
 
 /** True on the address the web app moved away from (GitHub Pages). There
     the shell shows the move banner and offers no account (AC-12.2). */

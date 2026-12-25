@@ -107,6 +107,11 @@ assert.ok(wf.includes("--splashBackgroundColor '#000000'") && wf.includes("--spl
 assert.ok(wf.includes('node scripts/ios/app-icon.mjs'), 'the build adds the Dark and Tinted icons');
 assert.ok(wf.includes('Add :UIStatusBarStyle string UIStatusBarStyleLightContent') && wf.includes('CapacitorSplashScreen') && wf.includes('CapacitorStatusBar'));
 assert.ok(existsSync(path('scripts/ios/app-icon.mjs')));
+/* the name under the icon: Minimalist on the iPhone and on a home screen (decision 96) */
+assert.equal(cap.appName, 'Minimalist', 'capacitor.config.json names the app Minimalist');
+assert.equal(JSON.parse(read('manifest.webmanifest')).short_name, 'Minimalist', 'the web app’s home-screen name');
+assert.ok(html.includes('<meta name="apple-mobile-web-app-title" content="Minimalist">'), 'the name Safari gives a home-screen icon');
+assert.ok(wf.includes('Set :CFBundleDisplayName Minimalist') && wf.includes('[ "$shown" = "Minimalist" ]'), 'the TestFlight build sets and checks the name');
 const shell = read('src/ui/shell.js');
 assert.equal(shell.split("markSVG({ height: 12, className: 'brand-mark' })").length - 1, 2, 'the mark beside STACK\u2019D, in onboarding and the sidebar (decision 93)');
 assert.ok(!shell.includes('<div class="brand-mark"></div>'), 'no red square left');

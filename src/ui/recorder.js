@@ -13,12 +13,13 @@ import {
 } from '../store.js';
 import { fmtDuration } from '../dates.js';
 import * as media from '../media.js';
-import { esc } from '../util.js';
+import { esc, uid } from '../util.js';
 import { icon } from './icons.js';
 import { confirmDialog, toast } from './primitives.js';
 import { buzz } from '../haptics.js';
+import { appName } from '../legal.js';
 import { transcribe, cancelUpload, uploadProgress, isOnline } from '../ai.js';
-import { aiButtonState, openPlanRequired, stopForPlan } from './paywall.js';
+import { aiButtonState, stopForPlan } from './paywall.js';
 
 const TIMESLICE_MS = 5000;
 const BITRATE = 48_000;                      // mono speech: 30 min ≈ 11 MB
@@ -47,7 +48,10 @@ export const recordingMeetingId = () => session?.meetingId || null;
 
 async function startRecording(m) {
   if (session || !canRecord()) return;
-  const key = media.keyFor(m.id);
+  /* 1.7.0 (BUG-31): a new key for every take; the old recording is removed
+     only once this one is saved (replaceRecording), so an empty or crashed
+     take leaves it as it was */
+  const key = media.keyFor(m.id, uid());
   let stream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, channelCount: 1 } });
@@ -70,7 +74,7 @@ async function startRecording(m) {
     await media.begin(key, { meetingId: m.id, mimeType: rec.mimeType || mimeType || 'audio/webm' });
   } catch (e) {
     stream.getTracks().forEach((t) => t.stop());
-    svc?.stop?.().catch?.(() => {});
+    // 1.7.0 (BUG-87): a leftover of the Android service (svc) threw here, so this message never showed
     toast("Recordings can't be saved on this device right now.");
     return;
   }
@@ -160,7 +164,7 @@ function sourceHTML(m) {
     <button type="button" class="mic-btn" data-record aria-label="Record" aria-pressed="false">${icon('mic', 30)}</button>
     <span class="source-label">Record</span>
     <span class="hint" data-space></span>
-    ${denied ? `<div class="notice"><span>Microphone access was refused. ${globalThis.Capacitor?.isNativePlatform?.() ? 'Allow the microphone for Stack’d in the phone’s Settings, then try again.' : 'Allow the microphone for this site in the browser’s address bar, then try again.'}</span></div>` : ''}`
+    ${denied ? `<div class="notice"><span>Microphone access was refused. ${globalThis.Capacitor?.isNativePlatform?.() ? `Allow the microphone for ${appName()} in the phone’s Settings, then try again.` : 'Allow the microphone for this site in the browser’s address bar, then try again.'}</span></div>` : ''}`
     : '<span class="hint">Recording is not available here; paste or attach a transcript instead.</span>'}
     <div class="source-alt">
       <button type="button" class="btn btn-secondary" data-paste>${icon('clipboard', 18)}Paste transcript</button>
@@ -208,7 +212,7 @@ function transcribeHTML(m) {
   const state = aiButtonState('transcribe');
   const planErr = err && (err.code === 'plan_required' || err.code === 'allowance_exhausted');
   const mins = Math.ceil(m.recording.durationMs / 60000);
-  const hint = state.locked ? state.hint : state.hint ? `uses ${mins} min of ${state.hint.replace(' of audio left', ' left')}` : '';
+  const hint = state.locked || state.usedUp ? state.hint : state.hint ? `uses ${mins} min of ${state.hint.replace(' of audio left', ' left')}` : '';   // 1.7.0 (BUG-76)
   return `
   <div class="cta" data-cta="transcribe">
     ${err && !planErr ? `<div class="notice"><span>${esc(err.message)}</span></div>` : ''}
@@ -354,7 +358,8 @@ async function bindSaved(root, m) {
     a.currentTime = +scrub.value; pos.textContent = fmtDuration(a.currentTime * 1000);
   });
   root.querySelector('[data-transcribe]')?.addEventListener('click', async (e) => {
-    if (e.currentTarget.dataset.locked) { openPlanRequired({ step: 'transcribe' }); return; }
+    /* 1.7.0 (BUG-46): drawn locked from an old Free answer: the server is asked again before the plan sheet */
+    if (e.currentTarget.dataset.locked && await stopForPlan('transcribe')) return;
     if (!S.ai.disclosed) {
       const ok = await confirmDialog('Before the first transcript', 'The recording is sent to our server and to a speech-to-text provider to make the transcript. Nothing is kept there after the result comes back, and nothing is sent until you press this button.', { confirmLabel: 'Continue' });
       if (!ok) return;
@@ -372,6 +377,7 @@ async function bindSaved(root, m) {
   root.querySelector('[data-cancel-upload]')?.addEventListener('click', () => { if (cancelUpload(m.id)) toast('Upload cancelled'); });
   root.querySelector('[data-rerecord]').addEventListener('click', () => { if (m.jobs?.transcribe) { toast('Wait for the transcription to finish'); return; } record(m); });
   root.querySelector('[data-delete-rec]').addEventListener('click', async () => {
+    if (meetingById(m.id)?.jobs?.transcribe) { toast('Wait for the transcription to finish'); return; }   // 1.7.0 (BUG-50)
     const ok = await confirmDialog('Delete the recording?', `Frees ${media.fmtBytes(r.sizeBytes)}. ${m.transcript ? 'The transcript and minutes stay.' : ''}`, { confirmLabel: 'Delete', danger: true });
     if (!ok) return;
     stopPlayback();

@@ -34,6 +34,11 @@ export function deleteWithUndo(id) {
 export function restoreWithToast(id) {
   const r = restoreTask(id);
   if (!r) return;
+  /* 1.7.0 (BUG-69): back on its own board, which is archived: it shows again with the board */
+  if (r.boardArchived) {
+    toast(`Restored to ${where(r.listId, r.lane)}. The board is archived.`, { action: { label: 'Restore board', onClick: () => restoreBoardWithToast(r.listId) } });
+    return;
+  }
   toast(r.fellBack ? `Board no longer exists — restored to ${where(r.listId, r.lane)}` : `Restored to ${where(r.listId, r.lane)}`);
 }
 

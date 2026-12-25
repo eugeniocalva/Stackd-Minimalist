@@ -137,12 +137,14 @@ const noise = (name) => name === 'xmlns' || name.startsWith('xmlns:') || name.st
       each <label>, <subtasks> around a single <subtask>, and a root around
       one task, so a file with one task reads like a file with many;
     - a record written as pairs, <field name="title">…</field>, is read as
-      { title: … }.
+      { title: … }, when name is each child's only attribute.
 
     Records inherit nothing, so an element called "constructor" is a field
     like any other. Text beside child elements is dropped. */
 export function toValue(root) {
   const own = (node) => Object.keys(node.attrs).filter((k) => !noise(k));
+  /* 1.7.0 (BUG-34): elements named like a task are records even with a name and a text */
+  const RECORD_TAGS = new Set(['task', 'todo', 'item', 'card', 'issue', 'ticket', 'note', 'event', 'record', 'row', 'entry', 'story']);
   const value = (node, isRoot) => {
     const a = isRoot ? [] : own(node);          // what a root says about itself is about the file
     const kids = node.kids;
@@ -155,14 +157,23 @@ export function toValue(root) {
       return o;
     }
     const first = kids[0].name;
+    /* 1.7.0 (BUG-34): a pair is a child with a name and either its text (<field name="title"
+       type="string">A</field>), a value attribute (<property name="x" value="y"/>), or nothing
+       else. A child with other attributes and no text is a record: <task name="…" due="…"/> */
+    const pairLike = (k) => {
+      if (k.kids.length || typeof k.attrs.name !== 'string' || !k.attrs.name.trim()) return false;
+      if (RECORD_TAGS.has(localName(k.name).toLowerCase())) return false;   // <task name="Buy milk">The organic one</task> is a task
+      const n = own(k).length;
+      return !!k.text.trim() || n === 1 || (n === 2 && typeof k.attrs.value === 'string');
+    };
     let same = true, pairs = true;
     for (const k of kids) {
       if (k.name !== first) same = false;
-      if (k.kids.length || typeof k.attrs.name !== 'string' || !k.attrs.name.trim()) pairs = false;
+      if (!pairLike(k)) pairs = false;
     }
     if (same && pairs && !a.length) {
       const o = Object.create(null);
-      for (const k of kids) { const key = k.attrs.name.trim().slice(0, 200); if (!(key in o)) o[key] = k.text.trim(); }
+      for (const k of kids) { const key = k.attrs.name.trim().slice(0, 200); if (!(key in o)) o[key] = k.text.trim() || (k.attrs.value ?? '').trim(); }
       return o;
     }
     if (same && !a.length && (kids.length > 1 || kids[0].kids.length > 0 || own(kids[0]).length > 0)) {

@@ -89,7 +89,7 @@ function toBoard(m, a) {
       initial: { title: a.title, due: a.due, priority: a.priority },
       fixedList: listId, lane, submitLabel: 'Save',
       onSaved: (draft) => {
-        const t = addActionToBoard(m.id, a.id, draft);
+        const t = addActionToBoard(m.id, a.id, draft, a);   // 1.7.0 (BUG-49): the card, in case Regenerate replaced it meanwhile
         if (t) toast(`Added to ${where(t)}`, { action: { label: 'Open', onClick: () => { S.currentList = t.listId; commit(); openDetail(t.id); } } });
       },
     }),

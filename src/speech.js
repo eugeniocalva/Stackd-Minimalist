@@ -20,6 +20,8 @@
    applies. A tap stops at once. No audio and no words are kept by this
    module after onEnd. */
 
+import { appName } from './legal.js';   // no imports of its own: this module still loads anywhere
+
 export const LANG = 'en-US';
 export const PAUSE_MS = 1500;
 export const FIRST_WORD_MS = 5000;
@@ -187,7 +189,7 @@ const codeOf = (msg = '') => (/permission|denied/i.test(msg) ? 'denied' : /on-de
 /** A code from any engine → what the panel says. */
 export function messageFor(code) {
   const c = String(code || '');
-  if (/denied|not-allowed|service-not-allowed|PERMISSION/i.test(c)) return 'Speech or the microphone is not allowed for Stack\'d.';
+  if (/denied|not-allowed|service-not-allowed|PERMISSION/i.test(c)) return `Speech or the microphone is not allowed for ${appName()}.`;   // 1.7.0 (BUG-53): the name the iPhone's Settings shows
   if (/ON_DEVICE|UNSUPPORTED_LOCALE|language-not-supported|unavailable|not_local|none/i.test(c)) return 'This device cannot recognise English speech without the internet.';
   if (/audio-capture|AUDIO/i.test(c)) return 'The microphone could not be used. Is another app using it?';
   if (/network/i.test(c)) return 'Speech recognition tried to go online and was stopped.';

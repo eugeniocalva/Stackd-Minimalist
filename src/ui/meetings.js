@@ -106,7 +106,7 @@ export function meetingsHTML() {
     </header>
     <div class="scroll-area">
       ${meetings.length
-        ? `<div class="card list-card" role="list">${meetings.map(meetingRowHTML).join('')}</div>`
+        ? `<div class="card list-card">${meetings.map(meetingRowHTML).join('')}</div>`   /* 1.7.0 (BUG-36): rows are buttons, not list items, so no list role */
         : `<p class="empty">${empty}</p>`}
     </div>
   </div>`;

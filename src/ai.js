@@ -18,10 +18,13 @@ import { setTranscript } from './store.js';
 import { authHeaders, signedOut } from './net.js';
 
 export const STEPS = ['transcribe', 'summarise'];
+/* 1.7.0 (BUG-48): above the server's own deadline for a summary
+   (proxy/src/summarise.js DEADLINE_MS), so the app never gives up first */
 export const REQUEST_TIMEOUT_MS = 150_000;
 export const ALLOWANCE_TTL_MS = 10 * 60 * 1000;
 export const POLL_MS = 4000;
-export const JOB_TTL_MS = 2 * 3600 * 1000;
+/* 1.7.0 (BUG-30): as long as the server keeps a transcription job (proxy/src/jobs.js) */
+export const JOB_TTL_MS = 24 * 3600 * 1000;
 
 /** What the app says for each code (the proxy's own message wins when it has one). */
 export const MESSAGES = {
@@ -41,8 +44,13 @@ export const MESSAGES = {
   bad_request: 'Something went wrong with the request. Try again.',
   misconfigured: 'The service is not set up yet.',
   not_implemented: 'This step arrives in a later build.',
+  job_gone: 'This transcription expired on the server. Try again.',                    // 1.7.0 (BUG-30)
+  signed_out: 'This device was signed out. Sign in again to use the AI steps.',      // 1.7.0 (BUG-76)
 };
-const CLIENT_WORDING = new Set(['plan_required']);   // codes whose wording the app owns for now
+/* codes whose wording the app owns; for the others the proxy's message wins.
+   1.7.0 (BUG-76): the server's text for these is technical ("Unknown app.",
+   "Origin not allowed.", a provider's reason), so the app says it its way */
+const CLIENT_WORDING = new Set(['plan_required', 'unauthorized', 'bad_request', 'provider_unavailable', 'misconfigured', 'signed_out']);
 
 export const isOnline = () => globalThis.navigator?.onLine !== false;
 /* Opened from disk (file://): the browser sends no usable origin, so the
@@ -102,6 +110,7 @@ async function call(path, { method = 'GET', body, signal } = {}) {
     const err = new Error(data?.message || `The service answered ${res.status}.`);
     err.code = data?.code || (res.status === 401 ? 'unauthorized' : 'provider_unavailable');
     err.resetsAt = data?.resetsAt ?? null;
+    err.status = res.status;                                // 1.7.0 (BUG-30): a 404 on a job means the server no longer has it
     if (err.code === 'signed_out') signedOut();
     throw err;
   }
@@ -123,7 +132,8 @@ export function reduce(m, ev) {
     case 'done': return { jobs: { ...jobs, [ev.step]: null }, lastError: null };
     case 'error': return { jobs: { ...jobs, [ev.step]: null }, lastError: { step: ev.step, code: ev.code, message: ev.message, at: ev.at, ...(ev.resetsAt ? { resetsAt: ev.resetsAt } : {}) } };
     case 'resume': {
-      const resumable = (s) => s === 'transcribe' && jobs[s]?.phase === 'wait' && /^job_/.test(jobs[s].id || '') && ev.at - (jobs[s].startedAt || 0) < JOB_TTL_MS;
+      /* 1.7.0 (BUG-30): a job with a server id is asked about however old it is; the server says when it is gone */
+      const resumable = (s) => s === 'transcribe' && jobs[s]?.phase === 'wait' && /^job_/.test(jobs[s].id || '');
       const lost = STEPS.filter((s) => jobs[s] && !ev.inflight.includes(s) && !resumable(s));
       if (!lost.length) return null;
       const next = { ...jobs };
@@ -162,6 +172,7 @@ export async function summarise(meetingId) {
   apply(meetingId, reduce(m, { type: 'start', step: 'summarise', id: uid(), at: now }));
   try {
     const t = m.transcript;
+    const sent = { createdAt: t.createdAt, updatedAt: t.updatedAt };   // 1.7.0 (BUG-47): the version the minutes are made from
     const data = await call('/v1/summarise', {
       method: 'POST',
       signal: ac.signal,
@@ -174,8 +185,11 @@ export async function summarise(meetingId) {
     settle();                                   // before the render, so isRunning() is already false
     const cur = meetingById(meetingId);
     if (!cur) return;
+    /* 1.7.0 (BUG-47): minutes are stamped with the transcript version sent, so a
+       transcript edited or replaced meanwhile shows "Transcript edited since". A
+       replaced one keeps them too: the summary is paid for (review) */
     apply(meetingId, reduce(cur, { type: 'done', step: 'summarise' }));
-    setMinutes(meetingId, data.minutes, data.actions);
+    setMinutes(meetingId, data.minutes, data.actions, { transcriptUpdatedAt: sent.updatedAt });
   } catch (e) {
     settle();
     const cur = meetingById(meetingId);
@@ -265,25 +279,31 @@ async function pollTranscription(meetingId, jobId) {
     for (;;) {
       const m = meetingById(meetingId);
       if (!m || !m.jobs?.transcribe || m.jobs.transcribe.id !== jobId) return;      // cleared meanwhile (deleted, re-recorded)
-      if (Date.now() - (m.jobs.transcribe.startedAt || 0) > JOB_TTL_MS) { apply(meetingId, reduce(m, { type: 'error', step: 'transcribe', code: 'timeout', message: MESSAGES.timeout, at: Date.now() })); return; }
       let data;
       try { data = await call(`/v1/transcribe/${encodeURIComponent(jobId)}`); }
       catch (e) {
-        if (e?.code && e.code !== 'provider_unavailable' && e.code !== 'offline') {   // a definite answer: the proxy says the job failed
-          const { code, message, resetsAt } = errorFor(e);
+        const gone = e?.status === 404;                                                // 1.7.0 (BUG-30): the server no longer has the job
+        const failed = e?.state === 'error';   // 1.7.0 (BUG-30, review): the job itself failed at the provider: final, not a glitch
+        if (gone || failed || (e?.code && e.code !== 'provider_unavailable' && e.code !== 'offline')) {   // a definite answer: the proxy says the job failed
+          const { code, message, resetsAt } = errorFor(gone ? { code: 'job_gone' } : e);
           apply(meetingId, reduce(m, { type: 'error', step: 'transcribe', code, message, resetsAt, at: Date.now() }));
           onPlanError?.(code, { step: 'transcribe', resetsAt });
           return;
         }
-        await sleep(POLL_MS * 2); continue;                                            // transient: keep waiting
+        /* 1.7.0 (BUG-30, review): a day of glitches ends the wait too */
+        if (Date.now() - (m.jobs.transcribe.startedAt || 0) > JOB_TTL_MS) { apply(meetingId, reduce(m, { type: 'error', step: 'transcribe', code: 'timeout', message: MESSAGES.timeout, at: Date.now() })); return; }
+        await sleep(POLL_MS * 2); continue;                                           // transient: keep waiting
       }
       if (data.state === 'done') {
         const cur = meetingById(meetingId); if (!cur) return;
         apply(meetingId, reduce(cur, { type: 'done', step: 'transcribe' }));
+        /* 1.7.0 (BUG-29): kept whatever the meeting's status (archived and deleted ones keep everything) */
         setTranscript(meetingId, { source: 'recording', segments: data.transcript.segments, speakers: data.transcript.speakers });
-        onTranscribed?.(meetingId);
+        if (cur.status === 'active') onTranscribed?.(meetingId);                     // the "delete the recording?" toast is for an open meeting
         return;
       }
+      /* 1.7.0 (BUG-30): the app's clock gives up only on a job the server still calls unfinished a day after it started */
+      if (Date.now() - (m.jobs.transcribe.startedAt || 0) > JOB_TTL_MS) { apply(meetingId, reduce(m, { type: 'error', step: 'transcribe', code: 'timeout', message: MESSAGES.timeout, at: Date.now() })); return; }
       await sleep(POLL_MS);
     }
   } finally {

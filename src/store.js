@@ -138,12 +138,18 @@ function read(key) {
    without a word (testing report BUG-18): the change stays in memory, and
    the hook says once that it could not be saved. */
 let saveFailed = () => {};
-let saveBroken = false;
+let saidAt = 0;
+/* 1.7.0 (BUG-32): said again while saving keeps failing, at most every 5 minutes, never at every change */
+const SAY_AGAIN_MS = 5 * 60000;
 export function setSaveFailed(fn) { saveFailed = fn; }
 const write = () => localStorage.setItem(STORE_KEY, JSON.stringify(S));   // throws when storage refuses
 export function save() {
-  try { write(); saveBroken = false; }
-  catch (e) { if (!saveBroken) { saveBroken = true; saveFailed(e); } }
+  try { write(); }
+  catch (e) {
+    /* review: at most every 5 minutes, even when a save worked in between (near the limit some do) */
+    if (Date.now() - saidAt < SAY_AGAIN_MS) return;
+    saidAt = Date.now(); saveFailed(e);
+  }
 }
 
 let renderer = () => {};
@@ -213,7 +219,7 @@ function withSettings(state) {
     audioSecondsLeft: 0, audioSecondsTotal: 0, summariesLeft: 0, summariesTotal: 0, checkedAt: 0,
     ...(state.plan || {}),
   };
-  if (!PLAN_TIERS.includes(state.plan.tier)) state.plan.tier = 'free';
+  if (!PLAN_TIERS.includes(state.plan.tier) && state.plan.tier !== 'tester') state.plan.tier = 'free';   // 1.7.0 (BUG-46): a tester stays one across launches
   if (!isDateFormat(state.dateFormat)) state.dateFormat = defaultDateFormat();
   setDefaultDateFormat(state.dateFormat);   // every date the app writes follows it
   return state;
@@ -380,7 +386,12 @@ export const allTags = () => normalizeTags([...S.labels, ...tagged().flatMap((x)
 
 const sameTag = (a, b) => a.toLowerCase() === b.toLowerCase();
 /** Non-deleted tasks and notes carrying the tag (case-insensitive). */
-export const tagUseCount = (name) => tagged().filter((x) => x.tags.some((t) => sameTag(t, name))).length;
+export const tagUseCount = (name) => tagged().filter((x) => own(x) && x.tags.some((t) => sameTag(t, name))).length;
+/* 1.7.0 (BUG-35): my priority levels and labels are mine: cards on a board
+   shared with me keep theirs, are not counted and are not changed (AC-12.10) */
+const own = (x) => !listById(x.listId)?.share;
+/** 1.7.0 (BUG-35, review): the labels Settings lists: mine, not those only cards on a shared board carry */
+export const ownTags = () => normalizeTags([...S.labels, ...tagged().filter(own).flatMap((x) => x.tags)]);
 
 /* — notes — */
 
@@ -449,14 +460,15 @@ export const actionCounts = (m) => ({
 /** The transcript changed after the minutes were made (AC-07.5). */
 export const minutesStale = (m) => !!(m.minutes && m.transcript && m.transcript.updatedAt > m.minutes.transcriptUpdatedAt);
 /** Nothing in it and no title of its own: dropped silently on back (AC-03.5). */
-export const meetingIsEmpty = (m) => !m.recording && !m.transcript && !m.title.trim();
+export const meetingIsEmpty = (m) => !m.recording && !m.transcript && !m.title.trim()
+  && !m.jobs?.transcribe && !m.jobs?.summarise;   // 1.7.0 (BUG-50): a job still running counts as content
 
 /** Tasks + notes + meetings in a folder (sidebar and Boards-menu counts). */
 export const folderCount = (status) => folderTasks(status).length + folderNotes(status).length + folderMeetings(status).length + folderBoards(status).length;
 
 /** Label usage split by kind, for Settings › Labels. */
 export const tagUseCounts = (name) => ({
-  tasks: S.tasks.filter((t) => !isGone(t) && t.tags.some((x) => sameTag(x, name))).length,
+  tasks: S.tasks.filter((t) => !isGone(t) && own(t) && t.tags.some((x) => sameTag(x, name))).length,   // 1.7.0 (BUG-35)
   notes: S.notes.filter((n) => n.status !== 'deleted' && n.tags.some((x) => sameTag(x, name))).length,
 });
 
@@ -465,7 +477,7 @@ export const priorityById = (id) => S.priorities.find((p) => p.id === id);
 export const priorityIdByName = (name) => S.priorities.find((p) => p.name.toLowerCase() === String(name ?? '').trim().toLowerCase())?.id || 'none';
 export const priorityName = (id) => priorityById(id)?.name || 'None';
 export const priorityUseCount = (id) =>
-  S.tasks.filter((t) => !isGone(t) && t.priority === id).length;
+  S.tasks.filter((t) => !isGone(t) && own(t) && t.priority === id).length;   // 1.7.0 (BUG-35)
 
 /** Manual: by order. Field sorts: by the field in S.sort's direction, ties by order. */
 export function sortedTasks(listId) {
@@ -520,7 +532,15 @@ export function reorderTask(id, beforeId) {
   const ordered = sortedTasks(taskById(id).listId).filter((t) => t.id !== id);
   const idx = ordered.findIndex((t) => t.id === beforeId);
   ordered.splice(idx === -1 ? ordered.length : idx, 0, taskById(id));
-  ordered.forEach((t, i) => { t.order = i; });
+  /* 1.7.0 (BUG-40): only the moved card changes, to a value between its
+     neighbours among the cards it sorts with (open or done); renumbering
+     every card sent them all again, over a teammate's newer change. The
+     board is renumbered only when there is no room left between the two. */
+  const t = taskById(id), group = ordered.filter((x) => x.done === t.done), k = group.indexOf(t);
+  const prev = group[k - 1], next = group[k + 1];
+  const order = !prev && !next ? t.order : !prev ? next.order - 1 : !next ? prev.order + 1 : (prev.order + next.order) / 2;
+  if ((!prev || order > prev.order) && (!next || order < next.order)) t.order = order;
+  else ordered.forEach((x, i) => { x.order = i; });
   commit();
 }
 
@@ -530,6 +550,7 @@ export function moveToLane(id, lane) {
   if (lane === DONE_LANE && t.recur !== 'none' && t.due) { rollForward(id); return; }
   const wasDone = t.done;
   if (lane === DONE_LANE) rememberOrigin(t); else doneOrigin.delete(t.id);
+  if (t.lane !== lane) t.order = nextOrder();   // 1.7.0 (BUG-72): the end of the lane it is dropped in, as the Move sheet does
   t.lane = lane;
   t.done = lane === 'done';
   if (wasDone && !t.done) armReminder(t);
@@ -719,6 +740,18 @@ const touchMeeting = (m) => { m.updatedAt = Date.now(); };
 const leaveMeeting = (id) => { if (UI.screen === 'meeting' && UI.detailId === id) { UI.detailId = null; UI.screen = 'meetings'; } };
 
 /** The + on the Meetings screen: a blank meeting, opened at once. */
+/** 1.7.0 (BUG-31, review): a "Record again" take cut off by a crash, for a
+    meeting that kept its old recording, is kept as a meeting of its own
+    (AC-04.4: what was captured is kept) instead of being thrown away. */
+export function recoverTake(fromId, rec) {
+  const from = meetingById(fromId);
+  const m = blankMeeting({ title: `${from ? meetingTitle(from) : defaultMeetingTitle(rec.recordedAt)} · recovered take` });
+  m.recording = { key: rec.key, mimeType: rec.mimeType, durationMs: rec.durationMs, sizeBytes: rec.sizeBytes, recordedAt: rec.recordedAt };
+  S.meetings.push(m);
+  commit();
+  return m;
+}
+
 export function newMeeting() {
   const m = blankMeeting();
   S.meetings.push(m);
@@ -746,7 +779,7 @@ export function finalizeMeeting(id) {
 /** A transcript from any source replaces the old one; the minutes and the
     proposed actions go with it, added actions keep their tasks (AC-04.9). */
 export function setTranscript(id, { source, fileName = null, segments, speakers }) {
-  const m = meetingById(id); if (!m || m.status !== 'active') return;
+  const m = meetingById(id); if (!m) return;   // 1.7.0 (BUG-29): any status: a transcription that lands after Archive or Delete is kept
   const now = Date.now();
   m.transcript = {
     source, fileName,
@@ -775,26 +808,47 @@ export function renameSpeaker(id, label, name) {
 
 /** The proxy's answer to Summarise (AC-07.1): the minutes, stamped with the
     transcript version they were made from, and the proposed actions, which
-    replace the previous proposed ones (added and dismissed ones stay). */
-export function setMinutes(id, minutes, actions = []) {
+    replace the previous proposed ones (added and dismissed ones stay).
+    transcriptUpdatedAt: the transcript version sent (default: the current one). */
+export function setMinutes(id, minutes, actions = [], { transcriptUpdatedAt = null } = {}) {
   const m = meetingById(id); if (!m || !m.transcript) return;
   const now = Date.now();
   m.minutes = {
     summary: String(minutes?.summary ?? '').trim(),
     decisions: (minutes?.decisions || []).map((x) => String(x).trim()).filter(Boolean),
     openQuestions: (minutes?.openQuestions || []).map((x) => String(x).trim()).filter(Boolean),
-    generatedAt: now, transcriptUpdatedAt: m.transcript.updatedAt,
+    generatedAt: now, transcriptUpdatedAt: transcriptUpdatedAt ?? m.transcript.updatedAt,   // 1.7.0 (BUG-47)
   };
+  const kept = m.actions.filter((a) => a.status !== 'proposed');
+  const before = m.actions.filter((a) => a.status === 'proposed');
+  const taken = new Set();
   m.actions = [
-    ...m.actions.filter((a) => a.status !== 'proposed'),
+    ...kept,
     ...actions.map((a) => ({
       id: uid(), title: String(a.title ?? '').trim(), due: a.due || null, priority: priorityIdByName(a.priority),
       excerpt: String(a.excerpt ?? '').trim(), status: 'proposed', taskId: null,
-    })).filter((a) => a.title),
+    })).filter((a) => a.title)
+      .map((a) => ({ ...a, proposedTitle: a.title }))         // 1.7.0 (BUG-75, review): what was proposed, kept when the title is edited
+      .filter((a) => !kept.some((k) => sameAction(k, a)))   // 1.7.0 (BUG-75): one already added or deleted does not come back
+      .map((a) => {                                           // 1.7.0 (BUG-49): a card still proposed keeps its id, so a sheet open on it still saves
+        const old = before.find((b) => !taken.has(b.id) && sameAction(b, a));
+        if (old) { taken.add(old.id); a.id = old.id; a.proposedTitle = old.proposedTitle || a.proposedTitle; }
+        return a;
+      }),
   ];
   m.lastError = null;
   touchMeeting(m); commit();
 }
+
+/* 1.7.0 (BUG-49, BUG-75): two actions are the same when the title, or the
+   title first proposed (an added action is often retitled in its sheet),
+   matches, case and spacing aside. Not by excerpt: two actions often come
+   from one sentence, and matching them dropped or swapped one (review) */
+const actionText = (s) => String(s ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+const sameAction = (k, a) => {
+  const t = actionText(a.title);
+  return !!t && (t === actionText(k.title) || t === actionText(k.proposedTitle));
+};
 
 /** In-place edits of the minutes text (AC-07.4); quiet, like a note body. */
 export function editMinutes(id, patch) {
@@ -873,10 +927,18 @@ export function restoreAction(id, actionId, status = 'proposed') {
 }
 
 /** Save from the prefilled task sheet (AC-08.5): the task is created on the
-    chosen board and lane with a pointer back here; the card becomes added. */
-export function addActionToBoard(id, actionId, draft) {
-  const m = meetingById(id); const a = actionOf(m, actionId);
-  if (!a || a.status !== 'proposed' || !isLive(listById(draft.listId))) return null;
+    chosen board and lane with a pointer back here; the card becomes added.
+    card: the card the sheet was opened from. */
+export function addActionToBoard(id, actionId, draft, card = null) {
+  const m = meetingById(id); let a = actionOf(m, actionId);
+  if (!m || !isLive(listById(draft.listId))) return null;
+  /* 1.7.0 (BUG-49): Regenerate replaced the card while its sheet was open:
+     the task is still made, and the meeting keeps the card as added */
+  if (!a && card) {
+    a = { id: actionId, title: String(card.title ?? ''), due: card.due || null, priority: card.priority || 'none', excerpt: String(card.excerpt ?? ''), status: 'proposed', taskId: null };
+    m.actions.push(a);
+  }
+  if (!a || a.status !== 'proposed') return null;
   a.title = String(draft.title ?? a.title).trim() || a.title;
   const t = addTask({ ...draft, title: a.title, from: { meetingId: id, actionId } });
   a.status = 'added'; a.taskId = t.id;
@@ -1035,11 +1097,20 @@ export function undoImport(made) {
       if (S.currentList === list.id) S.currentList = activeLists()[0].id;
     }
   }
+  /* 1.7.0 (BUG-61): and the answers it taught (made.remembered, from rememberImport): its
+     layout as it was before this import, or no layout if this import made it */
+  const r = made.remembered;
+  if (r) {
+    const i = S.importLayouts.findIndex((l) => l.id === r.id);
+    if (i !== -1) { if (r.was) S.importLayouts[i] = r.was; else S.importLayouts.splice(i, 1); }
+    if (r.dropped && !S.importLayouts.some((l) => l.id === r.dropped.id)) S.importLayouts.push(r.dropped);
+  }
   commit();
 }
 
 /** What the guide learned from an import, kept per file layout: the next
-    file with the same columns arrives with these answers (PRD §06.4). */
+    file with the same columns arrives with these answers (PRD §06.4).
+    Returns what undoImport needs to put it back: { id, was, dropped }. */
 export function rememberImport(layout) {
   const i = S.importLayouts.findIndex((l) => l.signature === layout.signature);
   const was = i === -1 ? null : S.importLayouts[i];
@@ -1051,8 +1122,10 @@ export function rememberImport(layout) {
     used: (was?.used || 0) + 1, lastUsedAt: Date.now(),
   };
   if (was) S.importLayouts[i] = next; else S.importLayouts.unshift(next);
+  const dropped = S.importLayouts[50] || null;   // one past the limit goes, and comes back on Undo
   S.importLayouts = S.importLayouts.slice(0, 50);
   commit();
+  return { id: next.id, was, dropped };   // 1.7.0 (BUG-61)
 }
 export function renameImportLayout(id, name) {
   const l = S.importLayouts.find((x) => x.id === id); const n = String(name ?? '').trim().slice(0, 80);
@@ -1164,6 +1237,9 @@ export function rollForward(id) {
     start: t.start, due: t.due, subtasks: t.subtasks.map((s) => s.done),
     completedCount: t.completedCount, lastCompletedAt: t.lastCompletedAt, reminderFiredAt: t.reminderFiredAt,
   };
+  /* 1.7.0 (BUG-41): a series from before 1.7.0 (an old backup, an older
+     device) has no recurDay: its due date is the day it was set for, kept */
+  t.recurDay = t.recurDay ?? anchorDayOf(t.due, t.recur);
   const nextDue = nextOccurrence(t.due, t.recur, undefined, t.recurDay);
   if (t.start) t.start = addDays(t.start, daysBetween(t.due, nextDue));
   t.due = nextDue;
@@ -1238,6 +1314,9 @@ export function addList(name, { id = uid(), share = null } = {}) {
   const n = String(name ?? '').trim();
   if (!n) return null;
   const list = { id, name: n, lanes: defaultLanes(), status: 'active', archivedAt: null, deletedAt: null, ...(share ? { share } : {}) };
+  /* 1.7.0 (BUG-73, review): a new board goes after every other, positions included */
+  const last = Math.max(S.lists.length - 1, ...S.lists.map((l) => (Number.isFinite(l.position) ? l.position : -1)));
+  list.position = last + 1;
   S.lists.push(list);
   S.currentList = list.id;
   UI.screen = 'list';
@@ -1252,8 +1331,13 @@ export function reorderList(id, beforeId = null) {
   const [l] = S.lists.splice(i, 1);
   const j = beforeId ? S.lists.findIndex((x) => x.id === beforeId) : -1;
   S.lists.splice(j === -1 ? S.lists.length : j, 0, l);
+  S.lists.forEach((x, n) => { x.position = n; });   // 1.7.0 (BUG-73): the order is on the boards, so it syncs
   commit();
 }
+
+/** 1.7.0 (BUG-73): boards by their position; one without (from before 1.7.0) keeps its place. */
+export const boardOrder = (lists) => lists.map((l, i) => [l, Number.isFinite(l.position) ? l.position : i])
+  .sort((a, b) => a[1] - b[1]).map(([l]) => l);
 
 /* — shared boards: who a board is shared with is the server's answer,
    copied onto the board as `share` (never synced as part of it) — */
@@ -1277,7 +1361,12 @@ export function removeSharedBoard(id) {
   const l = listById(id); if (!l) return false;
   S.tasks = S.tasks.filter((t) => t.listId !== id);
   S.lists = S.lists.filter((x) => x.id !== id);
-  if (!S.lists.length) S.lists.push({ id: uid(), name: 'Board', lanes: defaultLanes(), status: 'active', archivedAt: null, deletedAt: null });
+  /* 1.7.0 (BUG-28): it was the only live board: a new empty one, not an archived one brought back on
+     every device (review) */
+  if (!activeLists().length) {
+    const last = Math.max(S.lists.length - 1, ...S.lists.map((l) => (Number.isFinite(l.position) ? l.position : -1)));
+    S.lists.push({ id: uid(), name: 'Board', lanes: defaultLanes(), status: 'active', archivedAt: null, deletedAt: null, position: last + 1 });
+  }
   if (S.currentList === id) S.currentList = activeLists()[0].id;
   if (UI.screen === 'detail' && !taskById(UI.detailId)) { UI.detailId = null; UI.screen = 'list'; }
   commit();
@@ -1486,7 +1575,7 @@ export function movePriority(id, dir) {
 /** Tasks at this level (any status) drop to no priority. */
 export function deletePriority(id) {
   S.priorities = S.priorities.filter((p) => p.id !== id);
-  S.tasks.forEach((t) => { if (t.priority === id) { t.priority = 'none'; touch(t); } });
+  S.tasks.forEach((t) => { if (t.priority === id && own(t)) { t.priority = 'none'; touch(t); } });   // 1.7.0 (BUG-35)
   commit();
 }
 
@@ -1504,15 +1593,23 @@ export function renameLabel(from, to) {
   if (!label || label === from) return;
   const swap = (tags) => normalizeTags(tags.map((x) => (sameTag(x, from) ? label : x)));
   S.labels = swap(S.labels);
-  [...S.tasks, ...S.notes].forEach((t) => {
+  [...S.tasks.filter(own), ...S.notes].forEach((t) => {   // 1.7.0 (BUG-35)
     if (t.tags.some((x) => sameTag(x, from))) { t.tags = swap(t.tags); touch(t); }
   });
   commit();
 }
 
+/** The other label that renaming `from` to `to` would merge into, or null.
+    1.7.0 (BUG-70): `to` is read the way renameLabel saves it ("#Work" is
+    "Work"), so Settings asks before merging. */
+export function labelMergeTarget(from, to) {
+  const [label] = normalizeTags([to]);
+  return (label && ownTags().find((x) => sameTag(x, label) && !sameTag(x, from))) || null;
+}
+
 export function deleteLabel(name) {
   S.labels = S.labels.filter((x) => !sameTag(x, name));
-  [...S.tasks, ...S.notes].forEach((t) => {
+  [...S.tasks.filter(own), ...S.notes].forEach((t) => {   // 1.7.0 (BUG-35)
     if (t.tags.some((x) => sameTag(x, name))) { t.tags = t.tags.filter((x) => !sameTag(x, name)); touch(t); }
   });
   commit();
@@ -1554,7 +1651,10 @@ export function returnToArchive(id, archivedAt) {
 export function restoreTask(id, { keepPosition = false } = {}) {
   const t = taskById(id); if (!t || t.status === 'active') return null;
   const o = t.origin || { listId: t.listId, lane: t.lane, order: t.order };
-  const fellBack = !isLive(listById(o.listId));          // gone, or archived / deleted itself
+  /* 1.7.0 (BUG-69): an archived board still exists. The task goes back onto
+     it, travels with it and comes back when the board is restored. */
+  const boardArchived = listById(o.listId)?.status === 'archived';
+  const fellBack = !boardArchived && !isLive(listById(o.listId));   // gone, or deleted itself
   t.listId = fellBack ? activeLists()[0].id : o.listId;
   t.lane = !fellBack && lanesOf(t.listId).some((l) => l.id === o.lane) ? o.lane : workLane(t.listId);   // a deleted lane falls back too
   t.order = keepPosition ? o.order : nextOrder();
@@ -1562,7 +1662,7 @@ export function restoreTask(id, { keepPosition = false } = {}) {
   t.status = 'active'; t.archivedAt = null; t.deletedAt = null; t.origin = null;
   armReminder(t);
   touch(t); commit();
-  return { listId: t.listId, lane: t.lane, fellBack };
+  return { listId: t.listId, lane: t.lane, fellBack, boardArchived };
 }
 
 export function deleteForever(id) {
@@ -1581,15 +1681,17 @@ export function emptyDeleted() {
 }
 
 /** Drops deleted tasks, notes, meetings and boards (with their cards) older
-    than RETENTION_DAYS. Returns how many records went. */
-export function purgeDeleted(now = Date.now()) {
-  const keep = (x) => x.status !== 'deleted' || now - x.deletedAt < RETENTION_MS;
+    than RETENTION_DAYS. Returns how many records went. may(kind, x): may
+    this one go (1.7.0, BUG-26: signed in, sync.js lets go only what the
+    account holds the same). */
+export function purgeDeleted(now = Date.now(), may = () => true) {
+  const keep = (kind) => (x) => x.status !== 'deleted' || now - x.deletedAt < RETENTION_MS || !may(kind, x);
   const before = S.tasks.length + S.notes.length + S.meetings.length + S.lists.length;
-  S.lists.filter((l) => !keep(l)).forEach((l) => dropList(l.id));
-  S.tasks = S.tasks.filter(keep);
-  S.notes = S.notes.filter(keep);
-  dropMedia(S.meetings.filter((m) => !keep(m)));
-  S.meetings = S.meetings.filter(keep);
+  S.lists.filter((l) => !keep('list')(l)).forEach((l) => dropList(l.id));
+  S.tasks = S.tasks.filter(keep('task'));
+  S.notes = S.notes.filter(keep('note'));
+  dropMedia(S.meetings.filter((m) => !keep('meeting')(m)));
+  S.meetings = S.meetings.filter(keep('meeting'));
   const removed = before - S.tasks.length - S.notes.length - S.meetings.length - S.lists.length;
   if (removed) save();
   return removed;
@@ -1640,6 +1742,7 @@ export function applyRemote({ upserts = [], deletes = [] }) {
     if (kind === 'meeting') dropMedia(S.meetings.filter((m) => m.id === id));
     S[key] = S[key].filter((x) => x.id !== id);
   }
+  if (upserts.some((u) => u.kind === 'list')) S.lists = boardOrder(S.lists);   // 1.7.0 (BUG-73): the order from the other device
   if (!S.lists.length) S.lists.push({ id: uid(), name: 'Board', lanes: defaultLanes() });   // the app always has a board
   withSettings(S);
   const gone = (id) => !taskById(id) && !noteById(id) && !meetingById(id);
@@ -1671,6 +1774,7 @@ export function replaceRecords({ lists, tasks, notes, meetings, settings }) {
   const before = {
     lists: S.lists, tasks: S.tasks, notes: S.notes, meetings: S.meetings,
     dateFormat: S.dateFormat, priorities: S.priorities, labels: S.labels, currentList: S.currentList,
+    importLayouts: S.importLayouts,   // 1.7.0 (BUG-59): a refused restore left them replaced, and the next save kept them
   };
   const mine = new Map(S.meetings.map((m) => [m.id, m]));
   const now = Date.now();

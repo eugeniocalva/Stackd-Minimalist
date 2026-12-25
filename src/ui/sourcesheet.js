@@ -70,7 +70,7 @@ export function pickTranscriptFile({ onParsed, onError }) {
       file.arrayBuffer()
         .then((buf) => readDocumentXml(buf))
         .then((xml) => { if (xml === null) throw new Error('not a Word file'); finish(parseDocxXml(xml)); })
-        .catch(() => onError("Couldn't read this file: it is not a Word document."));
+        .catch((e) => onError(/too large/.test(e?.message) ? 'That file is too large to be a transcript.' : "Couldn't read this file: it is not a Word document."));   // 1.7.0 (BUG-77)
       return;
     }
     const reader = new FileReader();

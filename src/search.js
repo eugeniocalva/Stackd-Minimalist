@@ -9,9 +9,11 @@ import { toText } from './richtext.js';
 export const normalize = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 /** Every whitespace-separated term of the query appears in some field. An
-    empty query matches everything. */
+    empty query matches everything. A leading "#" is dropped from each term:
+    tags are shown as "#work" but stored as "work" (1.7.0, BUG-38); a term
+    that is only "#" narrows nothing. */
 export function matches(query, fields) {
-  const terms = normalize(query).split(/\s+/).filter(Boolean);
+  const terms = normalize(query).split(/\s+/).map((t) => t.replace(/^#+/, '')).filter(Boolean);   // 1.7.0 (BUG-38)
   if (!terms.length) return true;
   const hay = fields.map(normalize).join('\n');
   return terms.every((t) => hay.includes(t));

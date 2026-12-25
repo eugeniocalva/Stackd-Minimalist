@@ -56,6 +56,22 @@ function bindSource(root, m) {
 let flushCurrent = null;
 window.addEventListener('pagehide', () => flushCurrent?.());
 
+/* 1.7.0 (BUG-68): the meeting on screen, until it is left. Back leaves it
+   itself; any other way out (the sidebar, the main menu, a reminder) is
+   caught by app.js before the next screen is drawn and does what Back does:
+   the title saved, playback stopped, an untouched meeting dropped. Never
+   while it is recording: the app stays on it (AC-04.2). */
+let editing = null;
+export function meetingLeft() {
+  if (!editing || (UI.screen === 'meeting' && UI.detailId === editing)) return;
+  if (isRecording() && recordingMeetingId() === editing) return;
+  const id = editing;
+  editing = null;
+  flushCurrent?.(); flushCurrent = null;
+  stopPlayback();
+  finalizeMeeting(id);
+}
+
 export function meetingHTML() {
   const m = meetingById(UI.detailId);
   if (!m) { UI.screen = 'meetings'; return '<div class="screen"></div>'; }
@@ -95,6 +111,7 @@ export function bindMeeting() {
     updateMeeting(m.id, { title: input.value });
   };
   flushCurrent = flush;
+  editing = m.id;   // 1.7.0 (BUG-68)
   input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(flush, 500); });
   input.addEventListener('blur', flush);
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); input.blur(); } });
@@ -102,7 +119,7 @@ export function bindMeeting() {
   const leaving = () => { flush(); flushCurrent = null; stopPlayback(); };
   app.querySelector('[data-back]').addEventListener('click', () => {
     if (isRecording()) { toast('Stop the recording first'); return; }
-    leaving();
+    leaving(); editing = null;
     UI.detailId = null; UI.screen = 'meetings';
     finalizeMeeting(m.id);
   });

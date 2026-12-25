@@ -115,7 +115,8 @@ export function accountSectionHTML() {
 
 /* — a sheet with the PIN pad that asks once and checks with `check(pin)` —
    check resolves null when accepted or an error message to show. */
-export function askPin(title, { text = '', check }) {
+export const FORGOT = 'forgot';   // what askPin gives when its `forgot` button is pressed
+export function askPin(title, { text = '', check, forgot = '' } = {}) {
   return new Promise((resolve) => {
     let pad;
     const { ov, close } = overlay(`
@@ -124,8 +125,10 @@ export function askPin(title, { text = '', check }) {
         <h2 id="pin-title">${esc(title)}</h2>
         ${text ? `<p class="step-text">${esc(text)}</p>` : ''}
         ${pinpadHTML({ label: title })}
+        ${forgot ? `<button type="button" class="btn btn-ghost btn-block" data-forgot>${esc(forgot)}</button>` : ''}
       </div>`, { onClose: (r) => { pad?.destroy(); resolve(typeof r === 'string' ? r : null); } });
     ov.querySelector('[data-close]').addEventListener('click', () => close(null));
+    ov.querySelector('[data-forgot]')?.addEventListener('click', () => close(FORGOT));
     pad = bindPinpad(ov, {
       onComplete: async (pin) => {
         const err = check ? await check(pin) : null;
@@ -161,10 +164,21 @@ export async function signOutFlow({ everywhere = false } = {}) {
 }
 
 /** "Remove from this device": everything made here goes, then a fresh start (AC-06.8). */
-async function removeLocalData() {
+export async function removeLocalData() {
   await Promise.all(S.meetings.filter((m) => m.recording).map((m) => media.remove(m.recording.key).catch(() => {})));
-  [STORE_KEY, NOTE_DRAFT_KEY, backup.BACKUP_KEY].forEach((k) => localStorage.removeItem(k));
+  /* 1.7.0 (BUG-20, BUG-22): with the lock a sign-out left, and what was kept for a Merge */
+  [STORE_KEY, NOTE_DRAFT_KEY, backup.BACKUP_KEY, lock.LOCKOUT_KEY, sync.KEPT_KEY].forEach((k) => localStorage.removeItem(k));
   globalThis.location?.reload();
+}
+
+/** 1.7.0 (BUG-45): an email code in place of the PIN (AC-10.3). → a ticket, or null. */
+async function emailTicket(email, locked) {
+  const go = await confirmDialog(locked ? 'Your PIN is locked' : 'Use an email code?', `We send a code to ${email}. It is valid for 10 minutes.`, { confirmLabel: 'Send a code' });
+  if (!go) return null;
+  try { await account.start(email); } catch (e) { toast(e.message, { ms: 6000 }); return null; }
+  const code = await promptDialog('Enter the code from the email', { placeholder: '000000', confirmLabel: 'Continue' });
+  if (!code) return null;
+  try { return (await account.verify(email, code.replace(/\D/g, ''))).ticket; } catch (e) { toast(e.message, { ms: 6000 }); return null; }
 }
 
 export function bindAccountSection(root = app) {
@@ -191,6 +205,7 @@ export function bindAccountSection(root = app) {
     const records = backup.backupRecords();
     await account.signOut({ keepData: true });
     if (records) replaceRecords(records);
+    localStorage.removeItem(sync.KEPT_KEY);   // 1.7.0 (BUG-22): this is no longer what was synced
     backup.dropBackup();
     toast('Restored'); rerender();
   });
@@ -240,12 +255,22 @@ export function bindAccountSection(root = app) {
       `This removes the account and everything synced to it, on the server and for every device. Recordings stay on the devices that made them. ${STORE_LINKS} The steps are also at ${DELETION_URL}.`,
       [{ id: 'keep', label: 'Keep a copy here' }, { id: 'remove', label: 'Remove from here too', danger: true }]);
     if (!keep) return;
-    const pin = await askPin('Enter your PIN', { text: 'To delete the account.' });
+    /* 1.7.0 (BUG-45): the PIN is checked before DELETE is typed; a PIN that
+       is locked or forgotten takes an email code instead (AC-10.3) */
+    let locked = false;
+    const pin = await askPin('Enter your PIN', {
+      text: 'To delete the account.', forgot: 'Forgot your PIN? Use an email code',
+      check: async (p) => {
+        try { await account.checkPin(p); return null; } catch (e) { if (e.code === 'pin_locked') { locked = true; return null; } return e.message; }
+      },
+    });
     if (!pin) return;
+    const ticket = pin === FORGOT || locked ? await emailTicket(account.current()?.email, locked) : null;
+    if ((pin === FORGOT || locked) && !ticket) return;
     const typed = await promptDialog('Type DELETE to confirm', { placeholder: 'DELETE', confirmLabel: 'Delete account' });
     if (typed !== 'DELETE') { if (typed !== null) toast('Nothing was deleted.'); return; }
     try {
-      await account.deleteAccount({ pin, keepData: keep === 'keep' });
+      await account.deleteAccount(ticket ? { ticket, keepData: keep === 'keep' } : { pin, keepData: keep === 'keep' });
       devices = null;
       if (keep === 'remove') await removeLocalData();
       toast('Your account was deleted');

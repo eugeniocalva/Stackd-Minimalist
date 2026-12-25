@@ -60,11 +60,14 @@ function cleanEmails(list, ownEmail) {
 async function invite(env, { spaceId, name, emails, userId, now }) {
   const count = await env.DB.prepare(`
     SELECT (SELECT COUNT(*) FROM space_members WHERE space_id = ?1) + (SELECT COUNT(*) FROM invites WHERE space_id = ?1 AND expires_at > ?2) AS n`).bind(spaceId, now).first('n');
-  if (count + emails.length > MAX_PEOPLE) throw new AuthError('quota', `A shared board has at most ${MAX_PEOPLE} people.`, 409);
-  const day = await hit(env, `invite:u:${userId}`, { limit: INVITES_PER_DAY, windowMs: DAY, now });
-  if (!day.ok) throw new AuthError('rate_limited', 'Too many invitations today. Try again tomorrow.', 429, { retryAfter: day.retryAfter });
   const { results: members } = await env.DB.prepare('SELECT u.email FROM space_members m JOIN users u ON u.id = m.user_id WHERE m.space_id = ?').bind(spaceId).all();
   const already = new Set(members.map((m) => m.email));
+  /* 1.7.0 (BUG-80): only addresses not on the board and not invited yet count towards the ten */
+  const { results: pending } = await env.DB.prepare('SELECT email FROM invites WHERE space_id = ? AND expires_at > ?').bind(spaceId, now).all();
+  const invited = new Set(pending.map((p) => p.email));
+  if (count + emails.filter((e) => !already.has(e) && !invited.has(e)).length > MAX_PEOPLE) throw new AuthError('quota', `A shared board has at most ${MAX_PEOPLE} people.`, 409);
+  const day = await hit(env, `invite:u:${userId}`, { limit: INVITES_PER_DAY, windowMs: DAY, now });
+  if (!day.ok) throw new AuthError('rate_limited', 'Too many invitations today. Try again tomorrow.', 429, { retryAfter: day.retryAfter });
   const stmts = [];
   for (const email of emails) {
     if (already.has(email)) continue;                 // on the board already: nothing to send, nothing to say

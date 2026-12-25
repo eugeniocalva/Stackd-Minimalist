@@ -106,10 +106,13 @@ async function pull(env, scope, key, cursor) {
   const { results } = await env.DB.prepare(`SELECT kind, id, rev, changed_at, deleted, data FROM ${scope.table} WHERE ${scope.owner} = ? AND rev > ? ORDER BY rev LIMIT ?`)
     .bind(key, cursor, LIMITS.pull).all();
   const more = results.length === LIMITS.pull;
-  const top = more ? results.at(-1).rev : await env.DB.prepare(`SELECT rev FROM ${scope.counter} WHERE id = ?`).bind(key).first('rev');
+  /* 1.7.0 (BUG-24): the cursor is the last revision handed out here. The
+     counter read after the rows could already count another device's write
+     that the rows did not have, and that write was skipped for good. */
+  const top = results.length ? results.at(-1).rev : cursor;
   return {
     changes: results.map((r) => ({ kind: r.kind, id: r.id, changedAt: r.changed_at, deleted: !!r.deleted, data: r.deleted ? null : JSON.parse(r.data) })),
-    cursor: Math.max(cursor, top ?? 0), more,
+    cursor: Math.max(cursor, top), more,
   };
 }
 

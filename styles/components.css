@@ -259,7 +259,7 @@
 /* ── Toast ───────────────────────────────────────────────────────────── */
 .toast {
   position: fixed; left: 50%; bottom: calc(96px + var(--safe-bottom)); z-index: calc(var(--z-modal-backdrop) + 10);
-  transform: translateX(-50%); max-width: calc(100vw - 32px);
+  transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px);   /* 1.7.0 (BUG-32): its own width, not half the screen, now that it wraps */
   display: flex; align-items: center; gap: var(--space-3);
   padding: 12px 18px; border-radius: var(--radius-full);
   background: var(--color-primary); color: var(--text-on-primary);
@@ -269,9 +269,10 @@
   transition: opacity 0.25s ease, transform 0.25s ease;
 }
 .toast.leaving { opacity: 0; transform: translate(-50%, 8px); pointer-events: none; }
-.toast-msg { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 1.7.0 (BUG-32): three lines before it is cut, not one ("Restored to Work · In Progress. The board is archived." and its button) */
+.toast-msg { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .toast-action {
-  flex: none; min-height: 32px; padding: 0 12px; margin: -4px -8px -4px 0; border-radius: var(--radius-full);
+  position: relative; flex: none; min-height: 32px; padding: 0 12px; margin: -4px -8px -4px 0; border-radius: var(--radius-full);
   background: color-mix(in srgb, var(--text-on-primary) 15%, transparent); color: inherit; font-weight: 700;
 }
 @keyframes toastIn { from { opacity: 0; transform: translate(-50%, 12px); } }
@@ -563,6 +564,8 @@
 /* BUG-09: a toast never takes a tap meant for what is under it; its Undo does */
 .toast { pointer-events: none; }
 .toast-action { pointer-events: auto; }
+/* 1.7.0 (BUG-84): Undo takes the toast's full height (48 px) and the edge beside it, so a near miss does not open the row under it */
+.toast-action::after { content: ''; position: absolute; inset: -8px -10px -8px -8px; border-radius: var(--radius-full); }
 /* BUG-10: a long tag is cut with an ellipsis; its X stays on the card */
 .chip, .tag { max-width: 100%; }
 .chip-text { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
@@ -572,6 +575,10 @@
 .check, .seg, .sortbtn, .search-toggle, .kv-clear, .chip.sm, .page-title, .s-del { position: relative; }
 .check::before { content: ''; position: absolute; inset: -11px; border-radius: 50%; }
 .check.sm::before { inset: -13px; }
+/* 1.7.0 (BUG-84): the inset counts from inside the 2 px ring, so the area above was 40 px, not 44: 2 px more each side */
+.check::before { inset: -13px; }
+.check.sm::before { inset: -15px -12px -15px -15px; }   /* review: 3 px less on the right, which covered the start of a card title */
+.tgrid-row .check::before { inset: -14px; }
 .kv-clear::after, .s-del::after { content: ''; position: absolute; inset: -8px; }
 .seg::after, .sortbtn::after, .search-toggle::after, .chip.sm::after, .page-title::after { content: ''; position: absolute; inset: -7px 0; }
 .segmented { overflow: visible; }

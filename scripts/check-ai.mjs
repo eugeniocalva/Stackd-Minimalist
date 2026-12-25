@@ -184,10 +184,13 @@ assert.equal(calls.length, n);
   mr.jobs.transcribe = { id: 'local', startedAt: Date.now(), phase: 'upload' };
   ai.resumeJobs();
   assert.equal(mr.jobs.transcribe, null); assert.equal(mr.lastError.code, 'interrupted');
-  // an old waiting job is dropped too
+  // an old waiting job is still asked about; the server says when it is gone (1.7.0, BUG-30)
   mr.jobs.transcribe = { id: 'job_old', startedAt: Date.now() - ai.JOB_TTL_MS - 1, phase: 'wait' };
+  answer = () => reply(404, { ok: false, code: 'bad_request', message: 'No such job.' });
   ai.resumeJobs();
-  assert.equal(mr.jobs.transcribe, null); assert.equal(mr.lastError.code, 'interrupted');
+  assert.ok(mr.jobs.transcribe, 'not dropped by the app clock');
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(mr.jobs.transcribe, null); assert.equal(mr.lastError.code, 'job_gone');
   S.plan.tier = 'tester';
   void origPoll;
 }

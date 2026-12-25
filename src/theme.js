@@ -13,12 +13,12 @@ let toldNative = '';
 
 export function applyTheme() {
   const theme = resolvedTheme();
-  if (document.documentElement.dataset.theme !== theme) {
-    document.documentElement.dataset.theme = theme;
-    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => {
-      m.content = theme === 'dark' ? '#0b0f19' : '#f4f7f9';
-    });
-  }
+  if (document.documentElement.dataset.theme !== theme) document.documentElement.dataset.theme = theme;
+  /* 1.7.0 (BUG-83): the browser bar on every call, not only when data-theme
+     changes: pretheme.js has already set it at the first call, and the two
+     metas still carried the system's light and dark colours */
+  const bar = theme === 'dark' ? '#0b0f19' : '#f4f7f9';
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => { if (m.content !== bar) m.content = bar; });
   /* The iOS app in the app's theme, not the phone's (owner's review of
      build 10 and of build 11). Not behind the check above: pretheme.js has
      already set data-theme when this first runs.

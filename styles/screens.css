@@ -47,6 +47,7 @@
 .trow .check { margin-top: 2px; }
 .trow.dragging { opacity: 0.35; }
 .trow.dropover { box-shadow: inset 0 2px 0 var(--color-accent); }
+.trow.dropover-after { box-shadow: inset 0 -2px 0 var(--color-accent); }   /* 1.7.0 (BUG-72): dropped on the lower half, it goes after the row */
 .trow.done { opacity: 0.5; }
 .trow.done .t-title { text-decoration: line-through; }
 .t-main { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; }
@@ -150,6 +151,7 @@
 .kcard-line .t-title { flex: 1; min-width: 0; }
 .kcard-line .grip { margin: -4px -8px -4px 0; align-self: flex-start; }
 .kcard.dropover { box-shadow: inset 0 2px 0 var(--color-accent); }
+.kcard.dropover-after { box-shadow: inset 0 -2px 0 var(--color-accent); }   /* 1.7.0 (BUG-72) */
 /* the copy of a card that follows the pointer while it is dragged between lanes */
 .drag-ghost { position: fixed; z-index: 500; pointer-events: none; margin: 0; opacity: 0.92; box-shadow: var(--shadow-float); rotate: 2deg; }
 .drag-ghost .grip { display: none; }
@@ -320,11 +322,12 @@
 .tgrid-row:hover { background: var(--bg-surface-sunken); }
 .tgrid-row.dragging { opacity: 0.35; }
 .tgrid-row.dropover { box-shadow: inset 0 2px 0 var(--color-accent); }
+.tgrid-row.dropover-after { box-shadow: inset 0 -2px 0 var(--color-accent); }   /* 1.7.0 (BUG-72) */
 .tgrid-row.done { opacity: 0.5; }
 .tgrid-row.done .t-title { text-decoration: line-through; }
 .tgrid-row .check { width: 20px; height: 20px; }
 .tgrid-row .t-title { font-size: var(--text-sm); }
-.cell-muted { font-size: var(--text-sm); color: var(--text-placeholder); }
+.cell-muted { font-size: var(--text-sm); color: var(--text-tertiary); }   /* 1.7.0 (BUG-85): 4.7:1 and more in both themes; --text-placeholder was 1.5:1 */
 .cell-num { font-size: var(--text-sm); color: var(--text-secondary); }
 .tgrid-row .tag { justify-self: start; }
 .main > .hint { display: block; margin-top: var(--space-3); }
@@ -382,13 +385,16 @@
   display: inline-flex; align-items: center; justify-content: center;
   transition: background-color var(--dur-quick) ease, color var(--dur-quick) ease;
 }
-.set-btn::after { content: ''; position: absolute; inset: -4px; }
+.set-btn::after { content: ''; position: absolute; inset: -5px -1px; }   /* 1.7.0 (BUG-84): 44 px tall, and the whole 36 px step between two buttons wide (was 42 x 42, overlapping) */
 .set-btn:hover:not(:disabled) { background: var(--bg-surface-sunken); color: var(--text-primary); }
 .set-btn.danger:hover { color: var(--color-danger-text); }
 .set-btn:disabled { opacity: 0.3; cursor: default; }
 .set-btn svg { width: 18px; height: 18px; }
 .lrow-icon.pc { background: var(--pc-bg); color: var(--pc-fg); }
 button.lrow-icon { transition: transform var(--dur-quick) var(--ease-spring); }
+/* 1.7.0 (BUG-84): the priority's colour button, 36 px drawn, 44 px to the finger */
+button.lrow-icon { position: relative; }
+button.lrow-icon::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; }
 button.lrow-icon:active { transform: scale(0.9); }
 .lrow-icon.dashed { background: transparent; border: 2px dashed var(--color-border); color: var(--text-tertiary); }
 .set-row.is-disabled .set-title { color: var(--text-secondary); }
@@ -495,6 +501,13 @@ button.lrow-icon:active { transform: scale(0.9); }
 .nrow.dragging { opacity: 0.35; }
 .nrow.dropover { box-shadow: inset 0 2px 0 var(--color-accent); }
 .nrow .grip { margin-right: calc(-1 * var(--space-2)); }
+/* 1.7.0 (BUG-39): dragged down, a note lands after the row it is over, so the line shows under that row */
+.nrow.dragging ~ .nrow.dropover { box-shadow: inset 0 -2px 0 var(--color-accent); }
+/* the grip is a button (Move up / Move down): a 44 px hit area around the 26 px handle, inside the row gap */
+.nrow .grip { position: relative; }
+.nrow .grip::after { content: ''; position: absolute; inset: -9px; }
+/* 1.7.0 (BUG-36): the title is the button that opens the note */
+.nrow-open { text-align: left; padding: 0; }
 .frow.nrow .frow-open { padding-left: 0; }
 .nrow-line { display: flex; align-items: baseline; gap: var(--space-3); min-width: 0; }
 .nrow-line .t-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
@@ -642,6 +655,13 @@ textarea.input.paste-area { width: 100%; min-height: 220px; resize: vertical; fo
 .upload-fill { display: block; height: 100%; background: var(--color-accent); transition: width 0.2s linear; }
 .rec-block .cta { margin-top: 0; }
 button.tseg-time { display: inline-flex; align-items: center; gap: 2px; padding: 0 4px; margin: 0 -4px; background: none; border: 0; cursor: pointer; border-radius: var(--radius-sm); color: var(--text-tertiary); }
+/* 1.7.0 (BUG-84): the speaker's name and the time take the free space around
+   them: the gap above (22 px between parts since the owner's answer of
+   25 Dec 2026), the card's edge, never the editable text 2 px below: 44 px tall */
+.tsegs { gap: 22px; }
+button.tseg-who, button.tseg-time { position: relative; }
+button.tseg-who::after { content: ''; position: absolute; inset: -22px -2px -2px -8px; min-width: 44px; }   /* a short name (Ana) still 44 wide; the time, drawn after it, wins where they meet */
+button.tseg-time::after { content: ''; position: absolute; inset: -23px -8px -3px -2px; }
 button.tseg-time:hover, button.tseg-time:focus-visible { color: var(--color-accent); outline: none; background: var(--bg-surface-sunken); }
 .tseg.playing { box-shadow: inset 3px 0 0 var(--color-accent); padding-left: var(--space-3); margin-left: calc(-1 * var(--space-3)); border-radius: var(--radius-sm); }
 .tseg-text[contenteditable]:focus { outline: none; box-shadow: 0 0 0 3px var(--color-border); border-radius: var(--radius-sm); }

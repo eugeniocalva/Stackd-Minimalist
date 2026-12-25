@@ -5,7 +5,8 @@ import { allTags, normalizeTags } from '../store.js';
 import { esc } from '../util.js';
 import { icon } from './icons.js';
 
-export function openTagPicker({ tags, onChange }) {
+/* onClose (optional): runs once the sheet is gone, to give focus back. 1.7.0 (BUG-37) */
+export function openTagPicker({ tags, onChange, onClose = null }) {
   let selected = [...tags];
   const pool = normalizeTags([...selected, ...allTags()]);
   const ov = document.createElement('div');
@@ -30,7 +31,7 @@ export function openTagPicker({ tags, onChange }) {
   </div>`;
   document.body.appendChild(ov);
   const q = (s) => ov.querySelector(s);
-  const close = () => { ov.remove(); document.removeEventListener('keydown', onKey); };
+  const close = () => { ov.remove(); document.removeEventListener('keydown', onKey); onClose?.(); };
   const onKey = (e) => { if (e.key === 'Escape') close(); };
   document.addEventListener('keydown', onKey);
   ov.addEventListener('click', (e) => { if (e.target === ov) close(); });

@@ -168,17 +168,16 @@ async function handleSummarise(request, env, sub, cors) {
 
   const { ent, key, allowance: before } = await currentAllowance(env, sub);
   if (ent.tier === 'free') return fail('plan_required', 'Summarising needs a plan.', 403, cors, { allowance: before });
+  const exhausted = () => fail('allowance_exhausted', "You've used this period's summaries.", 429, cors, { resetsAt: before.renewsAt, allowance: before });
+  /* 1.7.0 (BUG-48): the summary is taken from the pool only once the model has
+     answered. A Worker stopped mid-call (the app gave up, the connection
+     dropped) has then taken nothing, and a failed step is never charged
+     (AC-09.3) with no give-back to miss. A used-up pool is refused first. */
+  if (before.summariesLeft < 1) return exhausted();
+  const out = await summarise(env, { transcriptText, meetingDate, priorities: names });
   const r = await reserve(env.POOL, sub, key, ent.tier, { summaries: 1 }, env.LEGACY_IDS);
-  if (!r.ok) {
-    return fail('allowance_exhausted', "You've used this period's summaries.", 429, cors, { resetsAt: before.renewsAt, allowance: before });
-  }
-  try {
-    const out = await summarise(env, { transcriptText, meetingDate, priorities: names });
-    return json({ ok: true, minutes: out.minutes, actions: out.actions, model: out.model, allowance: allowance(ent.tier, r.used, ent.renewsAt) }, 200, cors);
-  } catch (e) {
-    await release(env.POOL, sub, key, { summaries: 1 });   // a failed step is not charged (AC-09.3)
-    throw e;
-  }
+  if (!r.ok) return exhausted();                              // used up meanwhile, by another request
+  return json({ ok: true, minutes: out.minutes, actions: out.actions, model: out.model, allowance: allowance(ent.tier, r.used, ent.renewsAt) }, 200, cors);
 }
 
 /* ── Transcription (PRD-meetings US-05, AC-09.3) ─────────────────────── */
@@ -195,18 +194,23 @@ async function handleTranscribe(request, env, sub, cors) {
   const { ent, key, allowance: before } = await currentAllowance(env, sub);
   if (ent.tier === 'free') return fail('plan_required', 'Transcribing needs a plan.', 403, cors, { allowance: before });
   const reservedSeconds = Math.ceil(durationMs / 60000) * 60;     // charged by the minute, rounded up
-  const r = await reserve(env.POOL, sub, key, ent.tier, { audioSeconds: reservedSeconds }, env.LEGACY_IDS);
-  if (!r.ok) return fail('allowance_exhausted', "You've used this period's audio minutes.", 429, cors, { resetsAt: before.renewsAt, allowance: before });
+  const exhausted = () => fail('allowance_exhausted', "You've used this period's audio minutes.", 429, cors, { resetsAt: before.renewsAt, allowance: before });
+  /* 1.7.0 (BUG-48): the minutes are taken only once the provider has the
+     recording: Cancel at "Uploading 100 %" stops the Worker while it hands
+     the audio on, and then nothing was taken. One that does not fit is
+     refused before it is sent on. */
+  if (before.audioSecondsLeft < reservedSeconds) return exhausted();
 
   let p, providerId;
   try {
     p = provider(env);
     providerId = await p.start(audio, audio.type || 'application/octet-stream');
   } catch (e) {
-    await release(env.POOL, sub, key, { audioSeconds: reservedSeconds });
     console.error('transcribe start', e?.message || e);
     return fail(/not set/.test(String(e?.message)) ? 'misconfigured' : 'provider_unavailable', 'The transcription service is unavailable. Try again in a minute.', 503, cors);
   }
+  const r = await reserve(env.POOL, sub, key, ent.tier, { audioSeconds: reservedSeconds }, env.LEGACY_IDS);
+  if (!r.ok) return exhausted();                              // used up meanwhile, by another request
   const job = await createJob(env.POOL, { subscriberId: sub, tier: ent.tier, periodKey: key, reservedSeconds, providerName: p.name, providerId });
   return json({ ok: true, jobId: job.id, allowance: allowance(ent.tier, r.used, ent.renewsAt) }, 200, cors);
 }

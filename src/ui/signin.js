@@ -29,8 +29,8 @@ const RESEND_S = 60;
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const countsLine = (c) => [plural(c.list, 'board'), plural(c.task, 'task'), plural(c.note, 'note'), plural(c.meeting, 'meeting')].join(', ');
 
-/** mode: 'create' | 'signin' */
-export function openSignIn({ mode = null } = {}) {
+/** mode: 'create' | 'signin'. email: the only one allowed (the lock screen's account). */
+export function openSignIn({ mode = null, email = '' } = {}) {
   /* every way in checks first: a device that cannot hold a session (the apps
      until the secure-storage plugin, a file:// copy, the old address) says why */
   const avail = account.availability();
@@ -38,7 +38,8 @@ export function openSignIn({ mode = null } = {}) {
     toast(avail.reason === 'file' ? "Open Stack'd from its website to sign in." : avail.reason === 'legacy' ? 'Sign in at the new address.' : 'Sign-in arrives in the next update of the app.', { ms: 5000 });
     return;
   }
-  const st = { mode, step: mode ? (mode === 'create' ? 'age' : 'email') : 'choose', email: '', ticket: null, known: null, first: null, error: '', sentAt: 0 };
+  const st = { mode, step: mode ? (mode === 'create' ? 'age' : 'email') : 'choose', email, ticket: null, known: null, first: null, error: '', sentAt: 0 };
+  const fixed = !!email;   // 1.7.0 (BUG-21): from the lock screen, that account only
   const history = [];
   const { ov, close } = overlay('<div class="sheet steps-sheet" role="dialog" aria-modal="true" aria-labelledby="step-title"></div>');
   const sheet = ov.querySelector('.sheet');
@@ -106,8 +107,9 @@ export function openSignIn({ mode = null } = {}) {
            <button type="button" class="btn btn-primary btn-block" data-next disabled>Continue</button>`;
     } else if (s === 'email') {
       html = `${head(st.mode === 'create' ? 'Your email' : 'Sign in with your email')}
+        ${fixed ? `<p class="step-text">We send a code to <strong>${esc(st.email)}</strong>.</p>` : `
         <label class="sr-only" for="acct-email">Email</label>
-        <input class="input" id="acct-email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="you@example.com" value="${esc(st.email)}" data-email>
+        <input class="input" id="acct-email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="you@example.com" value="${esc(st.email)}" data-email>`}
         <p class="hint">By continuing you accept the <a href="${TERMS_URL}" target="_blank" rel="noopener">Terms</a> and the <a href="${PRIVACY_URL}" target="_blank" rel="noopener">Privacy Policy</a>.</p>
         <p class="step-error" role="alert">${esc(st.error)}</p>
         <button type="button" class="btn btn-primary btn-block" data-next>Send a code</button>`;
@@ -164,15 +166,15 @@ export function openSignIn({ mode = null } = {}) {
     if (s === 'email') {
       const input = q('[data-email]');
       const send = async () => {
-        st.email = input.value.trim();
+        if (!fixed) st.email = input.value.trim();
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(st.email)) { st.error = 'Enter a valid email address.'; draw(); return; }
         busy(true);
         try { await account.start(st.email); st.sentAt = Date.now(); go('code'); }
         catch (e) { st.error = e.message; busy(false); draw(); }
       };
       q('[data-next]').addEventListener('click', send);
-      input.addEventListener('keydown', (e) => { if (e.key === 'Enter') send(); });
-      input.focus();
+      input?.addEventListener('keydown', (e) => { if (e.key === 'Enter') send(); });
+      (input || q('[data-next]')).focus();
     }
     if (s === 'code') {
       const input = q('[data-code]'), resend = q('[data-resend]');
@@ -190,6 +192,7 @@ export function openSignIn({ mode = null } = {}) {
         try {
           const r = await account.verify(st.email, code);
           st.ticket = r.ticket; st.known = r.account === 'existing';
+          if (fixed && !st.known) { st.error = 'There is no account for this email any more. Remove the data from this device instead.'; draw(); return; }
           if (!st.known) {
             if (st.mode !== 'create') await agesignal.ask();
             go(account.ageRefusedUntil() || st.mode !== 'create' ? 'age' : 'pin-new');
@@ -235,7 +238,7 @@ export function openSignIn({ mode = null } = {}) {
     } catch (e) {
       if (e.code === 'pin_locked') { go('locked'); return; }
       if (e.code === 'ticket_expired') { st.error = e.message; history.length = 0; go('email'); return; }
-      if (e.code === 'conflict') { st.known = !st.known; go(st.known ? 'pin-enter' : 'age'); return; }
+      if (e.code === 'conflict' && !fixed) { st.known = !st.known; go(st.known ? 'pin-enter' : 'age'); return; }
       pad.disable(false); pad.error(e.message); return;
     }
     close();
@@ -253,13 +256,19 @@ export function startSync() {
   if (!starting) starting = firstSyncFlow().finally(() => { starting = null; });
   return starting;
 }
+let answered = null;   // { userId, choice }: the Merge question's answer, until that first sync is in
 async function firstSyncFlow() {
+  /* 1.7.0 (BUG-21): a PIN reset from the lock screen: this device's sync goes on as it was */
+  if (sync.started()) { sync.request('signin'); return; }
   let p;
   try { p = await sync.firstPlan(); } catch (e) { toast(`Signed in. Sync will start when the service answers (${e.message})`, { ms: 8000 }); return; }
   let choice = p.plan;
-  if (choice === 'ask') choice = await openMergeDialog(p.local, p.remote);
+  const uid = account.current()?.userId;
+  /* review: after a first sync that failed, the next try (a poll, a focus) keeps the answer given, without asking again */
+  if (choice === 'ask') choice = answered?.userId === uid ? answered.choice : await openMergeDialog(p.local, p.remote);
   if (!choice) choice = 'merge';                     // closing the dialog keeps everything (the default)
-  try { await sync.firstSync(choice); } catch (e) { toast(e.message, { ms: 8000 }); }
+  answered = { userId: uid, choice };
+  try { await sync.firstSync(choice); answered = null; } catch (e) { toast(e.message, { ms: 8000 }); }
   rerender();
 }
 

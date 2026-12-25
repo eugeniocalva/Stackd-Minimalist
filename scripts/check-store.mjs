@@ -428,7 +428,11 @@ S.tasks = S.tasks.filter((x) => !['In QA', 'In QA archived', 'Elsewhere'].includ
   assert.ok(!store.allTags().includes('trip-tag'), 'a deleted board takes its labels out of the pool');
   store.restoreList(b.id, { toArchive: archivedAt });
   assert.deepEqual([b.status, b.archivedAt, b.deletedAt], ['archived', archivedAt, null], 'Undo of a delete made from Archived');
-  assert.equal(store.restoreTask(c2.id).fellBack, true, 'a card restored while its board is away falls back to a live board');
+  /* 1.7.0 (BUG-69): an archived board still exists, so the card goes back onto it (it fell back to a live board);
+     archived again here so the rest of this block is unchanged. The deleted-board case: check-fixes-notes.mjs */
+  const r2 = store.restoreTask(c2.id);
+  assert.deepEqual([r2.listId, r2.fellBack, r2.boardArchived], [b.id, false, true], 'a card restored while its board is archived goes back onto it');
+  store.archiveTask(c2.id);
   store.restoreList(b.id);
   assert.equal(b.status, 'active');
   assert.deepEqual(store.tasksOf(b.id).map((x) => x.title), ['Pack'], 'Restore brings the cards back where they were');

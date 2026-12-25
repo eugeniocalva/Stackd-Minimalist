@@ -295,21 +295,27 @@
   var ALLOWED_TAGS = ["br", "b", "i", "u", "s"];
   var INLINE_MAP = { b: "b", strong: "b", i: "i", em: "i", u: "u", s: "s", strike: "s", del: "s" };
   var BLOCK = /* @__PURE__ */ new Set(["p", "div", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "pre", "section", "article"]);
+  var CELL = /* @__PURE__ */ new Set(["td", "th"]);
   var DROP_CONTENT = /<(script|style|head|title|template)\b[^>]*>[\s\S]*?<\/\1\s*>/gi;
   var TOKEN = /<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<\/?([a-zA-Z][a-zA-Z0-9]*)(?:\s[^>]*)?\/?>|<[^>]*>/g;
+  var numRef = (e) => e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+  var isChar = (c) => Number.isFinite(c) && c > 0 && c <= 1114111 && (c < 55296 || c > 57343);
   var ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
-  var escText = (s) => s.replace(/[<>"']/g, (c) => ESC[c]).replace(/&(?!#?\w+;)/g, "&amp;");
+  var escText = (s) => s.replace(/[<>"']/g, (c) => ESC[c]).replace(/&(?!#?\w+;)/g, "&amp;").replace(/&(#x[0-9a-f]+|#\d+);/gi, (all, e) => isChar(numRef(e)) ? all : "&#xFFFD;");
   function sanitize(html) {
     const src = String(html ?? "").replace(DROP_CONTENT, "");
     const out = [];
     const open3 = [];
-    let last2 = 0, atStart = true, boundary = false;
+    let last2 = 0, atStart = true, boundary = false, cell = false;
     const flushBoundary = () => {
       if (boundary && !atStart) out.push("<br>");
+      else if (cell && !atStart && !/(?:\s|<br>)$/.test(out[out.length - 1] || "")) out.push(" ");
       boundary = false;
+      cell = false;
     };
     const pushText = (text2) => {
       if (!text2) return;
+      if (!text2.trim() && (boundary || cell)) return;
       if (text2.trim()) {
         flushBoundary();
         atStart = false;
@@ -330,10 +336,15 @@
       if (raw === "br") {
         if (ALLOWED_TAGS.includes("br") && !atStart) out.push("<br>");
         boundary = false;
+        cell = false;
         continue;
       }
       if (BLOCK.has(raw)) {
         boundary = true;
+        continue;
+      }
+      if (CELL.has(raw)) {
+        cell = true;
         continue;
       }
       const mapped = INLINE_MAP[raw];
@@ -353,19 +364,22 @@
   var ENTITY = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
   var decode = (s) => s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (all, e) => {
     if (e[0] === "#") {
-      const code = e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
-      return Number.isFinite(code) ? String.fromCodePoint(code) : all;
+      const code = numRef(e);
+      return isChar(code) ? String.fromCodePoint(code) : "�";
     }
     return ENTITY[e.toLowerCase()] ?? all;
   });
   function toText(html) {
     const src = String(html ?? "").replace(DROP_CONTENT, "");
-    let s = "", last2 = 0, boundary = false;
+    let s = "", last2 = 0, boundary = false, cell = false;
     const text2 = (t2) => {
       if (!t2) return;
-      if (t2.trim() && boundary) {
-        s += "\n";
+      if (!t2.trim() && (boundary || cell)) return;
+      if (t2.trim() && boundary) s += "\n";
+      else if (t2.trim() && cell && s && !/\s$/.test(s)) s += " ";
+      if (t2.trim()) {
         boundary = false;
+        cell = false;
       }
       s += t2;
     };
@@ -376,7 +390,9 @@
       if (raw === "br") {
         s += "\n";
         boundary = false;
+        cell = false;
       } else if (raw && BLOCK.has(raw)) boundary = true;
+      else if (raw && CELL.has(raw)) cell = true;
     }
     text2(src.slice(last2));
     return decode(s).replace(/\n{3,}/g, "\n\n").replace(/^\n+|\n+$/g, "");
@@ -530,7 +546,8 @@
   }
   var saveFailed = () => {
   };
-  var saveBroken = false;
+  var saidAt = 0;
+  var SAY_AGAIN_MS = 5 * 6e4;
   function setSaveFailed(fn) {
     saveFailed = fn;
   }
@@ -538,12 +555,10 @@
   function save() {
     try {
       write();
-      saveBroken = false;
     } catch (e) {
-      if (!saveBroken) {
-        saveBroken = true;
-        saveFailed(e);
-      }
+      if (Date.now() - saidAt < SAY_AGAIN_MS) return;
+      saidAt = Date.now();
+      saveFailed(e);
     }
   }
   var renderer = () => {
@@ -611,7 +626,7 @@
       checkedAt: 0,
       ...state3.plan || {}
     };
-    if (!PLAN_TIERS.includes(state3.plan.tier)) state3.plan.tier = "free";
+    if (!PLAN_TIERS.includes(state3.plan.tier) && state3.plan.tier !== "tester") state3.plan.tier = "free";
     if (!isDateFormat(state3.dateFormat)) state3.dateFormat = defaultDateFormat();
     setDefaultDateFormat(state3.dateFormat);
     return state3;
@@ -801,7 +816,8 @@
   var tagged = () => [...S.tasks, ...S.notes].filter((x) => !isGone(x));
   var allTags = () => normalizeTags([...S.labels, ...tagged().flatMap((x) => x.tags)]);
   var sameTag = (a, b) => a.toLowerCase() === b.toLowerCase();
-  var tagUseCount = (name) => tagged().filter((x) => x.tags.some((t2) => sameTag(t2, name))).length;
+  var own = (x) => !listById(x.listId)?.share;
+  var ownTags = () => normalizeTags([...S.labels, ...tagged().filter(own).flatMap((x) => x.tags)]);
   var noteById = (id) => S.notes.find((n) => n.id === id);
   var activeNotes = () => S.notes.filter((n) => n.status === "active");
   function sortedNotes(sort = S.notesSort) {
@@ -844,16 +860,17 @@
     added: m.actions.filter((a) => a.status === "added").length
   });
   var minutesStale = (m) => !!(m.minutes && m.transcript && m.transcript.updatedAt > m.minutes.transcriptUpdatedAt);
-  var meetingIsEmpty = (m) => !m.recording && !m.transcript && !m.title.trim();
+  var meetingIsEmpty = (m) => !m.recording && !m.transcript && !m.title.trim() && !m.jobs?.transcribe && !m.jobs?.summarise;
   var folderCount = (status3) => folderTasks(status3).length + folderNotes(status3).length + folderMeetings(status3).length + folderBoards(status3).length;
   var tagUseCounts = (name) => ({
-    tasks: S.tasks.filter((t2) => !isGone(t2) && t2.tags.some((x) => sameTag(x, name))).length,
+    tasks: S.tasks.filter((t2) => !isGone(t2) && own(t2) && t2.tags.some((x) => sameTag(x, name))).length,
+    // 1.7.0 (BUG-35)
     notes: S.notes.filter((n) => n.status !== "deleted" && n.tags.some((x) => sameTag(x, name))).length
   });
   var priorityById = (id) => S.priorities.find((p) => p.id === id);
   var priorityIdByName = (name) => S.priorities.find((p) => p.name.toLowerCase() === String(name ?? "").trim().toLowerCase())?.id || "none";
   var priorityName = (id) => priorityById(id)?.name || "None";
-  var priorityUseCount = (id) => S.tasks.filter((t2) => !isGone(t2) && t2.priority === id).length;
+  var priorityUseCount = (id) => S.tasks.filter((t2) => !isGone(t2) && own(t2) && t2.priority === id).length;
   function sortedTasks(listId) {
     const n = S.priorities.length;
     const rank = (p) => {
@@ -917,11 +934,15 @@
     commit();
   }
   function reorderTask(id, beforeId) {
-    const ordered = sortedTasks(taskById(id).listId).filter((t2) => t2.id !== id);
-    const idx = ordered.findIndex((t2) => t2.id === beforeId);
+    const ordered = sortedTasks(taskById(id).listId).filter((t3) => t3.id !== id);
+    const idx = ordered.findIndex((t3) => t3.id === beforeId);
     ordered.splice(idx === -1 ? ordered.length : idx, 0, taskById(id));
-    ordered.forEach((t2, i) => {
-      t2.order = i;
+    const t2 = taskById(id), group = ordered.filter((x) => x.done === t2.done), k = group.indexOf(t2);
+    const prev = group[k - 1], next2 = group[k + 1];
+    const order = !prev && !next2 ? t2.order : !prev ? next2.order - 1 : !next2 ? prev.order + 1 : (prev.order + next2.order) / 2;
+    if ((!prev || order > prev.order) && (!next2 || order < next2.order)) t2.order = order;
+    else ordered.forEach((x, i) => {
+      x.order = i;
     });
     commit();
   }
@@ -936,6 +957,7 @@
     const wasDone = t2.done;
     if (lane === DONE_LANE) rememberOrigin(t2);
     else doneOrigin.delete(t2.id);
+    if (t2.lane !== lane) t2.order = nextOrder();
     t2.lane = lane;
     t2.done = lane === "done";
     if (wasDone && !t2.done) armReminder(t2);
@@ -1138,6 +1160,14 @@
       UI.screen = "meetings";
     }
   };
+  function recoverTake(fromId, rec) {
+    const from = meetingById(fromId);
+    const m = blankMeeting({ title: `${from ? meetingTitle(from) : defaultMeetingTitle(rec.recordedAt)} · recovered take` });
+    m.recording = { key: rec.key, mimeType: rec.mimeType, durationMs: rec.durationMs, sizeBytes: rec.sizeBytes, recordedAt: rec.recordedAt };
+    S.meetings.push(m);
+    commit();
+    return m;
+  }
   function newMeeting() {
     const m = blankMeeting();
     S.meetings.push(m);
@@ -1169,7 +1199,7 @@
   }
   function setTranscript(id, { source, fileName = null, segments, speakers }) {
     const m = meetingById(id);
-    if (!m || m.status !== "active") return;
+    if (!m) return;
     const now2 = Date.now();
     m.transcript = {
       source,
@@ -1195,7 +1225,7 @@
     touchMeeting(m);
     commit();
   }
-  function setMinutes(id, minutes, actions = []) {
+  function setMinutes(id, minutes, actions = [], { transcriptUpdatedAt = null } = {}) {
     const m = meetingById(id);
     if (!m || !m.transcript) return;
     const now2 = Date.now();
@@ -1204,10 +1234,14 @@
       decisions: (minutes?.decisions || []).map((x) => String(x).trim()).filter(Boolean),
       openQuestions: (minutes?.openQuestions || []).map((x) => String(x).trim()).filter(Boolean),
       generatedAt: now2,
-      transcriptUpdatedAt: m.transcript.updatedAt
+      transcriptUpdatedAt: transcriptUpdatedAt ?? m.transcript.updatedAt
+      // 1.7.0 (BUG-47)
     };
+    const kept = m.actions.filter((a) => a.status !== "proposed");
+    const before = m.actions.filter((a) => a.status === "proposed");
+    const taken = /* @__PURE__ */ new Set();
     m.actions = [
-      ...m.actions.filter((a) => a.status !== "proposed"),
+      ...kept,
       ...actions.map((a) => ({
         id: uid(),
         title: String(a.title ?? "").trim(),
@@ -1216,12 +1250,25 @@
         excerpt: String(a.excerpt ?? "").trim(),
         status: "proposed",
         taskId: null
-      })).filter((a) => a.title)
+      })).filter((a) => a.title).map((a) => ({ ...a, proposedTitle: a.title })).filter((a) => !kept.some((k) => sameAction(k, a))).map((a) => {
+        const old = before.find((b) => !taken.has(b.id) && sameAction(b, a));
+        if (old) {
+          taken.add(old.id);
+          a.id = old.id;
+          a.proposedTitle = old.proposedTitle || a.proposedTitle;
+        }
+        return a;
+      })
     ];
     m.lastError = null;
     touchMeeting(m);
     commit();
   }
+  var actionText = (s) => String(s ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+  var sameAction = (k, a) => {
+    const t2 = actionText(a.title);
+    return !!t2 && (t2 === actionText(k.title) || t2 === actionText(k.proposedTitle));
+  };
   function editMinutes(id, patch2) {
     const m = meetingById(id);
     if (!m?.minutes || m.status !== "active") return;
@@ -1303,10 +1350,15 @@
     touchMeeting(m);
     commit();
   }
-  function addActionToBoard(id, actionId, draft2) {
+  function addActionToBoard(id, actionId, draft2, card = null) {
     const m = meetingById(id);
-    const a = actionOf(m, actionId);
-    if (!a || a.status !== "proposed" || !isLive(listById(draft2.listId))) return null;
+    let a = actionOf(m, actionId);
+    if (!m || !isLive(listById(draft2.listId))) return null;
+    if (!a && card) {
+      a = { id: actionId, title: String(card.title ?? ""), due: card.due || null, priority: card.priority || "none", excerpt: String(card.excerpt ?? ""), status: "proposed", taskId: null };
+      m.actions.push(a);
+    }
+    if (!a || a.status !== "proposed") return null;
     a.title = String(draft2.title ?? a.title).trim() || a.title;
     const t2 = addTask({ ...draft2, title: a.title, from: { meetingId: id, actionId } });
     a.status = "added";
@@ -1483,6 +1535,15 @@
         if (S.currentList === list3.id) S.currentList = activeLists()[0].id;
       }
     }
+    const r = made.remembered;
+    if (r) {
+      const i = S.importLayouts.findIndex((l) => l.id === r.id);
+      if (i !== -1) {
+        if (r.was) S.importLayouts[i] = r.was;
+        else S.importLayouts.splice(i, 1);
+      }
+      if (r.dropped && !S.importLayouts.some((l) => l.id === r.dropped.id)) S.importLayouts.push(r.dropped);
+    }
     commit();
   }
   function rememberImport(layout) {
@@ -1499,8 +1560,10 @@
     };
     if (was) S.importLayouts[i] = next2;
     else S.importLayouts.unshift(next2);
+    const dropped = S.importLayouts[50] || null;
     S.importLayouts = S.importLayouts.slice(0, 50);
     commit();
+    return { id: next2.id, was, dropped };
   }
   function renameImportLayout(id, name) {
     const l = S.importLayouts.find((x) => x.id === id);
@@ -1600,6 +1663,7 @@
       lastCompletedAt: t2.lastCompletedAt,
       reminderFiredAt: t2.reminderFiredAt
     };
+    t2.recurDay = t2.recurDay ?? anchorDayOf(t2.due, t2.recur);
     const nextDue = nextOccurrence(t2.due, t2.recur, void 0, t2.recurDay);
     if (t2.start) t2.start = addDays(t2.start, daysBetween(t2.due, nextDue));
     t2.due = nextDue;
@@ -1681,6 +1745,8 @@
     const n = String(name ?? "").trim();
     if (!n) return null;
     const list3 = { id, name: n, lanes: defaultLanes(), status: "active", archivedAt: null, deletedAt: null, ...share ? { share } : {} };
+    const last2 = Math.max(S.lists.length - 1, ...S.lists.map((l) => Number.isFinite(l.position) ? l.position : -1));
+    list3.position = last2 + 1;
     S.lists.push(list3);
     S.currentList = list3.id;
     UI.screen = "list";
@@ -1693,8 +1759,12 @@
     const [l] = S.lists.splice(i, 1);
     const j = beforeId ? S.lists.findIndex((x) => x.id === beforeId) : -1;
     S.lists.splice(j === -1 ? S.lists.length : j, 0, l);
+    S.lists.forEach((x, n) => {
+      x.position = n;
+    });
     commit();
   }
+  var boardOrder = (lists) => lists.map((l, i) => [l, Number.isFinite(l.position) ? l.position : i]).sort((a, b) => a[1] - b[1]).map(([l]) => l);
   function setShares(shares) {
     let changed = false;
     for (const l of S.lists) {
@@ -1711,7 +1781,10 @@
     if (!l) return false;
     S.tasks = S.tasks.filter((t2) => t2.listId !== id);
     S.lists = S.lists.filter((x) => x.id !== id);
-    if (!S.lists.length) S.lists.push({ id: uid(), name: "Board", lanes: defaultLanes(), status: "active", archivedAt: null, deletedAt: null });
+    if (!activeLists().length) {
+      const last2 = Math.max(S.lists.length - 1, ...S.lists.map((l2) => Number.isFinite(l2.position) ? l2.position : -1));
+      S.lists.push({ id: uid(), name: "Board", lanes: defaultLanes(), status: "active", archivedAt: null, deletedAt: null, position: last2 + 1 });
+    }
     if (S.currentList === id) S.currentList = activeLists()[0].id;
     if (UI.screen === "detail" && !taskById(UI.detailId)) {
       UI.detailId = null;
@@ -1787,6 +1860,18 @@
     const n = (name || "").trim();
     if (!lane || laneId === DONE_LANE || !n || lane.name === n) return;
     lane.name = n;
+    commit();
+  }
+  var canMoveLane = (listId, laneId, dir) => {
+    const lanes = lanesOf(listId);
+    const i = lanes.findIndex((l) => l.id === laneId), j = i + dir;
+    return i !== -1 && laneId !== DONE_LANE && j >= 0 && j < lanes.length && lanes[j].id !== DONE_LANE;
+  };
+  function moveLane(listId, laneId, dir) {
+    const lanes = listById(listId)?.lanes;
+    if (!lanes || !canMoveLane(listId, laneId, dir)) return;
+    const i = lanes.findIndex((l) => l.id === laneId), j = i + dir;
+    [lanes[i], lanes[j]] = [lanes[j], lanes[i]];
     commit();
   }
   var canDeleteLane = (listId, laneId) => laneId !== DONE_LANE && lanesOf(listId).some((l) => l.id === laneId);
@@ -1884,7 +1969,7 @@
   function deletePriority(id) {
     S.priorities = S.priorities.filter((p) => p.id !== id);
     S.tasks.forEach((t2) => {
-      if (t2.priority === id) {
+      if (t2.priority === id && own(t2)) {
         t2.priority = "none";
         touch(t2);
       }
@@ -1902,7 +1987,7 @@
     if (!label || label === from) return;
     const swap = (tags) => normalizeTags(tags.map((x) => sameTag(x, from) ? label : x));
     S.labels = swap(S.labels);
-    [...S.tasks, ...S.notes].forEach((t2) => {
+    [...S.tasks.filter(own), ...S.notes].forEach((t2) => {
       if (t2.tags.some((x) => sameTag(x, from))) {
         t2.tags = swap(t2.tags);
         touch(t2);
@@ -1910,9 +1995,13 @@
     });
     commit();
   }
+  function labelMergeTarget(from, to) {
+    const [label] = normalizeTags([to]);
+    return label && ownTags().find((x) => sameTag(x, label) && !sameTag(x, from)) || null;
+  }
   function deleteLabel(name) {
     S.labels = S.labels.filter((x) => !sameTag(x, name));
-    [...S.tasks, ...S.notes].forEach((t2) => {
+    [...S.tasks.filter(own), ...S.notes].forEach((t2) => {
       if (t2.tags.some((x) => sameTag(x, name))) {
         t2.tags = t2.tags.filter((x) => !sameTag(x, name));
         touch(t2);
@@ -1959,7 +2048,8 @@
     const t2 = taskById(id);
     if (!t2 || t2.status === "active") return null;
     const o = t2.origin || { listId: t2.listId, lane: t2.lane, order: t2.order };
-    const fellBack = !isLive(listById(o.listId));
+    const boardArchived = listById(o.listId)?.status === "archived";
+    const fellBack = !boardArchived && !isLive(listById(o.listId));
     t2.listId = fellBack ? activeLists()[0].id : o.listId;
     t2.lane = !fellBack && lanesOf(t2.listId).some((l) => l.id === o.lane) ? o.lane : workLane(t2.listId);
     t2.order = keepPosition ? o.order : nextOrder();
@@ -1971,7 +2061,7 @@
     armReminder(t2);
     touch(t2);
     commit();
-    return { listId: t2.listId, lane: t2.lane, fellBack };
+    return { listId: t2.listId, lane: t2.lane, fellBack, boardArchived };
   }
   function deleteForever(id) {
     S.tasks = S.tasks.filter((t2) => t2.id !== id);
@@ -1985,14 +2075,14 @@
     S.meetings = S.meetings.filter((m) => m.status !== "deleted");
     commit();
   }
-  function purgeDeleted(now2 = Date.now()) {
-    const keep2 = (x) => x.status !== "deleted" || now2 - x.deletedAt < RETENTION_MS;
+  function purgeDeleted(now2 = Date.now(), may = () => true) {
+    const keep2 = (kind) => (x) => x.status !== "deleted" || now2 - x.deletedAt < RETENTION_MS || !may(kind, x);
     const before = S.tasks.length + S.notes.length + S.meetings.length + S.lists.length;
-    S.lists.filter((l) => !keep2(l)).forEach((l) => dropList(l.id));
-    S.tasks = S.tasks.filter(keep2);
-    S.notes = S.notes.filter(keep2);
-    dropMedia(S.meetings.filter((m) => !keep2(m)));
-    S.meetings = S.meetings.filter(keep2);
+    S.lists.filter((l) => !keep2("list")(l)).forEach((l) => dropList(l.id));
+    S.tasks = S.tasks.filter(keep2("task"));
+    S.notes = S.notes.filter(keep2("note"));
+    dropMedia(S.meetings.filter((m) => !keep2("meeting")(m)));
+    S.meetings = S.meetings.filter(keep2("meeting"));
     const removed = before - S.tasks.length - S.notes.length - S.meetings.length - S.lists.length;
     if (removed) save();
     return removed;
@@ -2035,6 +2125,7 @@
       if (kind === "meeting") dropMedia(S.meetings.filter((m) => m.id === id));
       S[key] = S[key].filter((x) => x.id !== id);
     }
+    if (upserts.some((u) => u.kind === "list")) S.lists = boardOrder(S.lists);
     if (!S.lists.length) S.lists.push({ id: uid(), name: "Board", lanes: defaultLanes() });
     withSettings(S);
     const gone = (id) => !taskById(id) && !noteById(id) && !meetingById(id);
@@ -2064,7 +2155,9 @@
       dateFormat: S.dateFormat,
       priorities: S.priorities,
       labels: S.labels,
-      currentList: S.currentList
+      currentList: S.currentList,
+      importLayouts: S.importLayouts
+      // 1.7.0 (BUG-59): a refused restore left them replaced, and the next save kept them
     };
     const mine = new Map(S.meetings.map((m) => [m.id, m]));
     const now2 = Date.now();
@@ -2307,12 +2400,11 @@
   var toldNative = "";
   function applyTheme() {
     const theme = resolvedTheme();
-    if (document.documentElement.dataset.theme !== theme) {
-      document.documentElement.dataset.theme = theme;
-      document.querySelectorAll('meta[name="theme-color"]').forEach((m) => {
-        m.content = theme === "dark" ? "#0b0f19" : "#f4f7f9";
-      });
-    }
+    if (document.documentElement.dataset.theme !== theme) document.documentElement.dataset.theme = theme;
+    const bar2 = theme === "dark" ? "#0b0f19" : "#f4f7f9";
+    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => {
+      if (m.content !== bar2) m.content = bar2;
+    });
     const setting = S.theme === "light" || S.theme === "dark" ? S.theme : "system";
     if (toldNative === `${setting}/${theme}`) return;
     toldNative = `${setting}/${theme}`;
@@ -2804,6 +2896,130 @@
       vv.removeEventListener("scroll", fit);
     };
   }
+  var ROW_ATTRS = ["data-id", "data-prio", "data-label", "data-lane"];
+  var attrSel = (el, name) => `${el.tagName.toLowerCase()}[${name}="${CSS.escape(el.getAttribute(name))}"]`;
+  function focusKey(el) {
+    if (!el?.isConnected || !el.closest?.("#app")) return null;
+    if (el.id) return [`#${CSS.escape(el.id)}`];
+    const own3 = [...el.attributes].find((a) => a.name.startsWith("data-"))?.name;
+    if (!own3) return null;
+    const row2 = el.parentElement?.closest(ROW_ATTRS.map((a) => `[${a}]`).join(","));
+    const rowAttr = row2 && ROW_ATTRS.find((a) => row2.hasAttribute(a));
+    return rowAttr ? [`${attrSel(row2, rowAttr)} ${attrSel(el, own3)}`, attrSel(el, own3)] : [attrSel(el, own3)];
+  }
+  function caretOf(el) {
+    if (!el) return null;
+    if (typeof el.selectionStart === "number") {
+      try {
+        return { s: el.selectionStart, e: el.selectionEnd };
+      } catch {
+        return null;
+      }
+    }
+    if (!el.isContentEditable) return null;
+    const sel = globalThis.getSelection?.();
+    if (!sel?.rangeCount) return null;
+    const r = sel.getRangeAt(0);
+    if (!el.contains(r.startContainer) || !el.contains(r.endContainer)) return null;
+    const at = (node, o) => {
+      const pre = document.createRange();
+      pre.selectNodeContents(el);
+      pre.setEnd(node, o);
+      return pre.toString().length;
+    };
+    return { s: at(r.startContainer, r.startOffset), e: at(r.endContainer, r.endOffset), editable: true };
+  }
+  function putCaret(el, c) {
+    if (!el || !c) return;
+    if (!c.editable) {
+      try {
+        el.setSelectionRange?.(c.s, c.e);
+      } catch {
+      }
+      return;
+    }
+    if (!el.isContentEditable) return;
+    const find = (n) => {
+      const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let t2 = walk.nextNode(), left = n; t2; t2 = walk.nextNode()) {
+        if (left <= t2.length) return [t2, left];
+        left -= t2.length;
+      }
+      return [el, el.childNodes.length];
+    };
+    const [sn, so] = find(c.s), [en, eo] = find(c.e);
+    const r = document.createRange();
+    r.setStart(sn, so);
+    r.setEnd(en, eo);
+    const sel = globalThis.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(r);
+  }
+  function refocus(key) {
+    const root = document.getElementById("app");
+    for (const [i, sel] of (key || []).entries()) {
+      const found = root?.querySelectorAll(sel) || [];
+      if (found.length !== 1 && !(i === 0 && found.length)) continue;
+      const el = found[0].disabled ? found[0].parentElement?.querySelector("button:not(:disabled)") : found[0];
+      el?.focus({ preventScroll: true });
+      if (el && document.activeElement === el) return true;
+    }
+    return false;
+  }
+  var TABBABLE = 'button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex], [contenteditable="true"]';
+  var modals = [];
+  var topmost = () => [...document.querySelectorAll("body > .overlay, body > .menu-popover")].pop() || null;
+  function syncInert() {
+    for (let i = modals.length - 1; i >= 0; i--) if (!modals[i].isConnected) modals.splice(i, 1);
+    const root = document.getElementById("app");
+    if (root) root.inert = modals.length > 0;
+  }
+  var watching = null;
+  function makeModal(ov) {
+    const opener = document.activeElement;
+    const key = focusKey(opener);
+    ov.querySelector('[role="dialog"], [role="alertdialog"]')?.setAttribute("aria-modal", "true");
+    modals.push(ov);
+    syncInert();
+    if (!watching && typeof MutationObserver === "function") {
+      watching = new MutationObserver(syncInert);
+      watching.observe(document.body, { childList: true });
+    }
+    const onTab = (e) => {
+      if (e.key !== "Tab" || topmost() !== ov) return;
+      const items = [...ov.querySelectorAll(TABBABLE)].filter((x) => x.tabIndex >= 0 && x.getClientRects().length);
+      if (!items.length) {
+        e.preventDefault();
+        return;
+      }
+      const first = items[0], last2 = items[items.length - 1], at = document.activeElement;
+      if (!ov.contains(at)) {
+        e.preventDefault();
+        first.focus();
+      } else if (e.shiftKey && at === first) {
+        e.preventDefault();
+        last2.focus();
+      } else if (!e.shiftKey && at === last2) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onTab);
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      document.removeEventListener("keydown", onTab);
+      if (modals.includes(ov)) modals.splice(modals.indexOf(ov), 1);
+      syncInert();
+      setTimeout(() => {
+        const at = document.activeElement;
+        if (at && at !== document.body && at.isConnected) return;
+        if (opener?.isConnected && opener !== document.body && !opener.closest("[inert]")) opener.focus({ preventScroll: true });
+        else refocus(key);
+      }, 0);
+    };
+  }
   function overlay(innerHTML, { onClose } = {}) {
     if (toastEl && !toastEl.querySelector(".toast-action")) dismissToast({ now: true });
     const ov = document.createElement("div");
@@ -2811,21 +3027,27 @@
     ov.innerHTML = innerHTML;
     document.body.appendChild(ov);
     const unpin = pinToViewport(ov);
+    const release = makeModal(ov);
     const close = (result2) => {
       unpin();
       ov.remove();
-      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("keydown", onKey, true);
+      release();
       onClose?.(result2);
     };
     const onKey = (e) => {
-      if (e.key === "Escape") close(void 0);
+      if (e.key === "Escape" && topmost() === ov) {
+        e.stopPropagation();
+        close(void 0);
+      }
     };
     ov.addEventListener("click", (e) => {
       if (e.target === ov) close(void 0);
     });
-    document.addEventListener("keydown", onKey);
+    document.addEventListener("keydown", onKey, true);
     return { ov, close };
   }
+  var confirmFocusTarget = (danger) => danger ? "[data-cancel]" : "[data-ok]";
   function confirmDialog(title, body, { confirmLabel = "Confirm", danger = false } = {}) {
     return new Promise((resolve2) => {
       const { ov, close } = overlay(`
@@ -2839,13 +3061,13 @@
       </div>`, { onClose: (r) => resolve2(r === true) });
       ov.querySelector("[data-cancel]").addEventListener("click", () => close(false));
       ov.querySelector("[data-ok]").addEventListener("click", () => close(true));
-      ov.querySelector("[data-ok]").focus();
+      ov.querySelector(confirmFocusTarget(danger)).focus();
     });
   }
-  function noticeDialog(title, body, { label = "OK" } = {}) {
+  function noticeDialog(title, body, { label = "OK", holdKeys = false } = {}) {
     return new Promise((resolve2) => {
       const { ov, close } = overlay(`
-      <div class="sheet dialog" role="alertdialog" aria-labelledby="dlg-title" aria-describedby="dlg-body">
+      <div class="sheet dialog" role="alertdialog" aria-labelledby="dlg-title" aria-describedby="dlg-body" tabindex="-1">
         <h2 id="dlg-title">${esc(title)}</h2>
         <p id="dlg-body">${esc(body)}</p>
         <div class="dialog-actions">
@@ -2853,7 +3075,7 @@
         </div>
       </div>`, { onClose: () => resolve2() });
       ov.querySelector("[data-ok]").addEventListener("click", () => close());
-      ov.querySelector("[data-ok]").focus();
+      (holdKeys ? ov.querySelector('[role="alertdialog"]') : ov.querySelector("[data-ok]")).focus();
     });
   }
   function choiceDialog(title, body, choices) {
@@ -2897,7 +3119,10 @@
       ov.querySelector("[data-cancel]").addEventListener("click", () => close(null));
       ov.querySelector("[data-ok]").addEventListener("click", ok);
       input.addEventListener("keydown", (e) => {
-        if (e.key === "Enter") ok();
+        if (e.key === "Enter") {
+          e.preventDefault();
+          ok();
+        }
       });
       input.focus();
       input.select();
@@ -2934,14 +3159,37 @@
     const close = () => {
       back.remove();
       pop.remove();
-      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("keydown", onKey, true);
+    };
+    const choices = () => [...pop.querySelectorAll(".menu-item:not(:disabled)")];
+    const leave4 = () => {
+      close();
+      if (anchorEl?.isConnected) anchorEl.focus({ preventScroll: true });
     };
     const onKey = (e) => {
-      if (e.key === "Escape") close();
+      if (topmost() !== pop) return;
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        e.preventDefault();
+        leave4();
+        return;
+      }
+      if (e.key === "Tab") {
+        e.preventDefault();
+        leave4();
+        return;
+      }
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const all = choices();
+        const i = all.indexOf(document.activeElement);
+        all[(i + (e.key === "ArrowDown" ? 1 : all.length - 1)) % all.length]?.focus();
+      }
     };
     back.addEventListener("click", close);
-    document.addEventListener("keydown", onKey);
+    document.addEventListener("keydown", onKey, true);
     bind(pop, close);
+    choices()[0]?.focus({ preventScroll: true });
   }
   function downloadFile(blob2, name) {
     const url = URL.createObjectURL(blob2);
@@ -2955,9 +3203,22 @@
     setTimeout(() => URL.revokeObjectURL(url), 1e4);
   }
 
+  // src/legal.js
+  var APP_ORIGIN = "https://app.stackdplatform.com";
+  var APP_HOST = new URL(APP_ORIGIN).host;
+  var TERMS_URL = `${APP_ORIGIN}/terms.html`;
+  var PRIVACY_URL = `${APP_ORIGIN}/privacy.html`;
+  var DELETION_URL = `${APP_ORIGIN}/account-deletion.html`;
+  var TERMS_VERSION = "2026-12-24";
+  var PRIVACY_VERSION = "2026-12-24";
+  var appName = () => globalThis.Capacitor?.isNativePlatform?.() ? "Minimalist" : "Stack'd";
+  function isLegacyOrigin(host = globalThis.location?.hostname || "") {
+    return /(^|\.)github\.io$/i.test(host);
+  }
+
   // src/ui/schedule.js
   var WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-  var TABBABLE = 'button:not([disabled]):not([tabindex="-1"]), input:not([disabled]), select:not([disabled])';
+  var TABBABLE2 = 'button:not([disabled]):not([tabindex="-1"]), input:not([disabled]), select:not([disabled])';
   var monthOf = (iso) => ({ year: +iso.slice(0, 4), month: +iso.slice(5, 7) - 1 });
   var weekday = (iso) => ((/* @__PURE__ */ new Date(iso + "T00:00:00")).getDay() + 6) % 7;
   var longDate = (iso) => (/* @__PURE__ */ new Date(iso + "T00:00:00")).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
@@ -2978,7 +3239,8 @@
       case "default":
         return `${when2}. Saving asks to allow notifications.`;
       case "denied":
-        return "Notifications are blocked for Stack'd. Allow them in settings to get this reminder.";
+        return `Notifications are blocked for ${appName()}. Allow them in settings to get this reminder.`;
+      // 1.7.0 (BUG-53)
       case "install":
         return "Reminders need Stack'd on your Home Screen (iOS 16.4 or later). Tasks in this Safari tab don't move there.";
       case "file":
@@ -3104,13 +3366,15 @@
       if (opener?.isConnected) opener.focus?.();
     };
     const onKey = (e) => {
+      const at = document.activeElement;
+      if (at && !ov.contains(at) && at.closest?.(".overlay")) return;
       if (e.key === "Escape") {
         e.stopPropagation();
         close();
         return;
       }
       if (e.key !== "Tab") return;
-      const items = [...sheet2.querySelectorAll(TABBABLE)];
+      const items = [...sheet2.querySelectorAll(TABBABLE2)];
       const first = items[0], last2 = items[items.length - 1];
       if (!sheet2.contains(document.activeElement)) {
         e.preventDefault();
@@ -3286,10 +3550,12 @@
   </div>`;
     document.body.appendChild(ov);
     const unpin = pinToViewport(ov);
+    const release = makeModal(ov);
     const q = (s) => ov.querySelector(s);
     const close = () => {
       unpin();
       ov.remove();
+      release();
     };
     ov.addEventListener("click", (e) => {
       if (e.target === ov) close();
@@ -3399,7 +3665,10 @@
       q("[data-submit]").disabled = !q(".sheet-title").value.trim();
     });
     q(".sheet-title").addEventListener("keydown", (e) => {
-      if (e.key === "Enter") submit();
+      if (e.key === "Enter") {
+        e.preventDefault();
+        submit();
+      }
     });
     ov.addEventListener("keydown", (e) => {
       if (e.key === "Escape") close();
@@ -3413,7 +3682,8 @@
     return `
   <div class="pinpad ${disabled ? "is-disabled" : ""}" data-pinpad>
     <p class="pin-label" data-pin-label>${esc(label)}</p>
-    <div class="pin-dots" role="status" aria-live="polite" aria-label="0 of ${PIN_LENGTH} digits entered" data-pin-dots>
+    <div class="pin-dots" role="status" aria-live="polite" data-pin-dots>
+      <span class="sr-only" data-pin-count>0 of ${PIN_LENGTH} digits entered</span>
       ${Array.from({ length: PIN_LENGTH }, () => '<span class="pin-dot"></span>').join("")}
     </div>
     <p class="pin-error" role="alert" data-pin-error>${esc(error)}</p>
@@ -3425,12 +3695,12 @@
   function bindPinpad(root, { onComplete, onChange: onChange3 = null } = {}) {
     const pad6 = root.querySelector("[data-pinpad]");
     const dots = pad6.querySelectorAll(".pin-dot");
-    const live = pad6.querySelector("[data-pin-dots]");
+    const count2 = pad6.querySelector("[data-pin-count]");
     let pin = "";
     let busy = false;
     const show4 = () => {
       dots.forEach((d, i) => d.classList.toggle("on", i < pin.length));
-      live.setAttribute("aria-label", `${pin.length} of ${PIN_LENGTH} digits entered`);
+      count2.textContent = `${pin.length} of ${PIN_LENGTH} digits entered`;
       onChange3?.(pin.length);
     };
     const press = (k) => {
@@ -3456,6 +3726,8 @@
         return;
       }
       if (e.target.closest?.("input, textarea, select")) return;
+      const layers = document.querySelectorAll(".overlay");
+      if (layers.length && !layers[layers.length - 1].contains(pad6)) return;
       if (/^\d$/.test(e.key)) {
         e.preventDefault();
         press(e.key);
@@ -3585,18 +3857,6 @@
     }
   }
 
-  // src/legal.js
-  var APP_ORIGIN = "https://app.stackdplatform.com";
-  var APP_HOST = new URL(APP_ORIGIN).host;
-  var TERMS_URL = `${APP_ORIGIN}/terms.html`;
-  var PRIVACY_URL = `${APP_ORIGIN}/privacy.html`;
-  var DELETION_URL = `${APP_ORIGIN}/account-deletion.html`;
-  var TERMS_VERSION = "2026-11-16";
-  var PRIVACY_VERSION = "2026-11-16";
-  function isLegacyOrigin(host = globalThis.location?.hostname || "") {
-    return /(^|\.)github\.io$/i.test(host);
-  }
-
   // src/account.js
   var ACCOUNT_KEY = "stackd-account";
   var AGE_KEY = "stackd-age-refused";
@@ -3631,7 +3891,7 @@
   function init() {
     state = read2();
     onSignedOut(() => {
-      if (state) forget({ keepData: true, reason: "signed_out" });
+      if (state) forget(leaving || { keepData: true, reason: "signed_out" });
     });
     if (state && client() !== "web") ready = get(TOKEN_KEY).then((t2) => {
       setBearer(t2);
@@ -3661,8 +3921,23 @@
   }
   var start = (email) => request("/v1/auth/start", { method: "POST", body: { email } });
   var verify = (email, code) => request("/v1/auth/verify", { method: "POST", body: { email, code } });
+  var lockedTo = () => null;
+  function setLockedTo(fn) {
+    lockedTo = fn;
+  }
+  var notTheLockedOne = (who) => Object.assign(new Error(`This device is locked to ${who.email}. Sign in with that email, or remove the data from this device.`), { code: "not_allowed" });
+  function onlyLockedTo(email) {
+    const who = lockedTo();
+    if (who && String(email ?? "").trim().toLowerCase() !== String(who.email ?? "").toLowerCase()) throw notTheLockedOne(who);
+  }
   async function established(answer3, pin) {
     const a = answer3.account;
+    const who = lockedTo();
+    if (who && a.id !== who.userId) {
+      if (!answer3.token) await request("/v1/account/signout", { method: "POST", body: {} }).catch(() => {
+      });
+      throw notTheLockedOne(who);
+    }
     if (answer3.token) {
       if (!await set(TOKEN_KEY, answer3.token)) throw Object.assign(new Error("This device cannot keep a session safely."), { code: "misconfigured" });
       setBearer(answer3.token);
@@ -3689,6 +3964,7 @@
   }
   var common = () => ({ label: deviceLabel(), legacyId: S.plan.subscriberId });
   async function register(email, ticket, pin) {
+    onlyLockedTo(email);
     const a = await request("/v1/auth/register", {
       method: "POST",
       body: { email, ticket, pin, adult: true, termsVersion: TERMS_VERSION, privacyVersion: PRIVACY_VERSION, ...common() }
@@ -3696,9 +3972,11 @@
     return established(a, pin);
   }
   async function signIn(email, ticket, pin) {
+    onlyLockedTo(email);
     return established(await request("/v1/auth/signin", { method: "POST", body: { email, ticket, pin, ...common() } }), pin);
   }
   async function resetPin(email, ticket, pin) {
+    onlyLockedTo(email);
     return established(await request("/v1/auth/pin/reset", { method: "POST", body: { email, ticket, pin, label: deviceLabel() } }), pin);
   }
   async function checkPin(pin) {
@@ -3723,12 +4001,16 @@
     return a;
   }
   var signOutDevice = (sessionId) => request("/v1/account/signout", { method: "POST", body: { sessionId } });
+  var leaving = null;
   async function signOut({ everywhere = false, keepData = true } = {}) {
+    leaving = { keepData };
     try {
       await request("/v1/account/signout", { method: "POST", body: everywhere ? { all: true } : {} });
     } catch (e) {
       if (e.code !== "signed_out") {
       }
+    } finally {
+      leaving = null;
     }
     forget({ keepData });
   }
@@ -3738,7 +4020,7 @@
   }
   async function deleteAccount({ pin, ticket, keepData }) {
     await request("/v1/account/delete", { method: "POST", body: ticket ? { ticket } : { pin } });
-    forget({ keepData });
+    forget({ keepData, reason: "deleted" });
   }
   var forgetHooks = /* @__PURE__ */ new Set();
   function onForget(fn) {
@@ -3808,16 +4090,19 @@
   var waiting = () => current2()?.waiting === true;
 
   // src/formats/csv.js
-  function parse2(s, sep, maxRows = Infinity) {
+  function parse2(s, sep, maxRows = Infinity, keep2 = Infinity) {
     const rows = [];
-    let row2 = [], cell = "", quoted = false, i = 0;
+    let row2 = [], cell = "", quoted = false, i = 0, dropped = 0;
     const endCell = () => {
       row2.push(cell);
       cell = "";
     };
     const endRow = () => {
       endCell();
-      if (row2.some((c) => c !== "")) rows.push(row2);
+      if (row2.some((c) => c !== "")) {
+        if (rows.length < keep2) rows.push(row2);
+        else dropped++;
+      }
       row2 = [];
     };
     while (i < s.length && rows.length < maxRows) {
@@ -3862,6 +4147,7 @@
       i++;
     }
     if (rows.length < maxRows && (cell !== "" || row2.length)) endRow();
+    if (keep2 !== Infinity) rows.dropped = dropped;
     return rows;
   }
   function sniff(s) {
@@ -3880,12 +4166,12 @@
     }
     return best;
   }
-  function parseCSV(text2) {
+  function parseCSV(text2, { keep: keep2 = Infinity } = {}) {
     let s = String(text2 ?? "");
     if (s.charCodeAt(0) === 65279) s = s.slice(1);
     const named = /^sep=(.)\r?\n/.exec(s);
     if (named) s = s.slice(named[0].length);
-    return parse2(s, named ? named[1] : sniff(s));
+    return parse2(s, named ? named[1] : sniff(s), Infinity, keep2);
   }
 
   // src/formats/xml.js
@@ -4024,9 +4310,10 @@
   };
   var noise = (name) => name === "xmlns" || name.startsWith("xmlns:") || name.startsWith("xml:") || name.startsWith("xsi:");
   function toValue(root) {
-    const own2 = (node) => Object.keys(node.attrs).filter((k) => !noise(k));
+    const own3 = (node) => Object.keys(node.attrs).filter((k) => !noise(k));
+    const RECORD_TAGS = /* @__PURE__ */ new Set(["task", "todo", "item", "card", "issue", "ticket", "note", "event", "record", "row", "entry", "story"]);
     const value = (node, isRoot) => {
-      const a = isRoot ? [] : own2(node);
+      const a = isRoot ? [] : own3(node);
       const kids = node.kids;
       if (!kids.length) {
         const text2 = node.text.trim();
@@ -4037,20 +4324,26 @@
         return o2;
       }
       const first = kids[0].name;
+      const pairLike = (k) => {
+        if (k.kids.length || typeof k.attrs.name !== "string" || !k.attrs.name.trim()) return false;
+        if (RECORD_TAGS.has(localName(k.name).toLowerCase())) return false;
+        const n = own3(k).length;
+        return !!k.text.trim() || n === 1 || n === 2 && typeof k.attrs.value === "string";
+      };
       let same2 = true, pairs2 = true;
       for (const k of kids) {
         if (k.name !== first) same2 = false;
-        if (k.kids.length || typeof k.attrs.name !== "string" || !k.attrs.name.trim()) pairs2 = false;
+        if (!pairLike(k)) pairs2 = false;
       }
       if (same2 && pairs2 && !a.length) {
         const o2 = /* @__PURE__ */ Object.create(null);
         for (const k of kids) {
           const key = k.attrs.name.trim().slice(0, 200);
-          if (!(key in o2)) o2[key] = k.text.trim();
+          if (!(key in o2)) o2[key] = k.text.trim() || (k.attrs.value ?? "").trim();
         }
         return o2;
       }
-      if (same2 && !a.length && (kids.length > 1 || kids[0].kids.length > 0 || own2(kids[0]).length > 0)) {
+      if (same2 && !a.length && (kids.length > 1 || kids[0].kids.length > 0 || own3(kids[0]).length > 0)) {
         const values = kids.map((k) => value(k, false));
         return values.every(Array.isArray) ? values.flat() : values;
       }
@@ -4150,7 +4443,8 @@
     }
     throw new Error(`unsupported compression ${entry.method}`);
   }
-  var readDocumentXml = (buffer) => readEntry(buffer, "word/document.xml");
+  var MAX_DOCUMENT_XML_BYTES = 32 * 1024 * 1024;
+  var readDocumentXml = (buffer) => readEntry(buffer, "word/document.xml", MAX_DOCUMENT_XML_BYTES);
 
   // src/formats/xlsx.js
   var MB = 1024 * 1024;
@@ -4425,7 +4719,7 @@
     key: ["shortlink", "id", "cardid", "taskid", "key", "issuekey", "url", "shorturl", "link"]
   };
   var norm = (s) => String(s ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
-  var own = (o, k) => o !== null && typeof o === "object" && Object.prototype.hasOwnProperty.call(o, k);
+  var own2 = (o, k) => o !== null && typeof o === "object" && Object.prototype.hasOwnProperty.call(o, k);
   var isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
   var scalar = (v) => typeof v === "string" || typeof v === "number" || typeof v === "boolean";
   var str = (v) => v === null || v === void 0 ? "" : String(v);
@@ -4517,9 +4811,10 @@
       if (byName) return byName.p;
       return isRef && fits.length === 1 ? fits[0].p : null;
     };
-    const columns = [], cells = [];
+    const columns = [], cells = [], lined = [];
     for (const key of keys) {
       const target = pointsTo(key);
+      let asList = false;
       const resolve2 = (v) => {
         const o = target.byId.get(String(v));
         if (!o) return "";
@@ -4536,7 +4831,10 @@
             return (parts.some((p) => /^\[[ x]\] /.test(p)) ? parts.join("\n") : parts.join(", ")).slice(0, MAX_CELL2);
           }
           if (itemLike(v)) return itemLines(v).slice(0, MAX_CELL2);
-          if (v.every(scalar)) return v.map(String).join("\n").slice(0, MAX_CELL2);
+          if (v.every(scalar)) {
+            asList = true;
+            return v.map(String).join("\n").slice(0, MAX_CELL2);
+          }
           if (v.every(isObj)) {
             const inner = v.map(itemsIn).filter(Boolean);
             if (inner.length) return inner.map(itemLines).join("\n").slice(0, MAX_CELL2);
@@ -4550,17 +4848,32 @@
           if (nameOf(v) !== "") return nameOf(v).slice(0, MAX_CELL2);
           const keys2 = Object.keys(v);
           const one = keys2.length === 1 ? v[keys2[0]] : null;
-          if (typeof one === "string") return cellText(one);
+          if (typeof one === "string") {
+            asList = true;
+            return cellText(one);
+          }
           return "";
         }
         return "";
       };
-      const column3 = records.map((r) => cell(r?.[key]));
+      let lists = 0, others2 = 0;
+      const column3 = records.map((r) => {
+        asList = false;
+        const c = cell(r?.[key]);
+        if (c !== "") {
+          if (asList) lists++;
+          else others2++;
+        }
+        return c;
+      });
       if (!column3.some((c) => c !== "") && records.some((r) => isObj(r?.[key]) || Array.isArray(r?.[key]))) continue;
       columns.push(target && !seen.has(target.name) && !columns.includes(target.name) ? target.name : key);
       cells.push(column3);
+      lined.push(lists > 0 && others2 === 0);
     }
-    return finish({ columns: uniqueNames(columns), rows: records.map((_, i) => cells.map((c) => c[i])) });
+    const names = uniqueNames(columns);
+    const listed = names.filter((_, i) => lined[i]);
+    return finish({ columns: names, rows: records.map((_, i) => cells.map((c) => c[i])), ...listed.length ? { listed } : {} });
   }
   function tableFromPart(doc2, parts, path) {
     const records = getPath(doc2, path);
@@ -4598,7 +4911,9 @@
       }
       return fromDocument(toValue(root));
     }
-    const rows = parseCSV(body).map((r) => r.map((c) => /^''*[=+\-@\t\r]/.test(c) ? c.slice(1) : c));
+    const read4 = parseCSV(body, { keep: MAX_ROWS2 + 2 });
+    if (read4.dropped) throw tooMany(read4.length - 1 + read4.dropped);
+    const rows = read4.map((r) => r.map((c) => /^''*[=+\-@\t\r]/.test(c) ? c.slice(1) : c));
     return { kind: "table", table: tableFromRows(rows) };
   }
   function fromDocument(doc2) {
@@ -4696,12 +5011,16 @@
     for (const c of columns.map(norm).join("|")) h = (h << 5) + h + c.codePointAt(0) >>> 0;
     return `c${columns.length}-${h.toString(36)}`;
   }
+  var linkPrefix = (column3) => `k-${norm(column3).slice(0, 30)}`;
+  var OLD_KEY = /^c\d+-[0-9a-z]+:([\s\S]+)$/;
+  var UNIQUE_LINK = 12;
   var truthy = (v) => /^(true|yes|y|1|x|done|complete|completed|✓)$/i.test(str(v).trim());
   var COLOURS = /^(green|yellow|orange|red|purple|blue|sky|lime|pink|black|grey|gray|white|brown|teal|violet|amber)(_(light|dark))?$/i;
-  function parseLabels(cell) {
+  function parseLabels(cell, oneALine = false) {
     const seen = /* @__PURE__ */ new Set();
     const text2 = str(cell);
-    return text2.split(/\n/.test(text2.trim()) ? /\r?\n/ : /[,;]/).map((raw) => {
+    const quoted = oneALine ? null : /^\s*"((?:[^"]|"")*)"\s*$/.exec(text2);
+    return (quoted ? [quoted[1].replace(/""/g, '"')] : text2.split(oneALine || /\n/.test(text2.trim()) ? /\r?\n/ : /[,;]/)).map((raw) => {
       let s = raw.trim().replace(/^#+/, "");
       const m = /^(.*\S)\s*\(([^()]+)\)$/.exec(s);
       if (m && COLOURS.test(m[2].trim())) s = m[1].trim();
@@ -4852,11 +5171,12 @@
     const lists = col("list");
     const labels = col("labels");
     const placed = new Set(Object.values(mapping).filter(Boolean));
+    const lined = !!table.listed?.includes(mapping.labels);
     return {
       rows: table.rows.length,
       untitled: titles.filter((t2) => !t2.trim()).length,
       lists: lists ? tally(lists.map((v) => v.trim()).filter(Boolean)) : [],
-      labels: labels ? tally(labels.flatMap(parseLabels)) : [],
+      labels: labels ? tally(labels.flatMap((c) => parseLabels(c, lined))) : [],
       dates: dateOrderOf([...col("due") || [], ...col("start") || []]),
       archived: (col("archived") || []).filter(truthy).length,
       done: (col("done") || []).filter(truthy).length,
@@ -4877,10 +5197,13 @@
     const order = answers2.dateOrder === "mdy" ? "mdy" : "dmy";
     const fallback = ctx.lanes.find((l) => l.id !== "done") ? { id: ctx.lanes.find((l) => l.id !== "done").id } : { name: "Backlog" };
     const keysHere = new Set(ctx.existing.map((t2) => t2.importKey).filter(Boolean));
+    const layoutPrefix = signature(table.columns);
+    const oldLinks = new Set([...keysHere].map((k) => OLD_KEY.exec(k)?.[1]).filter((v) => v && v.length >= UNIQUE_LINK));
     const titlesHere = new Set(ctx.existing.map((t2) => `${t2.lane}
 ${str(t2.title).trim().toLowerCase()}`));
     const out = { items: [], skipped: 0, leftOut: { untitled: 0, archived: 0, priority: 0 }, counts: { done: 0, lanes: 0, labels: 0 } };
     const newLanes = /* @__PURE__ */ new Set(), labelsUsed = /* @__PURE__ */ new Set();
+    const lined = !!table.listed?.includes(mapping.labels);
     for (const row2 of table.rows) {
       const title = get2(row2, "title").replace(/\s+/g, " ").trim().slice(0, 2e3);
       if (!title) {
@@ -4893,7 +5216,7 @@ ${str(t2.title).trim().toLowerCase()}`));
         continue;
       }
       const listName = get2(row2, "list").trim();
-      const choice = listName ? own(answers2.lists, listName) ? answers2.lists[listName] : defaultListChoice(listName, ctx.lanes) : null;
+      const choice = listName ? own2(answers2.lists, listName) ? answers2.lists[listName] : defaultListChoice(listName, ctx.lanes) : null;
       let done3 = truthy(get2(row2, "done"));
       let lane = fallback;
       if (choice?.kind === "done") {
@@ -4907,9 +5230,9 @@ ${str(t2.title).trim().toLowerCase()}`));
       }
       if (done3) lane = { id: "done" };
       const written = get2(row2, "key").trim().slice(0, 160);
-      const key = written ? `${ctx.keyPrefix || "file"}:${written}` : "";
+      const key = !written ? "" : written.length >= UNIQUE_LINK && ctx.linkPrefix ? `${ctx.linkPrefix}:${written}` : `${ctx.keyPrefix || "file"}:${written}`;
       const laneRef = lane.id || `new:${lane.name.toLowerCase()}`;
-      const before = key ? keysHere.has(key) : titlesHere.has(`${laneRef}
+      const before = key ? keysHere.has(key) || keysHere.has(`${layoutPrefix}:${written}`) || oldLinks.has(written) : titlesHere.has(`${laneRef}
 ${title.toLowerCase()}`);
       if (before && answers2.repeats !== "import") {
         out.skipped++;
@@ -4917,8 +5240,8 @@ ${title.toLowerCase()}`);
       }
       const tags = [];
       let priority = "none";
-      for (const label of parseLabels(get2(row2, "labels"))) {
-        const what = own(answers2.labels, label) ? answers2.labels[label] : "keep";
+      for (const label of parseLabels(get2(row2, "labels"), lined)) {
+        const what = own2(answers2.labels, label) ? answers2.labels[label] : "keep";
         if (what === "drop") continue;
         if (isObj(what) && ctx.priorities.some((p) => p.id === what.priority)) {
           priority = what.priority;
@@ -5081,7 +5404,14 @@ ${title.toLowerCase()}`);
     if (!lanes.some((l) => l.id === DONE_LANE)) lanes.push({ id: DONE_LANE, name: "Done" });
     if (lanes.length === 1) lanes.unshift({ id: "backlog", name: "Backlog" });
     lanes = [...lanes.filter((l) => l.id !== DONE_LANE), lanes.find((l) => l.id === DONE_LANE)];
-    return { id: idOf(r.id, "a board"), name: text(r.name, 80).trim() || "Board", lanes, ...lifecycle(r, now2) };
+    return {
+      id: idOf(r.id, "a board"),
+      name: text(r.name, 80).trim() || "Board",
+      lanes,
+      ...Number.isFinite(r.position) ? { position: r.position } : {},
+      // 1.7.0 (BUG-73): its place among the boards; absent before 1.7.0
+      ...lifecycle(r, now2)
+    };
   }
   function cleanPriority(r) {
     obj(r, "a priority that is not a record");
@@ -5184,7 +5514,9 @@ ${title.toLowerCase()}`);
         priority: ctx.priorities.has(a.priority) ? a.priority : "none",
         excerpt: text(a.excerpt, 4e3),
         status: pick(a.status, ACTION_STATUSES, "proposed"),
-        taskId: typeof a.taskId === "string" && ID.test(a.taskId) ? a.taskId : null
+        taskId: typeof a.taskId === "string" && ID.test(a.taskId) ? a.taskId : null,
+        ...typeof a.proposedTitle === "string" && a.proposedTitle.trim() ? { proposedTitle: text(a.proposedTitle).trim() } : {}
+        // 1.7.0 (BUG-75)
       };
     }).filter((a) => a.title), "actions");
     return {
@@ -5355,6 +5687,7 @@ ${title.toLowerCase()}`);
 
   // src/sync.js
   var SYNC_KEY = "stackd-sync";
+  var KEPT_KEY = "stackd-sync-kept";
   var BATCH = 200;
   var DEBOUNCE_MS = 2e3;
   var POLL_MS = 3e4;
@@ -5398,6 +5731,12 @@ ${title.toLowerCase()}`);
     return data;
   }
   var plural = { list: "lists", task: "tasks", note: "notes", meeting: "meetings" };
+  var ID2 = /^[A-Za-z0-9_-]{1,64}$/;
+  var wireOf = (kind, x, space2 = null) => {
+    const d = toWire(kind, x);
+    if (space2 && kind === "list") delete d.position;
+    return d;
+  };
   function collect(state3, { space: space2 = null } = {}) {
     const out = /* @__PURE__ */ new Map();
     const shared2 = new Set((state3.lists || []).filter((l) => l.share).map((l) => l.id));
@@ -5406,16 +5745,17 @@ ${title.toLowerCase()}`);
       return space2 ? board === space2 && shared2.has(space2) : !shared2.has(board);
     };
     for (const kind of space2 ? ["list", "task"] : ["list", "task", "note", "meeting"]) {
-      for (const x of state3[plural[kind]] || []) if (inScope(kind, x)) out.set(`${kind}:${x.id}`, { kind, id: x.id, data: toWire(kind, x) });
+      for (const x of state3[plural[kind]] || []) if (inScope(kind, x)) out.set(`${kind}:${x.id}`, { kind, id: x.id, data: wireOf(kind, x, space2) });
     }
     if (!space2) out.set("settings:settings", { kind: "settings", id: "settings", data: toWire("settings", state3) });
     return out;
   }
   var nextChangedAt = (now2, offset, previous = 0) => Math.max(Math.round(now2 + offset), previous + 1);
-  function diff(collected, shadow, now2, offset = 0) {
+  function diff(collected, shadow, now2, offset = 0, seen = null) {
     const changes = [];
     for (const [key, r] of collected) {
       const h = hash(canonical(r.data));
+      seen?.set(key, h);
       const s = shadow[key];
       if (!s || s[0] !== h) changes.push({ key, hash: h, kind: r.kind, id: r.id, changedAt: nextChangedAt(now2, offset, s?.[1]), deleted: false, data: r.data });
     }
@@ -5432,6 +5772,20 @@ ${title.toLowerCase()}`);
     if (empty(remote.counts) && !remote.counts.list) return "upload";
     if (local.untouched || empty(local.counts)) return "download";
     return "ask";
+  }
+  function mergeWinner(kind, mine, theirs, kept, offset = 0) {
+    if (kept && kept[0] === hash(canonical(mine))) return "server";
+    if (kind === "list" || kind === "settings") return kept && theirs.changedAt <= kept[1] ? "local" : "union";
+    if (kept && theirs.changedAt <= kept[1]) return "local";
+    return (mine.updatedAt || 0) + offset > theirs.changedAt ? "local" : "server";
+  }
+  function unionOf(kind, mine, theirs) {
+    const add2 = (a = [], b = []) => [...a, ...b.filter((x) => !a.some((y) => (y?.id ?? y) === (x?.id ?? x)))];
+    if (kind === "list") {
+      const lanes = (l) => (l.lanes || []).filter((x) => x.id !== "done");
+      return { ...theirs, lanes: [...add2(lanes(theirs), lanes(mine)), ...(theirs.lanes || []).filter((x) => x.id === "done")] };
+    }
+    return { ...theirs, priorities: add2(theirs.priorities, mine.priorities), labels: add2(theirs.labels, mine.labels), imports: add2(theirs.imports, mine.imports) };
   }
   function load() {
     try {
@@ -5500,7 +5854,7 @@ ${title.toLowerCase()}`);
     return running;
   }
   var spacesOf = () => doc.spaces ||= {};
-  var spaceDiff = (id) => diff(collect(S, { space: id }), spacesOf()[id].shadow, Date.now(), doc.serverOffset);
+  var spaceDiff = (id, seen = null) => diff(collect(S, { space: id }), spacesOf()[id].shadow, Date.now(), doc.serverOffset, seen);
   function pendingNow() {
     if (!doc) return 0;
     return diff(collect(S), doc.shadow, Date.now(), doc.serverOffset).length + Object.keys(spacesOf()).reduce((n, id) => n + spaceDiff(id).length, 0);
@@ -5516,22 +5870,22 @@ ${title.toLowerCase()}`);
   }
   function addSpace(id) {
     if (!doc) return;
-    spacesOf()[id] ||= { cursor: 0, shadow: {} };
+    spacesOf()[id] ||= { cursor: 0, shadow: {}, fresh: true };
     saveDoc();
   }
   function applyShared(sh) {
     if (!doc || !sh) return;
     doc.shared = { spaces: sh.spaces || [], invites: sh.invites || [] };
-    for (const s of doc.shared.spaces) spacesOf()[s.id] ||= { cursor: 0, shadow: {} };
+    for (const s of doc.shared.spaces) spacesOf()[s.id] ||= { cursor: 0, shadow: {}, fresh: true };
     setShares(Object.fromEntries(doc.shared.spaces.map((s) => [s.id, { role: s.role, ownerEmail: s.ownerEmail, members: s.members }])));
     saveDoc();
     sharedListeners.forEach((fn) => fn(doc.shared));
   }
   function spaceGone(id) {
-    const name = S.lists.find((l) => l.id === id)?.name;
+    const board = S.lists.find((l) => l.id === id);
     delete spacesOf()[id];
     if (doc.shared) doc.shared.spaces = doc.shared.spaces.filter((s) => s.id !== id);
-    if (name !== void 0 && removeSharedBoard(id)) goneListeners.forEach((fn) => fn(name));
+    if (board?.share && removeSharedBoard(id)) goneListeners.forEach((fn) => fn(board.name));
   }
   function dropSpace(id) {
     if (!doc) return;
@@ -5564,8 +5918,9 @@ ${title.toLowerCase()}`);
       let more = true;
       const wire = (cs) => cs.map(({ key, hash: _h, ...c }) => c);
       while (more) {
-        const changes = diff(collect(S), doc.shadow, Date.now(), doc.serverOffset).slice(0, BATCH);
-        const spaceChanges = Object.fromEntries(Object.keys(spacesOf()).map((id) => [id, spaceDiff(id).slice(0, BATCH)]));
+        const seen = /* @__PURE__ */ new Map(), seenIn = {};
+        const changes = diff(collect(S), doc.shadow, Date.now(), doc.serverOffset, seen).slice(0, BATCH);
+        const spaceChanges = Object.fromEntries(Object.keys(spacesOf()).map((id) => [id, spacesOf()[id].fresh ? [] : spaceDiff(id, seenIn[id] = /* @__PURE__ */ new Map()).slice(0, BATCH)]));
         const spaces = Object.fromEntries(Object.entries(spaceChanges).map(([id, cs]) => [id, { cursor: spacesOf()[id].cursor, changes: wire(cs) }]));
         const sent = performance.now?.() ?? 0;
         const r = await request("/v1/sync", { method: "POST", body: { cursor: doc.cursor, changes: wire(changes), spaces }, timeout: 6e4 });
@@ -5574,7 +5929,7 @@ ${title.toLowerCase()}`);
         const refused = new Set((r.rejected || []).map((x) => `${x.kind}:${x.id}`));
         for (const c of changes) if (!refused.has(c.key)) doc.shadow[c.key] = [c.hash, c.changedAt];
         const gone = (r.rejected || []).filter((x) => x.reason === "deleted").map((x) => ({ kind: x.kind, id: x.id, changedAt: 0, deleted: true, data: null }));
-        const again2 = applyInbound([...r.changes || [], ...gone]);
+        const again2 = applyInbound([...r.changes || [], ...gone], { seen });
         doc.cursor = r.cursor;
         more = r.more || changes.length === BATCH || !!again2;
         for (const [id, res] of Object.entries(r.spaces || {})) {
@@ -5589,11 +5944,20 @@ ${title.toLowerCase()}`);
           const dead = (res.rejected || []).filter((x) => x.reason === "deleted").map((x) => ({ kind: x.kind, id: x.id, changedAt: 0, deleted: true, data: null }));
           if ((res.rejected || []).some((x) => x.reason === "not_allowed")) sp.cursor = 0;
           else sp.cursor = res.cursor;
-          if (applyInbound([...res.changes || [], ...dead], { space: id })) more = true;
+          if (sp.fresh) {
+            seed2([...res.changes || [], ...dead], doc.kept?.[id], { space: id });
+            if (!res.more) {
+              delete sp.fresh;
+              if (doc.kept) delete doc.kept[id];
+              more = true;
+            }
+          } else if (applyInbound([...res.changes || [], ...dead], { space: id, seen: seenIn[id] })) more = true;
           if (res.more || (spaceChanges[id] || []).length === BATCH) more = true;
         }
         applyShared(r.shared);
       }
+      if (doc.kept && !Object.values(spacesOf()).some((s) => s.fresh)) delete doc.kept;
+      if (purgeDeleted(Date.now(), synced)) again = true;
       doc.lastSyncAt = Date.now();
       doc.paused = null;
       saveDoc();
@@ -5619,9 +5983,10 @@ ${title.toLowerCase()}`);
     }
     return [...out.values()];
   }
-  function applyInbound(changes, { space: space2 = null } = {}) {
+  function applyInbound(changes, { space: space2 = null, seen = null } = {}) {
     const sp = space2 ? spacesOf()[space2] : null;
-    if (sp?.held) changes = latestByKey([...Object.values(sp.held), ...changes]);
+    const waiting3 = space2 ? sp : doc;
+    if (waiting3?.held) changes = latestByKey([...Object.values(waiting3.held), ...changes]);
     if (!changes.length) return;
     if (space2 && S.lists.some((l) => l.id === space2 && !l.share)) return;
     const shadow = space2 ? sp.shadow : doc.shadow;
@@ -5649,6 +6014,17 @@ ${title.toLowerCase()}`);
         held[key] = c;
         continue;
       }
+      const here = c.kind === "settings" ? S : (S[plural[c.kind]] || []).find((x) => x.id === c.id);
+      if (seen?.has(key) && here && hash(canonical(wireOf(c.kind, here, space2))) !== seen.get(key)) {
+        shadow[key] = [hash(canonical(c.data)), Math.max(shadow[key]?.[1] || 0, c.changedAt || 0)];
+        continue;
+      }
+      const homeless = !space2 && c.kind === "task" && !lists.some((l) => l?.id === c.data?.listId);
+      if (homeless && shadow[`list:${c.data?.listId}`]?.[0] === null && (c.data?.status ?? "active") === "active") continue;
+      if (homeless && (c.data?.status ?? "active") === "active") {
+        held[key] = c;
+        continue;
+      }
       const prios = space2 && c.kind === "task" && typeof c.data?.priority === "string" && !priorities.some((p) => p.id === c.data.priority) ? [...priorities, { id: c.data.priority }] : priorities;
       let clean2;
       try {
@@ -5657,9 +6033,18 @@ ${title.toLowerCase()}`);
         continue;
       }
       if (space2 && c.kind === "task" && clean2.listId !== space2) continue;
+      const isId = (v) => typeof v === "string" && ID2.test(v);
+      if (homeless && isId(c.data.listId)) {
+        clean2.listId = c.data.listId;
+        if (isId(c.data.lane)) clean2.lane = c.data.lane;
+      }
       const local = c.kind === "settings" ? null : (S[plural[c.kind]] || []).find((x) => x.id === c.id);
       const record2 = c.kind === "settings" ? clean2 : fromWire(c.kind, clean2, local);
-      if (space2 && c.kind === "list") record2.share = { role: share.role, ownerEmail: share.ownerEmail, members: share.members || [] };
+      if (space2 && c.kind === "list") {
+        record2.share = { role: share.role, ownerEmail: share.ownerEmail, members: share.members || [] };
+        if (Number.isFinite(local?.position)) record2.position = local.position;
+        else delete record2.position;
+      }
       let resend = false;
       if (c.kind === "task" && local) {
         for (const field of ["description", "importKey"]) {
@@ -5670,11 +6055,15 @@ ${title.toLowerCase()}`);
         }
       }
       if (c.kind === "settings" && !("imports" in clean2) && S.importLayouts?.length) resend = true;
+      if (!space2 && c.kind === "list" && !("position" in clean2) && Number.isFinite(local?.position)) {
+        record2.position = local.position;
+        resend = true;
+      }
       upserts.push({ kind: c.kind, record: record2, key, changedAt: c.changedAt, resend });
     }
-    if (sp) {
-      if (Object.keys(held).length) sp.held = held;
-      else delete sp.held;
+    if (waiting3) {
+      if (Object.keys(held).length) waiting3.held = held;
+      else delete waiting3.held;
     }
     applyRemote({ upserts, deletes });
     const now2 = collect(S, { space: space2 });
@@ -5684,6 +6073,35 @@ ${title.toLowerCase()}`);
     }
     return upserts.some((u) => u.resend);
   }
+  function seed2(changes, kept, { space: space2 = null } = {}) {
+    const shadow = space2 ? spacesOf()[space2].shadow : doc.shadow;
+    const mineAll = collect(S, { space: space2 });
+    const take = [], theirs = {};
+    for (const c of latestByKey(changes)) {
+      const key = `${c.kind}:${c.id}`;
+      const mine = mineAll.get(key);
+      if (c.deleted || !mine) {
+        take.push(c);
+        continue;
+      }
+      const h = hash(canonical(c.data));
+      const win = hash(canonical(mine.data)) === h ? "same" : mergeWinner(c.kind, mine.data, c, kept?.[key], doc.serverOffset);
+      if (win === "server") {
+        take.push(c);
+        continue;
+      }
+      if (win === "union") take.push({ ...c, data: unionOf(c.kind, mine.data, c.data) });
+      theirs[key] = [h, c.changedAt];
+    }
+    applyInbound(take, { space: space2 });
+    Object.assign(shadow, theirs);
+  }
+  function synced(kind, x) {
+    const space2 = kind === "task" && S.lists.find((l) => l.id === x.listId)?.share ? x.listId : null;
+    const s = (space2 ? spacesOf()[space2]?.shadow : doc.shadow)?.[`${kind}:${x.id}`];
+    return !!s && s[0] === hash(canonical(wireOf(kind, x, space2)));
+  }
+  var cleanUpDeleted = () => signedIn() ? 0 : purgeDeleted();
   async function firstPlan() {
     const r = await request("/v1/sync/summary");
     const local = { untouched: isUntouchedSeed(), counts: countsOf2(S) };
@@ -5692,19 +6110,38 @@ ${title.toLowerCase()}`);
   async function firstSync(choice) {
     const a = current();
     if (!a) return;
-    doc = { userId: a.userId, cursor: 0, serverOffset: 0, shadow: {}, lastSyncAt: null, paused: null, spaces: {}, shared: null };
+    doc = null;
+    localStorage.removeItem(SYNC_KEY);
+    const next2 = { userId: a.userId, cursor: 0, serverOffset: 0, shadow: {}, lastSyncAt: null, paused: null, spaces: {}, shared: null };
+    let kept = null;
+    try {
+      kept = JSON.parse(localStorage.getItem(KEPT_KEY));
+    } catch {
+    }
+    if (kept?.userId !== a.userId) kept = null;
     if (choice === "merge" || choice === "replace") keep(choice);
-    if (choice === "download" || choice === "replace") {
-      const all = [];
+    const all = [];
+    if (choice !== "upload") {
       let cursor = 0, more = true;
       while (more) {
         const r = await request("/v1/sync", { method: "POST", body: { cursor, changes: [] }, timeout: 6e4 });
         all.push(...r.changes);
         cursor = r.cursor;
         more = r.more;
+        next2.serverOffset = Math.round(r.serverTime - Date.now());
       }
+      next2.cursor = cursor;
+      if (current()?.userId !== a.userId) return;
+    }
+    if (choice === "upload") doc = next2;
+    if (choice === "merge") {
+      doc = next2;
+      seed2(all, kept?.shadow);
+      doc.kept = kept?.spaces || null;
+    }
+    if (choice === "download" || choice === "replace") {
       const live = all.filter((c) => !c.deleted);
-      const lists = live.filter((c) => c.kind === "list").map((c) => cleanRemote("list", c.data, { lists: [], priorities: [] }));
+      const lists = boardOrder(live.filter((c) => c.kind === "list").map((c) => cleanRemote("list", c.data, { lists: [], priorities: [] })));
       const set3 = live.find((c) => c.kind === "settings");
       const settings2 = set3 ? cleanRemote("settings", set3.data, { lists, priorities: [] }) : { dateFormat: S.dateFormat, priorities: S.priorities, labels: S.labels };
       const read4 = (kind) => live.filter((c) => c.kind === kind).flatMap((c) => {
@@ -5717,39 +6154,55 @@ ${title.toLowerCase()}`);
       if (lists.some((l) => l.status === "active")) {
         replaceRecords({ lists, tasks: read4("task"), notes: read4("note"), meetings: read4("meeting"), settings: settings2 });
       }
-      doc.cursor = cursor;
       for (const [key, r] of collect(S)) {
         const c = all.find((x) => `${x.kind}:${x.id}` === key);
-        doc.shadow[key] = [hash(canonical(r.data)), c?.changedAt || 0];
+        next2.shadow[key] = [hash(canonical(r.data)), c?.changedAt || 0];
       }
       all.filter((c) => c.deleted).forEach((c) => {
-        doc.shadow[`${c.kind}:${c.id}`] = [null, c.changedAt];
+        next2.shadow[`${c.kind}:${c.id}`] = [null, c.changedAt];
       });
+      doc = next2;
     }
+    localStorage.removeItem(KEPT_KEY);
     saveDoc();
     await run();
   }
-  function reset() {
+  function reset({ keepShadow = false } = {}) {
     clearTimeout(timer);
     timer = null;
+    let d = doc;
+    if (!d) try {
+      d = JSON.parse(localStorage.getItem(SYNC_KEY));
+    } catch {
+      d = null;
+    }
     doc = null;
     localStorage.removeItem(SYNC_KEY);
+    localStorage.removeItem(KEPT_KEY);
+    if (keepShadow && d?.userId) {
+      const spaces = Object.fromEntries(Object.entries(d.spaces || {}).map(([id, sp]) => [id, sp.shadow || {}]));
+      try {
+        localStorage.setItem(KEPT_KEY, JSON.stringify({ userId: d.userId, shadow: d.shadow || {}, spaces }));
+      } catch {
+      }
+    }
     setStatus({ state: "synced", pending: 0, lastSyncAt: null, paused: null });
   }
-  onForget(reset);
+  onForget(({ keepData = true, reason: reason2 } = {}) => reset({ keepShadow: keepData && reason2 !== "deleted" }));
   var pendingCount = () => pendingNow();
 
   // src/ui/signin.js
   var RESEND_S = 60;
   var plural2 = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
   var countsLine = (c) => [plural2(c.list, "board"), plural2(c.task, "task"), plural2(c.note, "note"), plural2(c.meeting, "meeting")].join(", ");
-  function openSignIn({ mode = null } = {}) {
+  function openSignIn({ mode = null, email = "" } = {}) {
     const avail = availability();
     if (!avail.ok) {
       toast(avail.reason === "file" ? "Open Stack'd from its website to sign in." : avail.reason === "legacy" ? "Sign in at the new address." : "Sign-in arrives in the next update of the app.", { ms: 5e3 });
       return;
     }
-    const st = { mode, step: mode ? mode === "create" ? "age" : "email" : "choose", email: "", ticket: null, known: null, first: null, error: "", sentAt: 0 };
+    const st = { mode, step: mode ? mode === "create" ? "age" : "email" : "choose", email, ticket: null, known: null, first: null, error: "", sentAt: 0 };
+    const fixed = !!email;
     const history2 = [];
     const { ov, close } = overlay('<div class="sheet steps-sheet" role="dialog" aria-modal="true" aria-labelledby="step-title"></div>');
     const sheet2 = ov.querySelector(".sheet");
@@ -5821,8 +6274,9 @@ ${title.toLowerCase()}`);
            <button type="button" class="btn btn-primary btn-block" data-next disabled>Continue</button>`;
       } else if (s === "email") {
         html = `${head(st.mode === "create" ? "Your email" : "Sign in with your email")}
+        ${fixed ? `<p class="step-text">We send a code to <strong>${esc(st.email)}</strong>.</p>` : `
         <label class="sr-only" for="acct-email">Email</label>
-        <input class="input" id="acct-email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="you@example.com" value="${esc(st.email)}" data-email>
+        <input class="input" id="acct-email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="you@example.com" value="${esc(st.email)}" data-email>`}
         <p class="hint">By continuing you accept the <a href="${TERMS_URL}" target="_blank" rel="noopener">Terms</a> and the <a href="${PRIVACY_URL}" target="_blank" rel="noopener">Privacy Policy</a>.</p>
         <p class="step-error" role="alert">${esc(st.error)}</p>
         <button type="button" class="btn btn-primary btn-block" data-next>Send a code</button>`;
@@ -5886,7 +6340,7 @@ ${title.toLowerCase()}`);
       if (s === "email") {
         const input = q("[data-email]");
         const send = async () => {
-          st.email = input.value.trim();
+          if (!fixed) st.email = input.value.trim();
           if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(st.email)) {
             st.error = "Enter a valid email address.";
             draw3();
@@ -5904,10 +6358,10 @@ ${title.toLowerCase()}`);
           }
         };
         q("[data-next]").addEventListener("click", send);
-        input.addEventListener("keydown", (e) => {
+        input?.addEventListener("keydown", (e) => {
           if (e.key === "Enter") send();
         });
-        input.focus();
+        (input || q("[data-next]")).focus();
       }
       if (s === "code") {
         const input = q("[data-code]"), resend = q("[data-resend]");
@@ -5930,6 +6384,11 @@ ${title.toLowerCase()}`);
             const r = await verify(st.email, code);
             st.ticket = r.ticket;
             st.known = r.account === "existing";
+            if (fixed && !st.known) {
+              st.error = "There is no account for this email any more. Remove the data from this device instead.";
+              draw3();
+              return;
+            }
             if (!st.known) {
               if (st.mode !== "create") await ask();
               go(ageRefusedUntil() || st.mode !== "create" ? "age" : "pin-new");
@@ -6001,7 +6460,7 @@ ${title.toLowerCase()}`);
           go("email");
           return;
         }
-        if (e.code === "conflict") {
+        if (e.code === "conflict" && !fixed) {
           st.known = !st.known;
           go(st.known ? "pin-enter" : "age");
           return;
@@ -6023,7 +6482,12 @@ ${title.toLowerCase()}`);
     });
     return starting;
   }
+  var answered = null;
   async function firstSyncFlow() {
+    if (started()) {
+      request2("signin");
+      return;
+    }
     let p;
     try {
       p = await firstPlan();
@@ -6032,10 +6496,13 @@ ${title.toLowerCase()}`);
       return;
     }
     let choice = p.plan;
-    if (choice === "ask") choice = await openMergeDialog(p.local, p.remote);
+    const uid3 = current()?.userId;
+    if (choice === "ask") choice = answered?.userId === uid3 ? answered.choice : await openMergeDialog(p.local, p.remote);
     if (!choice) choice = "merge";
+    answered = { userId: uid3, choice };
     try {
       await firstSync(choice);
+      answered = null;
     } catch (e) {
       toast(e.message, { ms: 8e3 });
     }
@@ -6109,13 +6576,13 @@ ${title.toLowerCase()}`);
     applyShared(r.shared);
     if (accept2) await now();
   }
-  function parseEmails(text2, own2 = "") {
+  function parseEmails(text2, own3 = "") {
     const parts = String(text2 ?? "").split(/[\s,;]+/).map((s) => s.trim()).filter(Boolean);
     if (!parts.length) return { error: "Add at least one email address." };
     if (parts.length > 9) return { error: "A shared board has at most 10 people." };
     const bad2 = parts.find((p) => !/^[^\s@<>()]+@[^\s@<>()]+\.[^\s@<>()]+$/.test(p));
     if (bad2) return { error: `“${bad2}” is not an email address.` };
-    if (own2 && parts.some((p) => p.toLowerCase() === own2.toLowerCase())) return { error: "You are already on this board." };
+    if (own3 && parts.some((p) => p.toLowerCase() === own3.toLowerCase())) return { error: "You are already on this board." };
     return { emails: [...new Set(parts.map((p) => p.toLowerCase()))] };
   }
   var sharedBoards2 = () => S.lists.filter((l) => l.share && (l.status ?? "active") === "active");
@@ -6348,6 +6815,10 @@ ${title.toLowerCase()}`);
   function restoreWithToast(id) {
     const r = restoreTask(id);
     if (!r) return;
+    if (r.boardArchived) {
+      toast(`Restored to ${where(r.listId, r.lane)}. The board is archived.`, { action: { label: "Restore board", onClick: () => restoreBoardWithToast(r.listId) } });
+      return;
+    }
     toast(r.fellBack ? `Board no longer exists — restored to ${where(r.listId, r.lane)}` : `Restored to ${where(r.listId, r.lane)}`);
   }
   function moveWithFeedback(id, listId, lane) {
@@ -6446,7 +6917,7 @@ ${title.toLowerCase()}`);
   var RECS = "recordings";
   var CHUNKS = "chunks";
   var available2 = () => typeof indexedDB !== "undefined";
-  var keyFor = (meetingId) => `rec-${meetingId}`;
+  var keyFor = (meetingId, take = "") => take ? `rec-${meetingId}-${take}` : `rec-${meetingId}`;
   var dbPromise = null;
   function open() {
     if (!available2()) return Promise.reject(new Error("IndexedDB is not available"));
@@ -6560,7 +7031,7 @@ ${title.toLowerCase()}`);
   var REQUEST_TIMEOUT_MS = 15e4;
   var ALLOWANCE_TTL_MS = 10 * 60 * 1e3;
   var POLL_MS2 = 4e3;
-  var JOB_TTL_MS = 2 * 3600 * 1e3;
+  var JOB_TTL_MS = 24 * 3600 * 1e3;
   var MESSAGES = {
     offline: "No connection. Try again when you are back online.",
     from_file: "The AI steps need the app opened from the website (or start-stackd.cmd), not from a file on disk.",
@@ -6577,9 +7048,13 @@ ${title.toLowerCase()}`);
     bad_output: "The minutes came back unreadable. Try again.",
     bad_request: "Something went wrong with the request. Try again.",
     misconfigured: "The service is not set up yet.",
-    not_implemented: "This step arrives in a later build."
+    not_implemented: "This step arrives in a later build.",
+    job_gone: "This transcription expired on the server. Try again.",
+    // 1.7.0 (BUG-30)
+    signed_out: "This device was signed out. Sign in again to use the AI steps."
+    // 1.7.0 (BUG-76)
   };
-  var CLIENT_WORDING = /* @__PURE__ */ new Set(["plan_required"]);
+  var CLIENT_WORDING = /* @__PURE__ */ new Set(["plan_required", "unauthorized", "bad_request", "provider_unavailable", "misconfigured", "signed_out"]);
   var isOnline = () => globalThis.navigator?.onLine !== false;
   var fromFile = () => globalThis.location?.protocol === "file:";
   function errorFor(x) {
@@ -6626,6 +7101,7 @@ ${title.toLowerCase()}`);
       const err = new Error(data?.message || `The service answered ${res.status}.`);
       err.code = data?.code || (res.status === 401 ? "unauthorized" : "provider_unavailable");
       err.resetsAt = data?.resetsAt ?? null;
+      err.status = res.status;
       if (err.code === "signed_out") signedOut();
       throw err;
     }
@@ -6643,7 +7119,7 @@ ${title.toLowerCase()}`);
       case "error":
         return { jobs: { ...jobs, [ev.step]: null }, lastError: { step: ev.step, code: ev.code, message: ev.message, at: ev.at, ...ev.resetsAt ? { resetsAt: ev.resetsAt } : {} } };
       case "resume": {
-        const resumable = (s) => s === "transcribe" && jobs[s]?.phase === "wait" && /^job_/.test(jobs[s].id || "") && ev.at - (jobs[s].startedAt || 0) < JOB_TTL_MS;
+        const resumable = (s) => s === "transcribe" && jobs[s]?.phase === "wait" && /^job_/.test(jobs[s].id || "");
         const lost = STEPS.filter((s) => jobs[s] && !ev.inflight.includes(s) && !resumable(s));
         if (!lost.length) return null;
         const next2 = { ...jobs };
@@ -6682,6 +7158,7 @@ ${title.toLowerCase()}`);
     apply(meetingId, reduce(m, { type: "start", step: "summarise", id: uid(), at: now2 }));
     try {
       const t2 = m.transcript;
+      const sent = { createdAt: t2.createdAt, updatedAt: t2.updatedAt };
       const data = await call("/v1/summarise", {
         method: "POST",
         signal: ac.signal,
@@ -6695,7 +7172,7 @@ ${title.toLowerCase()}`);
       const cur = meetingById(meetingId);
       if (!cur) return;
       apply(meetingId, reduce(cur, { type: "done", step: "summarise" }));
-      setMinutes(meetingId, data.minutes, data.actions);
+      setMinutes(meetingId, data.minutes, data.actions, { transcriptUpdatedAt: sent.updatedAt });
     } catch (e) {
       settle();
       const cur = meetingById(meetingId);
@@ -6796,18 +7273,20 @@ ${title.toLowerCase()}`);
       for (; ; ) {
         const m = meetingById(meetingId);
         if (!m || !m.jobs?.transcribe || m.jobs.transcribe.id !== jobId) return;
-        if (Date.now() - (m.jobs.transcribe.startedAt || 0) > JOB_TTL_MS) {
-          apply(meetingId, reduce(m, { type: "error", step: "transcribe", code: "timeout", message: MESSAGES.timeout, at: Date.now() }));
-          return;
-        }
         let data;
         try {
           data = await call(`/v1/transcribe/${encodeURIComponent(jobId)}`);
         } catch (e) {
-          if (e?.code && e.code !== "provider_unavailable" && e.code !== "offline") {
-            const { code, message, resetsAt } = errorFor(e);
+          const gone = e?.status === 404;
+          const failed = e?.state === "error";
+          if (gone || failed || e?.code && e.code !== "provider_unavailable" && e.code !== "offline") {
+            const { code, message, resetsAt } = errorFor(gone ? { code: "job_gone" } : e);
             apply(meetingId, reduce(m, { type: "error", step: "transcribe", code, message, resetsAt, at: Date.now() }));
             onPlanError?.(code, { step: "transcribe", resetsAt });
+            return;
+          }
+          if (Date.now() - (m.jobs.transcribe.startedAt || 0) > JOB_TTL_MS) {
+            apply(meetingId, reduce(m, { type: "error", step: "transcribe", code: "timeout", message: MESSAGES.timeout, at: Date.now() }));
             return;
           }
           await sleep(POLL_MS2 * 2);
@@ -6818,7 +7297,11 @@ ${title.toLowerCase()}`);
           if (!cur) return;
           apply(meetingId, reduce(cur, { type: "done", step: "transcribe" }));
           setTranscript(meetingId, { source: "recording", segments: data.transcript.segments, speakers: data.transcript.speakers });
-          onTranscribed?.(meetingId);
+          if (cur.status === "active") onTranscribed?.(meetingId);
+          return;
+        }
+        if (Date.now() - (m.jobs.transcribe.startedAt || 0) > JOB_TTL_MS) {
+          apply(meetingId, reduce(m, { type: "error", step: "transcribe", code: "timeout", message: MESSAGES.timeout, at: Date.now() }));
           return;
         }
         await sleep(POLL_MS2);
@@ -6940,12 +7423,33 @@ ${title.toLowerCase()}`);
     max: "About an hour of meetings every working day"
   };
   var poolLine = (tier) => `${PLAN_POOLS[tier].hours} h of audio · ${PLAN_POOLS[tier].summaries} summaries a month`;
+  function fmtHours(seconds) {
+    const mins = Math.floor(Math.max(0, seconds || 0) / 60), h = Math.floor(mins / 60), m = mins % 60;
+    return h && m ? `${h} h ${m} min` : h ? `${h} h` : `${m} min`;
+  }
+  var stale = () => Date.now() - (S.plan.checkedAt || 0) >= ALLOWANCE_TTL_MS;
+  var refreshing = false;
+  var triedAt = 0;
+  function refreshIfStale() {
+    if (refreshing || !isOnline() || !stale() || Date.now() - triedAt < 6e4) return;
+    refreshing = true;
+    triedAt = Date.now();
+    allowance().catch(() => {
+    }).finally(() => {
+      refreshing = false;
+    });
+  }
   function aiButtonState(step) {
     const p = S.plan;
-    if (p.tier === "free" && p.checkedAt) return { locked: true, hint: `from ${PLAN_PRICES.plus} / month` };
+    if (p.tier === "free" && p.checkedAt) {
+      refreshIfStale();
+      return { locked: true, hint: `from ${PLAN_PRICES.plus} / month` };
+    }
     if (!p.checkedAt) return { locked: false, hint: "" };
-    if (step === "summarise") return { locked: false, hint: `1 of ${p.summariesLeft} summar${p.summariesLeft === 1 ? "y" : "ies"} left` };
-    return { locked: false, hint: `${fmtDuration(p.audioSecondsLeft * 1e3)} of audio left` };
+    if (step === "summarise") {
+      return p.summariesLeft > 0 ? { locked: false, hint: `1 of ${p.summariesLeft} summar${p.summariesLeft === 1 ? "y" : "ies"} left` } : { locked: false, usedUp: true, hint: "No summaries left" };
+    }
+    return p.audioSecondsLeft > 0 ? { locked: false, hint: `${fmtHours(p.audioSecondsLeft)} of audio left` } : { locked: false, usedUp: true, hint: "No audio left" };
   }
   async function stopForPlan(step) {
     if (!S.plan.checkedAt) {
@@ -6955,6 +7459,9 @@ ${title.toLowerCase()}`);
         toast(errorFor(e).message);
         return true;
       }
+    } else if (S.plan.tier === "free" && stale()) {
+      await allowance({ force: true }).catch(() => {
+      });
     }
     if (S.plan.tier === "free" && S.plan.checkedAt) {
       rerender();
@@ -6993,7 +7500,7 @@ ${title.toLowerCase()}`);
     const paid = PAID_TIERS.includes(current4);
     const status3 = !p.checkedAt ? "Not checked yet" : current4 === "free" ? "Free · the AI steps need a plan" : current4 === "tester" ? "Tester · allowance resets daily" : `Renews ${p.renewsAt ? fmtDate(p.renewsAt, S.dateFormat) : "monthly"}`;
     const bars = p.checkedAt && current4 !== "free" ? `
-    ${bar("Audio", p.audioSecondsLeft, p.audioSecondsTotal, `${fmtDuration(p.audioSecondsLeft * 1e3)} of ${fmtDuration(p.audioSecondsTotal * 1e3)}`)}
+    ${bar("Audio", p.audioSecondsLeft, p.audioSecondsTotal, `${fmtHours(p.audioSecondsLeft)} of ${fmtHours(p.audioSecondsTotal)}`)}
     ${bar("Summaries", p.summariesLeft, p.summariesTotal, `${p.summariesLeft} of ${p.summariesTotal}`)}` : "";
     return `
   <span class="section-title list-label" id="settings-plan">Plan</span>
@@ -7012,7 +7519,7 @@ ${title.toLowerCase()}`);
   <div class="plan-cards">
     ${PAID_TIERS.map((t2) => cardHTML(t2, current4)).join("")}
   </div>
-  <p class="hint set-hint">${available3() ? "Monthly subscriptions renew automatically until cancelled in your store account. The allowance resets on the renewal date; unused minutes and summaries do not carry over." : "Subscribe in the Stack’d app on iPhone; the plan then applies there. Monthly subscriptions renew until cancelled."}
+  <p class="hint set-hint">${available3() ? "Monthly subscriptions renew automatically until cancelled in your store account. The allowance resets on the renewal date; unused minutes and summaries do not carry over." : "Subscribe in the Minimalist app on iPhone; the plan then applies there. Monthly subscriptions renew until cancelled."}
     <a href="${TERMS_URL}" target="_blank" rel="noopener">Terms</a> · <a href="${PRIVACY_URL}" target="_blank" rel="noopener">Privacy</a></p>`;
   }
   async function refresh2(btn) {
@@ -7114,7 +7621,7 @@ ${title.toLowerCase()}`);
     </div>
     <p class="plan-intro">${esc(STEP_TEXT[step] || "")}</p>
     <div class="plan-cards">${PAID_TIERS.map((t2) => cardHTML(t2, S.plan.tier)).join("")}</div>
-    ${available3() ? "" : '<p class="hint">Subscribe in the Stack’d app on iPhone.</p>'}
+    ${available3() ? "" : '<p class="hint">Subscribe in the Minimalist app on iPhone.</p>'}
     <p class="hint">Renews monthly until cancelled · <a href="${TERMS_URL}" target="_blank" rel="noopener">Terms</a> · <a href="${PRIVACY_URL}" target="_blank" rel="noopener">Privacy</a></p>
   </div>`);
     ov.querySelectorAll("[data-buy]").forEach((b) => b.addEventListener("click", async () => {
@@ -7151,7 +7658,7 @@ ${title.toLowerCase()}`);
     const running2 = m.jobs?.summarise || isRunning(m.id, "summarise");
     const err = m.lastError?.step === "summarise" ? m.lastError : null;
     const offline = !isOnline();
-    const stale = minutesStale(m);
+    const stale2 = minutesStale(m);
     if (running2) {
       return `
     <div class="cta cta-running" role="status" aria-live="polite">
@@ -7173,17 +7680,14 @@ ${title.toLowerCase()}`);
       </button>
       ${state3.hint ? `<span class="hint cta-hint">${esc(state3.hint)}</span>` : ""}
     </span>
-    ${stale && m.minutes ? '<span class="tag tag-soon">Transcript edited since</span>' : ""}
+    ${stale2 && m.minutes ? '<span class="tag tag-soon">Transcript edited since</span>' : ""}
     ${offline ? '<span class="hint">Needs a connection</span>' : ""}
   </div>`;
   }
   function bindSummariseCta(root, m) {
     root.querySelector("[data-plan-sheet]")?.addEventListener("click", () => openAllowanceUsed({ step: "summarise", resetsAt: m.lastError?.resetsAt || null }));
     root.querySelector("[data-summarise]")?.addEventListener("click", async (e) => {
-      if (e.currentTarget.dataset.locked) {
-        openPlanRequired({ step: "summarise" });
-        return;
-      }
+      if (e.currentTarget.dataset.locked && await stopForPlan("summarise")) return;
       if (!S.ai.disclosed) {
         if (!await confirmDialog("Before the first summary", DISCLOSURE, { confirmLabel: "Continue" })) return;
         markDisclosed();
@@ -7405,6 +7909,11 @@ ${title.toLowerCase()}`);
       refuse(e instanceof GuideError ? e.message : "This file could not be read.");
       return;
     }
+    const same2 = boards().find((l) => l.name.trim().toLowerCase() === G.where.name.trim().toLowerCase());
+    if (same2 && S.tasks.some((t2) => t2.listId === same2.id && t2.importKey)) {
+      G.where.mode = "board";
+      G.where.boardId = same2.id;
+    }
     UI.settingsScroll = settingsScroll;
     UI.screen = "settings";
     UI.settingsPage = "import";
@@ -7424,7 +7933,7 @@ ${title.toLowerCase()}`);
     G.mapping = fits ? { ...guess, ...layout.mapping } : guess;
     G.labels = bare(fits ? layout.labels : []);
     G.archived = fits ? layout.archived : "leave";
-    G.repeats = fits ? layout.repeats : "skip";
+    G.repeats = "skip";
     G.dateOrder = fits ? layout.dateOrder : null;
     G.lists = bare();
     G.facts = analyse(table, G.mapping);
@@ -7433,6 +7942,7 @@ ${title.toLowerCase()}`);
   var targetLanes = () => G.where.mode === "board" ? lanesOf(G.where.boardId) : [];
   var targetName = () => G.where.mode === "board" ? listById(G.where.boardId)?.name || "" : G.where.name.trim();
   var remembered = (name) => G.layout?.lists.find(([n]) => n === name)?.[1] || null;
+  var seenLabel = (name) => !!G.layout?.labels.some(([n]) => n === name);
   function listChoice(name) {
     if (G.lists[name]) return G.lists[name];
     const lanes = targetLanes();
@@ -7456,7 +7966,7 @@ ${title.toLowerCase()}`);
     if (all) s.push("columns");
     s.push("where");
     if (G.facts.lists.length && (all || G.facts.lists.some((l) => !remembered(l.name)))) s.push("lists");
-    if (G.facts.labels.length && (all || G.facts.labels.some((l) => !(l.name in G.labels) && !G.layout))) s.push("labels");
+    if (G.facts.labels.length && (all || G.facts.labels.some((l) => !seenLabel(l.name)))) s.push("labels");
     if (G.facts.dates === "ambiguous" && (all || !G.layout?.dateOrder)) s.push("dates");
     s.push("review");
     return s;
@@ -7474,11 +7984,13 @@ ${title.toLowerCase()}`);
   var keyPrefix = () => signature(G.table.columns);
   function makePlan(overrides = {}) {
     const boardId = G.where.mode === "board" ? G.where.boardId : null;
+    const live = new Set(activeLists().map((l) => l.id));
     return plan(G.table, { ...answers(), ...overrides }, {
       lanes: targetLanes(),
       keyPrefix: keyPrefix(),
+      linkPrefix: G.mapping.key ? linkPrefix(G.mapping.key) : null,
       /* a link or number is looked for on every task; a title only on the board the tasks go to */
-      existing: S.tasks.filter((t2) => t2.status !== "deleted" && (t2.importKey || boardId && t2.listId === boardId && t2.status === "active")).map((t2) => ({ title: t2.listId === boardId ? t2.title : "", lane: t2.lane, importKey: t2.importKey || null })),
+      existing: S.tasks.filter((t2) => t2.status !== "deleted" && live.has(t2.listId) && (t2.importKey || boardId && t2.listId === boardId && t2.status === "active")).map((t2) => ({ title: t2.listId === boardId ? t2.title : "", lane: t2.lane, importKey: t2.importKey || null })),
       priorities: S.priorities
     });
   }
@@ -7487,7 +7999,7 @@ ${title.toLowerCase()}`);
     return `
   <div class="screen settings-screen set-page guide">
     <header class="page-head detail-top">
-      <button class="icon-btn" data-guide-back aria-label="${G.step === 0 ? "Close the import" : "Back to the step before"}">${icon("chevronLeft")}</button>
+      <button class="icon-btn" data-guide-back aria-label="${G.step === 0 ? "Back to Settings" : "Back to the step before"}">${icon("chevronLeft")}</button>
       <span class="kicker">Import</span>
       <button class="icon-btn" data-guide-close aria-label="Close the import">${icon("x")}</button>
     </header>
@@ -7671,9 +8183,9 @@ ${title.toLowerCase()}`);
     top(".main");
     app.querySelector(".sub-title")?.focus({ preventScroll: true });
   }
-  var redraw = (refocus2) => {
+  var redraw = (refocus3) => {
     rerender();
-    if (refocus2) app.querySelector(refocus2)?.focus({ preventScroll: true });
+    if (refocus3) app.querySelector(refocus3)?.focus({ preventScroll: true });
   };
   function leave2() {
     const at = UI.settingsScroll;
@@ -7727,10 +8239,11 @@ ${title.toLowerCase()}`);
       part: G.part ? G.part.join("/") : null,
       mapping: G.mapping,
       lists: Object.entries(a.lists).map(([n, c]) => [n, c.kind === "lane" ? { kind: "lane", name: lanes.find((l) => l.id === c.id)?.name || n } : c.kind === "new" ? { kind: "new", name: c.name } : { kind: "done" }]),
-      labels: Object.keys(G.labels).map((k) => [k, G.labels[k]]).filter(([, c]) => c !== "keep"),
+      /* 1.7.0 (BUG-63): every label seen, kept ones too (this file's first, then those remembered from before),
+         so a label new to the layout is one the guide asks about. BUG-64: Import anyway is not kept */
+      labels: [.../* @__PURE__ */ new Set([...G.facts.labels.map((l) => l.name), ...Object.keys(G.labels)])].map((k) => [k, G.labels[k] ?? "keep"]),
       dateOrder: G.facts.dates === "ambiguous" ? G.dateOrder : null,
-      archived: G.archived,
-      repeats: G.repeats
+      archived: G.archived
     };
     const boardId = G.where.mode === "board" ? G.where.boardId : null;
     const made = importTasks({ boardId, newBoard: name, items: p.items, show: true });
@@ -7740,7 +8253,7 @@ ${title.toLowerCase()}`);
     }
     G = null;
     UI.settingsScroll = null;
-    rememberImport(layout);
+    made.remembered = rememberImport(layout);
     toast(`Imported ${plural3(made.taskIds.length, "task")} into ${name}`, { ms: 12e3, action: { label: "Undo", onClick: () => {
       undoImport(made);
       toast("Import undone");
@@ -8657,6 +9170,7 @@ ${xref}
   var checklistText = (items) => items.map((s) => `${s.done ? "[x]" : "[ ]"} ${s.title.replace(/\s+/g, " ")}`).join("\n");
   function cellText2(key, v) {
     if (key === "description") return toMarkdown(v);
+    if (key === "labels" && v.length === 1 && /[,;]|^"/.test(v[0])) return `"${v[0].replace(/"/g, '""')}"`;
     if (key === "labels") return v.join(v.some((l) => /[,;\n]/.test(l)) ? "\n" : ", ");
     if (key === "subtasks") return checklistText(v);
     if (key === "done" || key === "archived") return v ? "Yes" : "No";
@@ -8942,9 +9456,9 @@ ${xref}
     top(".main");
     app.querySelector(".sub-title")?.focus({ preventScroll: true });
   }
-  var redraw2 = (refocus2) => {
+  var redraw2 = (refocus3) => {
     rerender();
-    if (refocus2) app.querySelector(refocus2)?.focus({ preventScroll: true });
+    if (refocus3) app.querySelector(refocus3)?.focus({ preventScroll: true });
   };
   function leave3() {
     const at = UI.settingsScroll;
@@ -9044,7 +9558,7 @@ ${xref}
   var plural5 = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
   var countLine = (c) => [plural5(c.boards, "board"), plural5(c.tasks, "task"), plural5(c.notes, "note"), plural5(c.meetings, "meeting")].join(", ");
   var when = (ts) => `${fmtDate(ts, S.dateFormat)} at ${fmtClock(ts)}`;
-  var refocus = (selector) => app.querySelector(selector)?.focus({ preventScroll: true });
+  var refocus2 = (selector) => app.querySelector(selector)?.focus({ preventScroll: true });
   var navRow = (ic, title, sub, attrs2) => `
         <button type="button" class="set-row set-nav" ${attrs2}>
           <span class="lrow-icon">${icon(ic, 18)}</span>
@@ -9080,7 +9594,7 @@ ${xref}
         <button type="button" class="btn btn-secondary btn-block" data-cancel>Cancel</button>
       </div>
       <p class="hint sheet-note">Import reads CSV, Excel, JSON and XML files. Export writes those, and PDF and Word.</p>
-    </div>`, { onClose: () => refocus("[data-open-transfer]") });
+    </div>`, { onClose: () => refocus2("[data-open-transfer]") });
     ov.querySelector("[data-cancel]").addEventListener("click", () => close());
     const pick2 = ov.querySelector("[data-import-file]");
     pick2.addEventListener("click", () => {
@@ -9189,7 +9703,7 @@ ${xref}
       const id = row2.dataset.layout;
       const layout = S.importLayouts.find((l) => l.id === id);
       if (!layout) return;
-      const back = () => refocus(`[data-layout="${CSS.escape(id)}"] [data-layout-more]`);
+      const back = () => refocus2(`[data-layout="${CSS.escape(id)}"] [data-layout-more]`);
       row2.querySelector("[data-layout-more]").addEventListener("click", (e) => openMenu(e.currentTarget, [
         { label: "Rename", icon: "text", onClick: async () => {
           const name = await promptDialog("Name this import", { value: layout.name, confirmLabel: "Save" });
@@ -9231,7 +9745,7 @@ ${xref}
       made = makeBackup();
     } catch (e) {
       await noticeDialog("No backup file was made", e?.code ? e.message : "Something went wrong while making the file. Nothing was changed.");
-      refocus("[data-backup-now]");
+      refocus2("[data-backup-now]");
       return;
     }
     let saved;
@@ -9241,17 +9755,17 @@ ${xref}
       saved = "failed";
     }
     if (saved === "cancelled") {
-      refocus("[data-backup-now]");
+      refocus2("[data-backup-now]");
       return;
     }
     if (saved !== "handed") {
       await noticeDialog("No backup file was made", saved === "failed" ? "The file could not be written on this device. Nothing was changed." : "This device cannot save files from Stack'd. Nothing was changed.");
-      refocus("[data-backup-now]");
+      refocus2("[data-backup-now]");
       return;
     }
     noteFileBackup(made.at);
     rerender();
-    refocus("[data-backup-now]");
+    refocus2("[data-backup-now]");
     toast("Backup file made");
   }
   function pickBackupFile() {
@@ -9289,7 +9803,7 @@ ${xref}
       if (e?.code === "signed_in") rerender();
       await noticeDialog("The backup was not restored", e?.code ? e.message : "The file could not be read. Nothing was changed.");
     }
-    refocus("[data-restore-pick]");
+    refocus2("[data-restore-pick]");
   }
 
   // src/webcrypto.js
@@ -9322,6 +9836,15 @@ ${xref}
   var reason = null;
   var listeners4 = /* @__PURE__ */ new Set();
   var locked = () => isLocked;
+  var LOCKOUT_KEY = "stackd-lockout";
+  var lockout = null;
+  var lockedOut = () => lockout;
+  function setLockout(v) {
+    lockout = v;
+    if (v) localStorage.setItem(LOCKOUT_KEY, JSON.stringify(v));
+    else localStorage.removeItem(LOCKOUT_KEY);
+  }
+  var SIGNED_OUT = "This device was signed out. Sign in again, or remove the data from this device.";
   var lockReason = () => reason;
   function onLockChange(fn) {
     listeners4.add(fn);
@@ -9357,6 +9880,7 @@ ${xref}
     else patch({ verifier: v }, { quiet: true });
   }
   async function unlockWithPin(pin) {
+    if (lockout) return { ok: false, code: "signed_out", message: SIGNED_OUT };
     const a = current();
     if (!a) return { ok: true };
     const now2 = Date.now();
@@ -9367,7 +9891,7 @@ ${xref}
       return { ok: true };
     } catch (e) {
       if (e.code === "pin_wrong" || e.code === "pin_locked") return { ok: false, code: e.code, left: e.left, message: e.message };
-      if (e.code === "signed_out") return { ok: true };
+      if (e.code === "signed_out") return { ok: false, code: "signed_out", message: SIGNED_OUT };
       if (reason === "pin_required") return { ok: false, code: "wait", waitMs: 0, message: "Connect to the internet to enter the new PIN." };
       if (await checkVerifier(pin, await verifier())) {
         unlocked();
@@ -9392,7 +9916,7 @@ ${xref}
   async function unlockWithBiometrics() {
     if (!settings().biometrics || !await biometricsAvailable()) return false;
     try {
-      await bio().verify({ reason: "Unlock Stack'd" });
+      await bio().verify({ reason: `Unlock ${appName()}` });
       unlocked();
       return true;
     } catch {
@@ -9403,17 +9927,39 @@ ${xref}
     patch({ lock: { ...settings(), ...patch2 } });
   }
   function init2() {
+    setLockedTo(() => {
+      const a2 = current();
+      return !isLocked ? null : lockout || a2 && { userId: a2.userId, email: a2.email };
+    });
     onPinProved((pin) => {
       keepVerifier(pin).catch(() => {
       });
-      if (isLocked) unlocked();
+      if (isLocked) {
+        setLockout(null);
+        unlocked();
+      }
     });
-    onForget(() => {
-      isLocked = false;
-      reason = null;
+    onForget(({ was } = {}) => {
       remove(VERIFIER_KEY);
+      if (isLocked && was) {
+        setLockout({ userId: was.userId, email: was.email });
+        reason = "signed_out";
+      } else {
+        isLocked = false;
+        reason = null;
+      }
       emit();
     });
+    try {
+      lockout = JSON.parse(localStorage.getItem(LOCKOUT_KEY)) || null;
+    } catch {
+      lockout = null;
+    }
+    if (lockout && current()) setLockout(null);
+    if (lockout) {
+      isLocked = true;
+      reason = "signed_out";
+    }
     const a = current();
     if (a && shouldLock({ after: settings().after, lastActiveAt: a.lastActiveAt, booting: true })) {
       isLocked = true;
@@ -9521,7 +10067,8 @@ ${xref}
       <button class="btn btn-secondary btn-block set-under" data-signout>Sign out of this device</button>
       ${legalLinks()}`;
   }
-  function askPin(title, { text: text2 = "", check: check2 }) {
+  var FORGOT = "forgot";
+  function askPin(title, { text: text2 = "", check: check2, forgot = "" } = {}) {
     return new Promise((resolve2) => {
       let pad6;
       const { ov, close } = overlay(`
@@ -9530,11 +10077,13 @@ ${xref}
         <h2 id="pin-title">${esc(title)}</h2>
         ${text2 ? `<p class="step-text">${esc(text2)}</p>` : ""}
         ${pinpadHTML({ label: title })}
+        ${forgot ? `<button type="button" class="btn btn-ghost btn-block" data-forgot>${esc(forgot)}</button>` : ""}
       </div>`, { onClose: (r) => {
         pad6?.destroy();
         resolve2(typeof r === "string" ? r : null);
       } });
       ov.querySelector("[data-close]").addEventListener("click", () => close(null));
+      ov.querySelector("[data-forgot]")?.addEventListener("click", () => close(FORGOT));
       pad6 = bindPinpad(ov, {
         onComplete: async (pin) => {
           const err = check2 ? await check2(pin) : null;
@@ -9582,8 +10131,26 @@ ${xref}
   async function removeLocalData() {
     await Promise.all(S.meetings.filter((m) => m.recording).map((m) => remove2(m.recording.key).catch(() => {
     })));
-    [STORE_KEY, NOTE_DRAFT_KEY, BACKUP_KEY].forEach((k) => localStorage.removeItem(k));
+    [STORE_KEY, NOTE_DRAFT_KEY, BACKUP_KEY, LOCKOUT_KEY, KEPT_KEY].forEach((k) => localStorage.removeItem(k));
     globalThis.location?.reload();
+  }
+  async function emailTicket(email, locked2) {
+    const go = await confirmDialog(locked2 ? "Your PIN is locked" : "Use an email code?", `We send a code to ${email}. It is valid for 10 minutes.`, { confirmLabel: "Send a code" });
+    if (!go) return null;
+    try {
+      await start(email);
+    } catch (e) {
+      toast(e.message, { ms: 6e3 });
+      return null;
+    }
+    const code = await promptDialog("Enter the code from the email", { placeholder: "000000", confirmLabel: "Continue" });
+    if (!code) return null;
+    try {
+      return (await verify(email, code.replace(/\D/g, ""))).ticket;
+    } catch (e) {
+      toast(e.message, { ms: 6e3 });
+      return null;
+    }
   }
   function bindAccountSection(root = app) {
     const q = (s) => root.querySelector(s);
@@ -9616,6 +10183,7 @@ ${xref}
       const records = backupRecords();
       await signOut({ keepData: true });
       if (records) replaceRecords(records);
+      localStorage.removeItem(KEPT_KEY);
       dropBackup();
       toast("Restored");
       rerender();
@@ -9686,15 +10254,33 @@ ${xref}
         [{ id: "keep", label: "Keep a copy here" }, { id: "remove", label: "Remove from here too", danger: true }]
       );
       if (!keep2) return;
-      const pin = await askPin("Enter your PIN", { text: "To delete the account." });
+      let locked2 = false;
+      const pin = await askPin("Enter your PIN", {
+        text: "To delete the account.",
+        forgot: "Forgot your PIN? Use an email code",
+        check: async (p) => {
+          try {
+            await checkPin(p);
+            return null;
+          } catch (e) {
+            if (e.code === "pin_locked") {
+              locked2 = true;
+              return null;
+            }
+            return e.message;
+          }
+        }
+      });
       if (!pin) return;
+      const ticket = pin === FORGOT || locked2 ? await emailTicket(current()?.email, locked2) : null;
+      if ((pin === FORGOT || locked2) && !ticket) return;
       const typed = await promptDialog("Type DELETE to confirm", { placeholder: "DELETE", confirmLabel: "Delete account" });
       if (typed !== "DELETE") {
         if (typed !== null) toast("Nothing was deleted.");
         return;
       }
       try {
-        await deleteAccount({ pin, keepData: keep2 === "keep" });
+        await deleteAccount(ticket ? { ticket, keepData: keep2 === "keep" } : { pin, keepData: keep2 === "keep" });
         devices = null;
         if (keep2 === "remove") await removeLocalData();
         toast("Your account was deleted");
@@ -9928,7 +10514,7 @@ ${xref}
   var codeOf = (msg = "") => /permission|denied/i.test(msg) ? "denied" : /on-device/i.test(msg) ? "ON_DEVICE_RECOGNITION_UNAVAILABLE" : "start_failed";
   function messageFor(code) {
     const c = String(code || "");
-    if (/denied|not-allowed|service-not-allowed|PERMISSION/i.test(c)) return "Speech or the microphone is not allowed for Stack'd.";
+    if (/denied|not-allowed|service-not-allowed|PERMISSION/i.test(c)) return `Speech or the microphone is not allowed for ${appName()}.`;
     if (/ON_DEVICE|UNSUPPORTED_LOCALE|language-not-supported|unavailable|not_local|none/i.test(c)) return "This device cannot recognise English speech without the internet.";
     if (/audio-capture|AUDIO/i.test(c)) return "The microphone could not be used. Is another app using it?";
     if (/network/i.test(c)) return "Speech recognition tried to go online and was stopped.";
@@ -10127,7 +10713,7 @@ ${xref}
   var THEME_ICON = { light: "sun", dark: "moon", system: "monitor" };
   var COLOR_NAME = { red: "Red", amber: "Amber", green: "Green", blue: "Blue", violet: "Violet", gray: "Gray" };
   var plural6 = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
-  var sameTag2 = (a, b) => a.toLowerCase() === b.toLowerCase();
+  var labelUseText = ({ tasks, notes }) => [tasks ? plural6(tasks, "task") : "", notes ? plural6(notes, "note") : ""].filter(Boolean).join(" and ");
   function openSettings(section) {
     UI.screen = "settings";
     UI.settingsPage = null;
@@ -10173,7 +10759,7 @@ ${xref}
   function settingsHTML() {
     const page2 = settingsPageHTML();
     if (page2) return page2;
-    const labels = allTags().sort((a, b) => a.localeCompare(b, void 0, { sensitivity: "base" }));
+    const labels = ownTags().sort((a, b) => a.localeCompare(b, void 0, { sensitivity: "base" }));
     const n = S.priorities.length;
     return `
   <div class="screen settings-screen">
@@ -10298,8 +10884,10 @@ ${xref}
   function bindName(input, save2) {
     const original = input.value;
     input.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") input.blur();
-      else if (e.key === "Escape") {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        input.blur();
+      } else if (e.key === "Escape") {
         input.value = original;
         input.blur();
       }
@@ -10310,7 +10898,12 @@ ${xref}
         input.value = original;
         return;
       }
-      save2(v);
+      const key = focusKey(input);
+      setTimeout(() => {
+        save2(v);
+        const at = document.activeElement;
+        if (!at || at === document.body) refocus(key);
+      }, 0);
     });
   }
   function bindAdd(selector, add2) {
@@ -10368,16 +10961,16 @@ ${xref}
     app.querySelectorAll("[data-label]").forEach((row2) => {
       const name = row2.dataset.label;
       bindName(row2.querySelector("[data-name]"), async (next2) => {
-        const target = allTags().find((x) => sameTag2(x, next2) && !sameTag2(x, name));
-        if (target && !await confirmDialog(`Merge #${name} into #${target}?`, `Every task with #${name} gets #${target} instead.`, { confirmLabel: "Merge" })) {
+        const target = labelMergeTarget(name, next2);
+        if (target && !await confirmDialog(`Merge #${name} into #${target}?`, `Every task and note with #${name} gets #${target} instead.`, { confirmLabel: "Merge" })) {
           rerender();
           return;
         }
         renameLabel(name, target || next2);
       });
       row2.querySelector("[data-delete]").addEventListener("click", async () => {
-        const used = tagUseCount(name);
-        if (used && !await confirmDialog(`Delete #${name}?`, `It is removed from ${plural6(used, "task")}.`, { confirmLabel: "Delete", danger: true })) return;
+        const use = tagUseCounts(name);
+        if (use.tasks + use.notes && !await confirmDialog(`Delete #${name}?`, `It is removed from ${labelUseText(use)}.`, { confirmLabel: "Delete", danger: true })) return;
         deleteLabel(name);
       });
     });
@@ -10431,7 +11024,7 @@ ${xref}
   // src/search.js
   var normalize = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
   function matches(query, fields) {
-    const terms = normalize(query).split(/\s+/).filter(Boolean);
+    const terms = normalize(query).split(/\s+/).map((t2) => t2.replace(/^#+/, "")).filter(Boolean);
     if (!terms.length) return true;
     const hay = fields.map(normalize).join("\n");
     return terms.every((t2) => hay.includes(t2));
@@ -10594,6 +11187,7 @@ ${xref}
   </div>`;
   }
   var canReorder = () => isManualSort() && !UI.query;
+  var keysOf = (t2) => `Enter Delete Backspace${t2.done || !canReorder() ? "" : " Alt+ArrowUp Alt+ArrowDown"}`;
   function priorityTagHTML(t2) {
     const p = priorityById(t2.priority);
     return p ? `<span class="tag pc pc-${p.color}">${esc(p.name)}</span>` : "";
@@ -10629,12 +11223,12 @@ ${xref}
       return `
     <div class="lane ${isDone ? "lane-fixed" : ""}" data-lane="${lane.id}">
       <div class="lane-head">
-        ${isDone ? `<span class="lane-name">${esc(lane.name)}</span>` : `<button class="lane-name" data-lane-rename="${lane.id}" title="Rename" aria-label="Rename lane ${esc(lane.name)}" aria-keyshortcuts="Delete">${esc(lane.name)}</button>`}
+        ${isDone ? `<span class="lane-name">${esc(lane.name)}</span>` : `<button class="lane-name" data-lane-rename="${lane.id}" title="Rename" aria-label="Rename lane ${esc(lane.name)}" aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight Delete Backspace">${esc(lane.name)}</button>`}
         <span class="lane-count num">${UI.query ? `${cards.length} of ${inLane}` : cards.length}</span>
       </div>
       <div class="lane-cards">
         ${paged.shown.map((t2) => `
-          <div class="kcard ${t2.done ? "done-card" : ""}" data-id="${t2.id}" tabindex="0" role="group" aria-label="${esc(t2.title)}" aria-keyshortcuts="Enter Delete">
+          <div class="kcard ${t2.done ? "done-card" : ""}" data-id="${t2.id}" tabindex="0" role="group" aria-label="${esc(t2.title)}" aria-keyshortcuts="${keysOf(t2)}">
             <div class="kcard-line">
               <input type="checkbox" aria-label="${esc(checkLabel(t2))}" class="check sm" ${t2.done ? "checked" : ""} data-id="${t2.id}">
               <span class="t-title">${esc(t2.title)}</span>
@@ -10672,7 +11266,7 @@ ${xref}
       <span class="hint list-hint">Double-tap to complete · long-press or swipe left to delete</span>
       <div class="card list-card">
         ${page("list", ts).shown.map((t2) => `
-        <div class="row trow ${t2.done ? "done" : ""}" data-id="${t2.id}" tabindex="0" aria-label="${esc(t2.title)}" aria-keyshortcuts="Enter Delete">
+        <div class="row trow ${t2.done ? "done" : ""}" data-id="${t2.id}" tabindex="0" aria-label="${esc(t2.title)}" aria-keyshortcuts="${keysOf(t2)}">
           <input type="checkbox" aria-label="${esc(checkLabel(t2))}" class="check" ${t2.done ? "checked" : ""} data-id="${t2.id}">
           <div class="t-main">
             <span class="t-title">${esc(t2.title)}</span>
@@ -10712,6 +11306,7 @@ ${xref}
     });
     bindKanban();
   }
+  var emptyCell = (said) => `<span class="cell-muted"><span aria-hidden="true">—</span><span class="sr-only">${said}</span></span>`;
   function desktopTableHTML() {
     boardKey();
     const ts = visibleTasks(S.currentList);
@@ -10727,13 +11322,13 @@ ${xref}
     ${page("table", ts).shown.map((t2) => {
       const sub = t2.subtasks.length ? `${t2.subtasks.filter((s) => s.done).length}/${t2.subtasks.length}` : null;
       return `
-      <div class="tgrid tgrid-row ${t2.done ? "done" : ""}" data-id="${t2.id}">
+      <div class="tgrid tgrid-row ${t2.done ? "done" : ""}" data-id="${t2.id}" tabindex="0" aria-keyshortcuts="${keysOf(t2)}">
         <input type="checkbox" aria-label="${esc(checkLabel(t2))}" class="check" ${t2.done ? "checked" : ""} data-id="${t2.id}">
         <span class="t-title">${esc(t2.title)}${t2.done ? "" : descMarkHTML(t2)}</span>
         ${t2.done ? "<span></span><span></span><span></span>" : `
-        ${t2.due ? dueChipHTML(t2) : '<span class="cell-muted">—</span>'}
-        ${priorityTagHTML(t2) || '<span class="cell-muted">—</span>'}
-        ${sub ? `<span class="cell-num num">${sub}</span>` : '<span class="cell-muted">—</span>'}`}
+        ${t2.due ? dueChipHTML(t2) : emptyCell("No due date")}
+        ${priorityTagHTML(t2) || emptyCell("No priority")}
+        ${sub ? `<span class="cell-num num">${sub}</span>` : emptyCell("No subtasks")}`}
       </div>`;
     }).join("")}
     ${moreHTML("table", page("table", ts).rest)}
@@ -10744,8 +11339,29 @@ ${xref}
   var taskReorder = (t2, rowSel) => ({
     rowSel,
     enabled: () => canReorder() && !t2.done,
-    onDrop: (beforeId) => reorderTask(t2.id, beforeId)
+    halves: true,
+    // 1.7.0 (BUG-72)
+    onDrop: (overId, after) => dropTask(t2.id, overId, after)
   });
+  function dropTask(id, overId, after = false) {
+    const t2 = taskById(id);
+    if (!t2 || !overId || overId === id) return;
+    if (!after) {
+      reorderTask(id, overId);
+      return;
+    }
+    const rest = sortedTasks(t2.listId).filter((x) => x.id !== id);
+    const i = rest.findIndex((x) => x.id === overId);
+    if (i !== -1) reorderTask(id, rest[i + 1]?.id ?? null);
+  }
+  function stepTask(id, dir, { sameLane = false } = {}) {
+    const t2 = taskById(id);
+    if (!t2 || t2.done || !canReorder()) return;
+    const peers = sortedTasks(t2.listId).filter((x) => !x.done && (!sameLane || x.lane === t2.lane));
+    const j = peers.findIndex((x) => x.id === id) + dir;
+    if (j < 0 || j >= peers.length) return;
+    dropTask(id, peers[j].id, dir > 0);
+  }
   function bindViewbar() {
     app.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => {
       S.view = b.dataset.view;
@@ -10786,18 +11402,22 @@ ${xref}
       if (grip) bindReorder(grip, card, {
         ...taskReorder(t2, ".kcard"),
         /* only a card in the same lane is a drop target; the board order is shared across lanes */
-        onDrop: (beforeId) => {
-          if (taskById(beforeId)?.lane === t2.lane) reorderTask(t2.id, beforeId);
+        onDrop: (overId, after) => {
+          if (taskById(overId)?.lane === t2.lane) dropTask(t2.id, overId, after);
         }
+        // 1.7.0 (BUG-72): its lower half too
       });
     });
     app.querySelectorAll("[data-lane-add]").forEach((b) => b.addEventListener("click", () => openSheet({ lane: b.dataset.laneAdd })));
     app.querySelectorAll("[data-lane-rename]").forEach((b) => {
       b.addEventListener("click", () => editLaneName(b.dataset.laneRename));
       b.addEventListener("keydown", (e) => {
-        if (e.key === "Delete") {
+        if (e.key === "Delete" || e.key === "Backspace") {
           e.preventDefault();
           confirmDeleteLane(b.dataset.laneRename);
+        } else if (e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+          e.preventDefault();
+          moveLane(S.currentList, b.dataset.laneRename, e.key === "ArrowLeft" ? -1 : 1);
         }
       });
     });
@@ -10889,7 +11509,12 @@ ${xref}
         const i = rest.findIndex((l) => l.id === before);
         reorderLane(S.currentList, laneId, i === -1 ? rest.length : i);
       },
-      armButtons: () => [{ icon: "x", label: `Remove lane ${laneName(S.currentList, laneId)}`, onClick: () => confirmDeleteLane(laneId) }]
+      /* 1.7.0 (BUG-42): and the two that move it a place, the way to reorder without dragging (WCAG 2.5.7), as on a board row */
+      armButtons: () => [
+        ...canMoveLane(S.currentList, laneId, -1) ? [{ icon: "chevronLeft", label: `Move lane ${laneName(S.currentList, laneId)} left`, onClick: () => moveLane(S.currentList, laneId, -1) }] : [],
+        ...canMoveLane(S.currentList, laneId, 1) ? [{ icon: "chevronRight", label: `Move lane ${laneName(S.currentList, laneId)} right`, onClick: () => moveLane(S.currentList, laneId, 1) }] : [],
+        { icon: "x", label: `Remove lane ${laneName(S.currentList, laneId)}`, onClick: () => confirmDeleteLane(laneId) }
+      ]
     });
   }
   async function confirmDeleteLane(laneId) {
@@ -11049,9 +11674,12 @@ ${xref}
     el.addEventListener("keydown", (e) => {
       if (e.target !== el) return;
       if (e.key === "Enter") openDetail(task.id);
-      else if (e.key === "Delete") {
+      else if (e.key === "Delete" || e.key === "Backspace") {
         e.preventDefault();
         deleteWithUndo(task.id);
+      } else if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+        e.preventDefault();
+        stepTask(task.id, e.key === "ArrowUp" ? -1 : 1);
       }
     });
   }
@@ -11062,7 +11690,9 @@ ${xref}
     UI.screen = "detail";
     rerender();
   }
-  function bindReorder(dragEl, rowEl, { rowSel, enabled = () => true, onDrop }) {
+  function bindReorder(dragEl, rowEl, { rowSel, enabled = () => true, onDrop, halves = false }) {
+    let after = false;
+    const mark = (el, on) => el?.classList.toggle(after ? "dropover-after" : "dropover", on);
     dragEl.addEventListener("pointerdown", (e) => {
       if (!enabled()) return;
       if (dragEl === rowEl && e.target.closest(".check")) return;
@@ -11082,16 +11712,21 @@ ${xref}
         if (!dragging) return;
         ev.preventDefault();
         const target = document.elementFromPoint(ev.clientX, ev.clientY)?.closest(rowSel);
-        if (over && over !== target) over.classList.remove("dropover");
+        mark(over, false);
         over = target && target !== rowEl ? target : null;
-        if (over) over.classList.add("dropover");
+        if (over && halves) {
+          const r = over.getBoundingClientRect();
+          after = ev.clientY > r.top + r.height / 2;
+        }
+        mark(over, true);
       };
       const up = () => {
         dragEl.removeEventListener("pointermove", move);
         dragEl.removeEventListener("pointercancel", up);
         rowEl.classList.remove("dragging");
-        over?.classList.remove("dropover");
-        if (dragging && over) onDrop(over.dataset.id);
+        mark(over, false);
+        if (dragging && over) onDrop(over.dataset.id, after);
+        after = false;
       };
       dragEl.addEventListener("pointermove", move);
       dragEl.addEventListener("pointerup", up, { once: true });
@@ -11137,6 +11772,9 @@ ${xref}
       else if (e.key === "Delete" || e.key === "Backspace") {
         e.preventDefault();
         confirmDeleteCard(task);
+      } else if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+        e.preventDefault();
+        stepTask(task.id, e.key === "ArrowUp" ? -1 : 1, { sameLane: true });
       }
     });
   }
@@ -11152,7 +11790,7 @@ ${xref}
   }
 
   // src/ui/tagpicker.js
-  function openTagPicker({ tags, onChange: onChange3 }) {
+  function openTagPicker({ tags, onChange: onChange3, onClose = null }) {
     let selected = [...tags];
     const pool = normalizeTags([...selected, ...allTags()]);
     const ov = document.createElement("div");
@@ -11180,6 +11818,7 @@ ${xref}
     const close = () => {
       ov.remove();
       document.removeEventListener("keydown", onKey);
+      onClose?.();
     };
     const onKey = (e) => {
       if (e.key === "Escape") close();
@@ -11297,10 +11936,13 @@ ${xref}
     if (key === "title") el = root.querySelector('[data-f="title"]');
     else if (key === "body") el = root.querySelector('[data-f="body"]');
     else if (key.startsWith("ci:")) el = root.querySelector(`[data-ci="${key.slice(3)}"]`);
+    else if (key.startsWith("cd:")) el = root.querySelector(`[data-ci-done="${key.slice(3)}"]`);
+    else if (key.startsWith("tag:")) el = [...root.querySelectorAll("[data-tag-remove]")].find((b) => b.dataset.tagRemove === key.slice(4));
+    else if (key.startsWith("tool:")) el = root.querySelector(`[data-tool="${key.slice(5)}"]`);
     if (!el) return;
     el.focus();
     if (el.isContentEditable) caretToEnd(el);
-    else if (el.value) el.setSelectionRange(el.value.length, el.value.length);
+    else if (el.value && el.type === "text") el.setSelectionRange(el.value.length, el.value.length);
   }
   function bindEditor(host, opts) {
     const { get: get2, set: set3, mode = "composer" } = opts;
@@ -11359,10 +12001,24 @@ ${xref}
         set3({ body: sanitize(body.innerHTML) });
         updateAdd();
       });
+      let lastRange = null;
+      body.addEventListener("blur", () => {
+        const s = window.getSelection();
+        lastRange = s.rangeCount && body.contains(s.getRangeAt(0).commonAncestorContainer) ? s.getRangeAt(0).cloneRange() : null;
+      });
       const applyFormat = (cmd) => {
-        if (document.activeElement !== body) focusField(root, "body");
+        const from = document.activeElement;
+        if (from !== body) {
+          if (lastRange && body.contains(lastRange.commonAncestorContainer)) {
+            body.focus({ preventScroll: true });
+            const s = window.getSelection();
+            s.removeAllRanges();
+            s.addRange(lastRange);
+          } else focusField(root, "body");
+        }
         exec(cmd);
         reflectFormat(root);
+        if (from?.matches?.("[data-fmt]")) from.focus();
       };
       body.addEventListener("keydown", (e) => {
         if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
@@ -11372,14 +12028,22 @@ ${xref}
         e.preventDefault();
         applyFormat(cmd);
       });
-      q('[data-tool="format"]').addEventListener("click", () => {
-        setFormatOpen(!formatOpen);
-        render2(document.activeElement === body || !formatOpen ? "body" : null);
-      });
-      qa("[data-fmt]").forEach((b) => {
+      const bindFormatRow = () => qa("[data-fmt]").forEach((b) => {
         b.addEventListener("mousedown", (e) => e.preventDefault());
         b.addEventListener("click", () => applyFormat(b.dataset.fmt));
       });
+      const formatBtn = q('[data-tool="format"]');
+      formatBtn.addEventListener("click", () => {
+        setFormatOpen(!formatOpen);
+        formatBtn.setAttribute("aria-pressed", String(formatOpen));
+        q(".ne-format")?.remove();
+        if (formatOpen) {
+          q(".ne-toolbar").insertAdjacentHTML("beforebegin", formatRowHTML());
+          bindFormatRow();
+          reflectFormat(root);
+        }
+      });
+      bindFormatRow();
       body.addEventListener("paste", (e) => {
         e.preventDefault();
         const html = e.clipboardData.getData("text/html");
@@ -11420,7 +12084,7 @@ ${xref}
         c.done = cb.checked;
         setItems(items());
         if (opts.resortOnToggle) {
-          render2(null);
+          render2(`cd:${c.id}`);
           return;
         }
         cb.closest(".ne-ci-row").classList.toggle("done", cb.checked);
@@ -11433,14 +12097,23 @@ ${xref}
       }));
       qa("[data-tag-remove]").forEach((b) => b.addEventListener("click", () => {
         const name = b.dataset.tagRemove.toLowerCase();
-        set3({ tags: get2().tags.filter((t2) => t2.toLowerCase() !== name) });
-        render2(null);
+        const tags = get2().tags, i = tags.findIndex((t2) => t2.toLowerCase() === name);
+        const rest = tags.filter((t2) => t2.toLowerCase() !== name);
+        set3({ tags: rest });
+        const next2 = rest[i] ?? rest[i - 1];
+        render2(next2 !== void 0 ? `tag:${next2}` : "tool:tags");
       }));
       q('[data-tool="tags"]').addEventListener("click", () => {
-        openTagPicker({ tags: get2().tags, onChange: (tags) => {
-          set3({ tags });
-          render2(null);
-        } });
+        openTagPicker({
+          tags: get2().tags,
+          onChange: (tags) => {
+            set3({ tags });
+            render2(null);
+          },
+          // the picker keeps the focus while it is open
+          /* 1.7.0 (BUG-37): closed, it gives focus back to Tags (drawn again meanwhile) */
+          onClose: () => focusField((host.isConnected ? host : document).querySelector("[data-editor]"), "tool:tags")
+        });
       });
       q('[data-tool="color"]').addEventListener("click", (e) => {
         const current4 = get2().color;
@@ -11502,6 +12175,15 @@ ${xref}
   }
   var flushCurrent = null;
   window.addEventListener("pagehide", () => flushCurrent?.());
+  var editing2 = null;
+  function noteLeft() {
+    if (!editing2 || UI.screen === "note" && UI.detailId === editing2) return;
+    const id = editing2;
+    editing2 = null;
+    flushCurrent?.();
+    flushCurrent = null;
+    finalizeNote(id);
+  }
   function noteDetailHTML() {
     const n = noteById(UI.detailId);
     if (!n) {
@@ -11543,6 +12225,7 @@ ${xref}
       if (d) d.textContent = datesLine(n);
     };
     flushCurrent = flush;
+    editing2 = n.id;
     const set3 = (patch2) => {
       if (patch2.checklist !== void 0 && patch2.checklist !== null) patch2 = { ...patch2, checklist: authoringOrder(n.checklist, patch2.checklist) };
       Object.assign(n, patch2);
@@ -11558,28 +12241,29 @@ ${xref}
     app.querySelector("[data-back]").addEventListener("click", () => {
       flush();
       flushCurrent = null;
+      editing2 = null;
       UI.detailId = null;
       UI.screen = "notes";
       finalizeNote(n.id);
     });
-    const leaving = () => {
+    const leaving2 = () => {
       flush();
       flushCurrent = null;
     };
     app.querySelector("[data-more]").addEventListener("click", (e) => openMenu(e.currentTarget, [
       { label: "Copy", icon: "copy", onClick: () => {
-        leaving();
+        leaving2();
         const c = copyNote(n.id);
         openNote(c.id);
         toast("Copied");
       } },
       { label: "Archive", icon: "archive", onClick: () => {
-        leaving();
+        leaving2();
         archiveNoteWithUndo(n.id);
       } },
       { divider: true },
       { label: "Delete", icon: "trash", danger: true, onClick: () => {
-        leaving();
+        leaving2();
         deleteNoteWithUndo(n.id);
       } }
     ]));
@@ -11737,17 +12421,17 @@ ${xref}
     const preview = hasTitle && !isEmpty(n.body) ? firstLine(n.body) : "";
     const when2 = fmtDateOrRelative(dateLabel2 === "Created" ? n.createdAt : n.updatedAt, S.dateFormat);
     return `
-  <div class="row nrow" data-id="${n.id}" role="button" tabindex="0" aria-label="${esc(title)}${n.color ? `, ${colorName(n.color)}` : ""}">
+  <div class="row nrow" data-id="${n.id}" role="listitem">
     ${colorBarHTML(n.color)}
     <div class="t-main">
       <div class="nrow-line">
-        <span class="t-title ${hasTitle ? "" : "untitled"}">${esc(title)}</span>
+        <button type="button" class="t-title nrow-open${hasTitle ? "" : " untitled"}" data-open-note aria-label="${esc(title)}${n.color ? `, ${colorName(n.color)}` : ""}"${grip ? ' aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"' : ""}>${esc(title)}</button>
         <span class="nrow-date num">${dateLabel2} ${esc(when2)}</span>
       </div>
       ${noteMetaHTML(n, { links: true })}
       ${preview ? `<span class="nrow-preview">${esc(preview)}</span>` : ""}
     </div>
-    ${grip ? `<span class="grip" aria-hidden="true">${icon("grip")}</span>` : ""}
+    ${grip ? `<button type="button" class="grip" data-grip aria-label="Move ${esc(title)}" aria-haspopup="menu">${icon("grip")}</button>` : ""}
   </div>`;
   }
   var dateLabel = () => S.notesSort.startsWith("created") ? "Created" : "Edited";
@@ -11760,6 +12444,28 @@ ${xref}
     "updated-asc": "Least recently edited"
   };
   var canReorder2 = () => S.notesSort === "manual" && !UI.query && !UI.tagFilter;
+  var manualIds = () => sortedNotes("manual").map((n) => n.id);
+  function dropNote(id, overId) {
+    const ids = manualIds(), from = ids.indexOf(id), to = ids.indexOf(overId);
+    if (from === -1 || to === -1 || from === to) return;
+    reorderNote(id, to > from ? ids[to + 1] ?? null : overId);
+  }
+  function stepNote(id, dir) {
+    const ids = manualIds(), j = ids.indexOf(id) + dir;
+    if (ids.includes(id) && j >= 0 && j < ids.length) dropNote(id, ids[j]);
+  }
+  function stepAndFocus(id, dir, sel) {
+    stepNote(id, dir);
+    app.querySelector(`.nrow[data-id="${id}"] ${sel}`)?.focus();
+  }
+  function openMoveMenu(grip, id) {
+    const ids = manualIds(), i = ids.indexOf(id);
+    const items = [
+      ...i > 0 ? [{ label: "Move up", icon: "chevronUp", onClick: () => stepAndFocus(id, -1, "[data-grip]") }] : [],
+      ...i !== -1 && i < ids.length - 1 ? [{ label: "Move down", icon: "chevronDown", onClick: () => stepAndFocus(id, 1, "[data-grip]") }] : []
+    ];
+    if (items.length) openMenu(grip, items);
+  }
   function sortbarHTML() {
     return `
   <div class="viewbar notes-bar ${searchOpen() ? "searching" : ""}">
@@ -11808,7 +12514,7 @@ ${xref}
     <div class="scroll-area">
       <div data-composer-host>${editorHTML(draft, { mode: "composer", expanded: UI.composer.expanded, formatOpen: UI.composer.formatOpen })}</div>
       ${notes.length ? `<div class="card list-card" role="list">${notes.map((n) => noteRowHTML(n, { dateLabel: dateLabel(), grip: canReorder2() })).join("")}</div>` : `<p class="empty">${empty2}</p>`}
-      ${notes.length > 1 && canReorder2() ? '<span class="hint">Drag the handle to reorder</span>' : ""}
+      ${notes.length > 1 && canReorder2() ? '<span class="hint">Drag or tap the handle to reorder</span>' : ""}
     </div>
   </div>`;
   }
@@ -11857,14 +12563,21 @@ ${xref}
         }
         openNote(id);
       });
-      row2.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          openNote(id);
-        }
+      row2.querySelector("[data-open-note]").addEventListener("keydown", (e) => {
+        if (!e.altKey || e.key !== "ArrowUp" && e.key !== "ArrowDown" || !canReorder2()) return;
+        e.preventDefault();
+        stepAndFocus(id, e.key === "ArrowUp" ? -1 : 1, "[data-open-note]");
       });
       const grip = row2.querySelector(".grip");
-      if (grip) bindReorder(grip, row2, { rowSel: ".nrow", enabled: canReorder2, onDrop: (beforeId) => reorderNote(id, beforeId) });
+      if (grip) {
+        row2.addEventListener("pointerdown", () => {
+          delete row2.dataset.dragged;
+        });
+        bindReorder(grip, row2, { rowSel: ".nrow", enabled: canReorder2, onDrop: (overId) => dropNote(id, overId) });
+        grip.addEventListener("click", () => {
+          if (!row2.dataset.dragged) openMoveMenu(grip, id);
+        });
+      }
     });
   }
 
@@ -11889,7 +12602,7 @@ ${xref}
   var recordingMeetingId = () => session?.meetingId || null;
   async function startRecording(m) {
     if (session || !canRecord()) return;
-    const key = keyFor(m.id);
+    const key = keyFor(m.id, uid());
     let stream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, channelCount: 1 } });
@@ -11912,8 +12625,6 @@ ${xref}
       await begin(key, { meetingId: m.id, mimeType: rec.mimeType || mimeType || "audio/webm" });
     } catch (e) {
       stream.getTracks().forEach((t2) => t2.stop());
-      svc?.stop?.().catch?.(() => {
-      });
       toast("Recordings can't be saved on this device right now.");
       return;
     }
@@ -12034,7 +12745,7 @@ ${xref}
     <button type="button" class="mic-btn" data-record aria-label="Record" aria-pressed="false">${icon("mic", 30)}</button>
     <span class="source-label">Record</span>
     <span class="hint" data-space></span>
-    ${denied ? `<div class="notice"><span>Microphone access was refused. ${globalThis.Capacitor?.isNativePlatform?.() ? "Allow the microphone for Stack’d in the phone’s Settings, then try again." : "Allow the microphone for this site in the browser’s address bar, then try again."}</span></div>` : ""}` : '<span class="hint">Recording is not available here; paste or attach a transcript instead.</span>'}
+    ${denied ? `<div class="notice"><span>Microphone access was refused. ${globalThis.Capacitor?.isNativePlatform?.() ? `Allow the microphone for ${appName()} in the phone’s Settings, then try again.` : "Allow the microphone for this site in the browser’s address bar, then try again."}</span></div>` : ""}` : '<span class="hint">Recording is not available here; paste or attach a transcript instead.</span>'}
     <div class="source-alt">
       <button type="button" class="btn btn-secondary" data-paste>${icon("clipboard", 18)}Paste transcript</button>
       <button type="button" class="btn btn-secondary" data-attach>${icon("attach", 18)}Attach file</button>
@@ -12078,7 +12789,7 @@ ${xref}
     const state3 = aiButtonState("transcribe");
     const planErr = err && (err.code === "plan_required" || err.code === "allowance_exhausted");
     const mins = Math.ceil(m.recording.durationMs / 6e4);
-    const hint = state3.locked ? state3.hint : state3.hint ? `uses ${mins} min of ${state3.hint.replace(" of audio left", " left")}` : "";
+    const hint = state3.locked || state3.usedUp ? state3.hint : state3.hint ? `uses ${mins} min of ${state3.hint.replace(" of audio left", " left")}` : "";
     return `
   <div class="cta" data-cta="transcribe">
     ${err && !planErr ? `<div class="notice"><span>${esc(err.message)}</span></div>` : ""}
@@ -12247,10 +12958,7 @@ ${xref}
       pos.textContent = fmtDuration(a.currentTime * 1e3);
     });
     root.querySelector("[data-transcribe]")?.addEventListener("click", async (e) => {
-      if (e.currentTarget.dataset.locked) {
-        openPlanRequired({ step: "transcribe" });
-        return;
-      }
+      if (e.currentTarget.dataset.locked && await stopForPlan("transcribe")) return;
       if (!S.ai.disclosed) {
         const ok = await confirmDialog("Before the first transcript", "The recording is sent to our server and to a speech-to-text provider to make the transcript. Nothing is kept there after the result comes back, and nothing is sent until you press this button.", { confirmLabel: "Continue" });
         if (!ok) return;
@@ -12276,6 +12984,10 @@ ${xref}
       record(m);
     });
     root.querySelector("[data-delete-rec]").addEventListener("click", async () => {
+      if (meetingById(m.id)?.jobs?.transcribe) {
+        toast("Wait for the transcription to finish");
+        return;
+      }
       const ok = await confirmDialog("Delete the recording?", `Frees ${fmtBytes(r.sizeBytes)}. ${m.transcript ? "The transcript and minutes stay." : ""}`, { confirmLabel: "Delete", danger: true });
       if (!ok) return;
       stopPlayback();
@@ -12363,7 +13075,7 @@ ${xref}
   var TIMED = new RegExp(`^[\\[(]\\s*(\\d{1,2}:\\d{2}(?::\\d{2})?)\\s*[\\])]\\s*${NAME}:\\s*(.*)$`);
   var NAMED_TIMED = new RegExp(`^${NAME}\\s*[\\[(]\\s*(\\d{1,2}:\\d{2}(?::\\d{2})?)\\s*[\\])]\\s*:\\s*(.*)$`);
   var NAMED2 = new RegExp(`^${NAME}:\\s+(.*)$`);
-  var HEADER = new RegExp(`^${NAME}\\s{2,}(\\d{1,2}:\\d{2}(?::\\d{2})?(?:\\s*[AP]M)?)\\s*$`, "i");
+  var HEADER = new RegExp(`^${NAME}(?:\\s{2,}|\\t\\s*)(\\d{1,2}:\\d{2}(?::\\d{2})?(?:\\s*[AP]M)?)\\s*$`, "i");
   var isName = (s) => s && !/^(https?|mailto|tel|note|nb|ps|todo|re)$/i.test(s.trim());
   function parsePasted(text2) {
     const lines2 = String(text2 ?? "").replace(/\r\n?/g, "\n").split("\n");
@@ -12670,7 +13382,7 @@ ${xref}
         lane,
         submitLabel: "Save",
         onSaved: (draft2) => {
-          const t2 = addActionToBoard(m.id, a.id, draft2);
+          const t2 = addActionToBoard(m.id, a.id, draft2, a);
           if (t2) toast(`Added to ${where2(t2)}`, { action: { label: "Open", onClick: () => {
             S.currentList = t2.listId;
             commit();
@@ -12825,7 +13537,7 @@ ${xref}
         file.arrayBuffer().then((buf) => readDocumentXml(buf)).then((xml2) => {
           if (xml2 === null) throw new Error("not a Word file");
           finish6(parseDocxXml(xml2));
-        }).catch(() => onError("Couldn't read this file: it is not a Word document."));
+        }).catch((e) => onError(/too large/.test(e?.message) ? "That file is too large to be a transcript." : "Couldn't read this file: it is not a Word document."));
         return;
       }
       const reader = new FileReader();
@@ -12867,6 +13579,17 @@ ${xref}
   }
   var flushCurrent2 = null;
   window.addEventListener("pagehide", () => flushCurrent2?.());
+  var editing3 = null;
+  function meetingLeft() {
+    if (!editing3 || UI.screen === "meeting" && UI.detailId === editing3) return;
+    if (isRecording() && recordingMeetingId() === editing3) return;
+    const id = editing3;
+    editing3 = null;
+    flushCurrent2?.();
+    flushCurrent2 = null;
+    stopPlayback();
+    finalizeMeeting(id);
+  }
   function meetingHTML() {
     const m = meetingById(UI.detailId);
     if (!m) {
@@ -12913,6 +13636,7 @@ ${xref}
       updateMeeting(m.id, { title: input.value });
     };
     flushCurrent2 = flush;
+    editing3 = m.id;
     input.addEventListener("input", () => {
       clearTimeout(timer2);
       timer2 = setTimeout(flush, 500);
@@ -12924,7 +13648,7 @@ ${xref}
         input.blur();
       }
     });
-    const leaving = () => {
+    const leaving2 = () => {
       flush();
       flushCurrent2 = null;
       stopPlayback();
@@ -12934,7 +13658,8 @@ ${xref}
         toast("Stop the recording first");
         return;
       }
-      leaving();
+      leaving2();
+      editing3 = null;
       UI.detailId = null;
       UI.screen = "meetings";
       finalizeMeeting(m.id);
@@ -12947,12 +13672,12 @@ ${xref}
         rerender();
       } },
       { label: "Archive", icon: "archive", onClick: () => {
-        leaving();
+        leaving2();
         archiveMeetingWithUndo(m.id);
       } },
       { divider: true },
       { label: "Delete", icon: "trash", danger: true, onClick: () => {
-        leaving();
+        leaving2();
         deleteMeetingWithUndo(m.id);
       } }
     ]));
@@ -13111,7 +13836,7 @@ ${xref}
       ${sortbarHTML2()}
     </header>
     <div class="scroll-area">
-      ${meetings.length ? `<div class="card list-card" role="list">${meetings.map(meetingRowHTML).join("")}</div>` : `<p class="empty">${empty2}</p>`}
+      ${meetings.length ? `<div class="card list-card">${meetings.map(meetingRowHTML).join("")}</div>` : `<p class="empty">${empty2}</p>`}
     </div>
   </div>`;
   }
@@ -13254,7 +13979,7 @@ ${xref}
       clearTimeout(timer2);
       timer2 = setTimeout(flush, 500);
     };
-    const editing2 = (on) => {
+    const editing4 = (on) => {
       tools.hidden = !on;
       card.classList.toggle("is-editing", on);
     };
@@ -13262,11 +13987,11 @@ ${xref}
       if (/^(?:<div>)?(?:<br>)?(?:<\/div>)?$/i.test(body.innerHTML.trim())) body.innerHTML = "";
       changed();
     });
-    card.addEventListener("focusin", () => editing2(true));
+    card.addEventListener("focusin", () => editing4(true));
     card.addEventListener("focusout", (e) => {
       if (card.contains(e.relatedTarget)) return;
       flush();
-      editing2(false);
+      editing4(false);
     });
     const apply2 = (cmd) => {
       if (document.activeElement !== body) body.focus();
@@ -13299,7 +14024,7 @@ ${xref}
     card.querySelector("[data-desc-done]").addEventListener("click", () => {
       flush();
       document.activeElement?.blur();
-      editing2(false);
+      editing4(false);
     });
   }
   function detailHTML() {
@@ -13573,7 +14298,7 @@ ${xref}
 
   // src/ui/folders.js
   function openFolder(tab, kind) {
-    if (tab === "deleted") purgeDeleted();
+    if (tab === "deleted") cleanUpDeleted();
     UI.screen = "folders";
     UI.folder = tab;
     if (kind) UI.folderKind = kind;
@@ -13782,7 +14507,7 @@ ${xref}
       </div>
       <div class="onboarding-actions">
         <button class="btn btn-primary btn-block" style="min-height:52px" data-go>Get started</button>
-        <button class="btn btn-ghost btn-block" data-go>I have an account</button>
+        ${availability().ok ? '<button class="btn btn-ghost btn-block" data-signin>I have an account</button>' : ""}
       </div>
     </div>
   </div>`;
@@ -13792,6 +14517,11 @@ ${xref}
       S.onboarded = true;
       commit();
     }));
+    app.querySelector("[data-signin]")?.addEventListener("click", () => {
+      S.onboarded = true;
+      commit();
+      openSignIn({ mode: "signin" });
+    });
   }
   function openBoard(id) {
     S.currentList = id;
@@ -13876,10 +14606,10 @@ ${xref}
     { tab: "deleted", label: "Deleted", icon: "trash", count: folderCount("deleted") }
   ];
   function bindFolderLinks() {
-    app.querySelectorAll("[data-open-folder]").forEach((el) => el.addEventListener("click", () => openFolder(el.dataset.openFolder)));
-    app.querySelector("[data-open-settings]")?.addEventListener("click", () => openSettings());
-    app.querySelector("[data-open-notes]")?.addEventListener("click", () => openNotes());
-    app.querySelector("[data-open-meetings]")?.addEventListener("click", () => openMeetings());
+    app.querySelectorAll("[data-open-folder]").forEach((el) => pressable(el, () => openFolder(el.dataset.openFolder)));
+    pressable(app.querySelector("[data-open-settings]"), () => openSettings());
+    pressable(app.querySelector("[data-open-notes]"), () => openNotes());
+    pressable(app.querySelector("[data-open-meetings]"), () => openMeetings());
   }
   function listsMenuHTML() {
     return `
@@ -13906,12 +14636,12 @@ ${xref}
       </div>
       <h2 class="menu-title">Notes</h2>
       <div class="card list-card">
-        <div class="lrow" data-open-notes>
+        <div class="lrow" data-open-notes role="button" tabindex="0">
           <span class="lrow-icon">${icon("note", 18)}</span>
           <span class="lname">Notes</span>
           <span class="lcount num">${activeNotes().length}</span>
         </div>
-        <div class="lrow" data-open-meetings>
+        <div class="lrow" data-open-meetings role="button" tabindex="0">
           <span class="lrow-icon">${icon("meeting", 18)}</span>
           <span class="lname">Meetings</span>
           <span class="lcount num">${activeMeetings().length}</span>
@@ -13920,14 +14650,14 @@ ${xref}
       <h2 class="menu-title">Archive &amp; Bin</h2>
       <div class="card list-card">
         ${folderEntries().map((f) => `
-        <div class="lrow" data-open-folder="${f.tab}">
+        <div class="lrow" data-open-folder="${f.tab}" role="button" tabindex="0">
           <span class="lrow-icon">${icon(f.icon, 18)}</span>
           <span class="lname">${f.label}</span>
           <span class="lcount num">${f.count}</span>
         </div>`).join("")}
       </div>
       <div class="card list-card">
-        <div class="lrow" data-open-settings>
+        <div class="lrow" data-open-settings role="button" tabindex="0">
           <span class="lrow-icon">${icon("settings", 18)}</span>
           <span class="lname">Settings</span>
           ${dotHTML()}
@@ -14009,24 +14739,24 @@ ${xref}
         <span class="count num">${openCount(l.id)}</span>
       </div>`).join("")}
       <div class="side-newlist"><button class="btn btn-secondary" data-newlist>${icon("plus", 16)}New board</button></div>
-      <div class="side-item side-notes ${onNotes ? "active" : ""}" data-open-notes>
+      <div class="side-item side-notes ${onNotes ? "active" : ""}" data-open-notes role="button" tabindex="0">
         ${icon("note", 16)}
         <span class="name">Notes</span>
         <span class="count num">${activeNotes().length}</span>
       </div>
-      <div class="side-item side-notes ${onMeetings ? "active" : ""}" data-open-meetings>
+      <div class="side-item side-notes ${onMeetings ? "active" : ""}" data-open-meetings role="button" tabindex="0">
         ${icon("meeting", 16)}
         <span class="name">Meetings</span>
         <span class="count num">${activeMeetings().length}</span>
       </div>
       <span class="section-title side-label">Archive &amp; Bin</span>
       ${folderEntries().map((f) => `
-      <div class="side-item ${inFolders && UI.folder === f.tab ? "active" : ""}" data-open-folder="${f.tab}">
+      <div class="side-item ${inFolders && UI.folder === f.tab ? "active" : ""}" data-open-folder="${f.tab}" role="button" tabindex="0">
         ${icon(f.icon, 16)}
         <span class="name">${f.label}</span>
         <span class="count num">${f.count}</span>
       </div>`).join("")}
-      <div class="side-item side-settings ${UI.screen === "settings" ? "active" : ""}" data-open-settings>
+      <div class="side-item side-settings ${UI.screen === "settings" ? "active" : ""}" data-open-settings role="button" tabindex="0">
         ${icon("settings", 16)}
         <span class="name">Settings</span>
         ${dotHTML()}
@@ -14099,6 +14829,17 @@ ${xref}
   // src/ui/lockscreen.js
   function lockHTML() {
     const a = current();
+    const out = lockedOut();
+    if (out) return `
+  <main class="screen lock-screen" role="main" aria-label="Stack'd is locked">
+    <div class="lock-card">
+      <span class="lock-icon" aria-hidden="true">${icon("lock", 22)}</span>
+      <h1 class="lock-title">Stack'd is locked</h1>
+      <p class="hint">This device was signed out of ${esc(out.email)}. Sign in again to open it, or remove the data from this device.</p>
+      <button type="button" class="btn btn-primary btn-block" data-signin-again>Sign in again</button>
+      <button type="button" class="btn btn-ghost btn-block danger" data-remove-here>Remove the data from this device</button>
+    </div>
+  </main>`;
     const changed = lockReason() === "pin_required";
     return `
   <main class="screen lock-screen" role="main" aria-label="Stack'd is locked">
@@ -14114,10 +14855,20 @@ ${xref}
   }
   var waitTimer = null;
   function bindLock() {
+    const out = lockedOut();
+    if (out) {
+      app.querySelector("[data-signin-again]").addEventListener("click", () => openSignIn({ mode: "signin", email: out.email }));
+      app.querySelector("[data-remove-here]").addEventListener("click", async () => {
+        const ok = await confirmDialog("Remove the data from this device?", "The boards, tasks, notes and meetings on this device are deleted, and the recordings made on it. What was synced stays in the account.", { confirmLabel: "Remove", danger: true });
+        if (ok) await removeLocalData();
+      });
+      app.querySelector("[data-signin-again]").focus();
+      return;
+    }
     const pad6 = bindPinpad(app, {
       onComplete: async (pin) => {
         const r = await unlockWithPin(pin);
-        if (r.ok) return;
+        if (r.ok || r.code === "signed_out") return;
         if (r.code === "wait" && r.waitMs) {
           pad6.error(r.message);
           pad6.disable(true);
@@ -14135,7 +14886,7 @@ ${xref}
     pad6.focus();
     app.querySelector("[data-forgot]").addEventListener("click", async () => {
       const ok = await confirmDialog("Reset your PIN?", "We send a code to your email. After the reset, your other devices are signed out.", { confirmLabel: "Send a code" });
-      if (ok) openSignIn({ mode: "signin" });
+      if (ok) openSignIn({ mode: "signin", email: current()?.email });
     });
     biometricsAvailable().then((kind) => {
       if (!kind || !settings().biometrics) return;
@@ -14155,7 +14906,7 @@ ${xref}
     <div class="lock-card">
       <span class="lock-icon" aria-hidden="true">${icon("lock", 22)}</span>
       <h1 class="lock-title" id="approval-title" tabindex="-1">Waiting for a parent</h1>
-      <p class="hint">A parent or guardian needs to approve Stack'd for your account in ${store()}. Your boards, notes and meetings stay on this device.</p>
+      <p class="hint">A parent or guardian needs to approve ${appName()} for your account in ${store()}. Your boards, notes and meetings stay on this device.</p>
       <button type="button" class="btn btn-secondary btn-block" data-approval-check>Check again</button>
     </div>
   </main>`;
@@ -14211,8 +14962,11 @@ ${xref}
   var cameFrom = null;
   function render() {
     const was = readScroll(), from = shownScreen;
+    const focused = focusKey(document.activeElement);
+    const caret = caretOf(document.activeElement);
     draw2();
     keepScroll(was);
+    if (focused && shownKey && was.key === shownKey && [null, document.body].includes(document.activeElement) && refocus(focused)) putCaret(document.activeElement, caret);
     shownScreen = S.onboarded && !isDesktop.matches && !locked() && !waiting() ? UI.screen : null;
     if (shownScreen === "lists" && TOP_LEVEL.includes(from)) cameFrom = { screen: from, key: was.key, scroll: was };
   }
@@ -14228,10 +14982,13 @@ ${xref}
       UI.detailId = recordingMeetingId();
       toast("Stop the recording first");
     }
+    noteLeft();
+    meetingLeft();
     const focusAddsub = document.activeElement?.classList?.contains("addsub-input");
     const banner = moveBannerHTML();
     if (waiting()) {
       document.querySelectorAll(".overlay").forEach((o) => o.remove());
+      syncInert();
       app.innerHTML = approvalHTML();
       bindApproval();
       return;
@@ -14276,7 +15033,12 @@ ${xref}
     syncReminders();
     request2("edit");
   });
-  setSaveFailed(() => toast("Stack'd has run out of space on this device. Empty Deleted or remove old tasks; new changes are not saved until then.", { ms: 12e3 }));
+  var NO_SPACE = "Stack'd has run out of space on this device. Empty Deleted or remove old tasks; new changes are not saved until then.";
+  setSaveFailed(() => {
+    if ([...document.querySelectorAll(".overlay #dlg-body")].some((p) => p.textContent === NO_SPACE)) return;
+    dismissToast({ now: true });
+    noticeDialog("Changes are not saved", NO_SPACE, { holdKeys: true });
+  });
   init();
   init2();
   setBlocked(() => locked());
@@ -14286,6 +15048,7 @@ ${xref}
     document.querySelectorAll(".overlay").forEach((o) => {
       if (on) o.remove();
     });
+    syncInert();
     render();
     if (wasLocked && !on) request2("unlock");
     wasLocked = on;
@@ -14342,12 +15105,15 @@ ${xref}
   ["pointerdown", "keydown"].forEach((t2) => document.addEventListener(t2, () => touch2(), { passive: true, capture: true }));
   setMediaRemover((keys) => keys.forEach((k) => remove2(k).catch(() => {
   })));
-  purgeDeleted();
+  cleanUpDeleted();
   if (available2()) {
     orphans(S.meetings.map((m) => m.recording?.key).filter(Boolean)).then((rows) => rows.forEach((row2) => {
       const m = meetingById(row2.meetingId);
       if (m && m.status === "active" && !m.recording && row2.sizeBytes > 0 && row2.durationMs > 0) {
         setRecording(m.id, { key: row2.key, mimeType: row2.mimeType, durationMs: row2.durationMs, sizeBytes: row2.sizeBytes, recordedAt: row2.updatedAt - row2.durationMs });
+      } else if (m && m.status === "active" && m.recording && row2.sizeBytes > 0 && row2.durationMs > 0) {
+        recoverTake(m.id, { key: row2.key, mimeType: row2.mimeType, durationMs: row2.durationMs, sizeBytes: row2.sizeBytes, recordedAt: row2.updatedAt - row2.durationMs });
+        toast("A recording that was cut off was kept as a new meeting.", { ms: 6e3 });
       } else remove2(row2.key).catch(() => {
       });
     })).catch(() => {
@@ -14548,7 +15314,7 @@ ${xref}
   }
   bindSwipeLeft(app, {
     canStart: (target) => {
-      if (isDesktop.matches || !S.onboarded || locked() || isRecording()) return false;
+      if (isDesktop.matches || !S.onboarded || locked() || waiting() || isRecording()) return false;
       if (peeking || document.querySelector(".overlay") || target.closest(`.bottom-nav, .hold-bar, ${FIELDS2}`)) return false;
       return UI.screen === "lists" && !!cameFrom;
     },
@@ -14558,7 +15324,7 @@ ${xref}
   });
   bindSwipeRight(app, {
     canStart: (target, x, edge) => {
-      if (isDesktop.matches || !S.onboarded || locked() || isRecording()) return false;
+      if (isDesktop.matches || !S.onboarded || locked() || waiting() || isRecording()) return false;
       if (peeking || document.querySelector(".overlay") || target.closest(`.bottom-nav, ${FIELDS2}`)) return false;
       if (UI.screen === "detail") return edge || !target.closest(".subrow, .chip-row");
       if (!TOP_LEVEL.includes(UI.screen) || UI.screen === "notes" && UI.composer.expanded) return false;
