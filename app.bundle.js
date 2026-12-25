@@ -1619,6 +1619,20 @@
     touch(t2);
     commit();
   }
+  var VOICE_FIELDS = ["title", "listId", "lane", "done", "order", "priority", "tags", "start", "due", "dueTime", "recur", "recurDay", "reminder", "reminderFiredAt"];
+  function taskFields(id) {
+    const t2 = taskById(id);
+    if (!t2) return null;
+    return Object.fromEntries(VOICE_FIELDS.map((k) => [k, Array.isArray(t2[k]) ? [...t2[k]] : t2[k]]));
+  }
+  function restoreTaskFields(id, snap) {
+    const t2 = taskById(id);
+    if (!t2 || !snap) return;
+    Object.assign(t2, snap, { tags: [...snap.tags || []] });
+    armReminder(t2);
+    touch(t2);
+    commit();
+  }
   function armReminder(t2, now2 = Date.now()) {
     const at = reminderInstant(t2.due, t2.dueTime, t2.reminder);
     t2.reminderFiredAt = at !== null && at <= now2 ? now2 : null;
@@ -2723,8 +2737,8 @@
   var START_PX = 8;
   function bindSwipe(root, dir, { canStart, start: start2, prepare = null, discard = null }) {
     let s = null;
-    const sideways = (target) => {
-      for (let n = target; n && n !== root; n = n.parentElement) {
+    const sideways = (target2) => {
+      for (let n = target2; n && n !== root; n = n.parentElement) {
         if (n.scrollWidth > n.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(n).overflowX)) return n;
       }
       return null;
@@ -4599,9 +4613,9 @@
     });
     return { rows, total };
   }
-  function resolve(dir, target) {
+  function resolve(dir, target2) {
     const out = [];
-    for (const seg of (target.startsWith("/") ? target.slice(1) : `${dir}/${target}`).split("/")) {
+    for (const seg of (target2.startsWith("/") ? target2.slice(1) : `${dir}/${target2}`).split("/")) {
       if (seg === "" || seg === ".") continue;
       if (seg === "..") out.pop();
       else out.push(seg);
@@ -4816,20 +4830,20 @@
     };
     const columns = [], cells = [], lined = [];
     for (const key of keys) {
-      const target = pointsTo(key);
+      const target2 = pointsTo(key);
       let asList = false;
       const resolve2 = (v) => {
-        const o = target.byId.get(String(v));
+        const o = target2.byId.get(String(v));
         if (!o) return "";
         const items = itemsIn(o);
         return (items ? itemLines(items) : nameOf(o)).slice(0, MAX_CELL2);
       };
       const cell = (v) => {
         if (v === null || v === void 0) return "";
-        if (target && scalar(v)) return resolve2(v);
+        if (target2 && scalar(v)) return resolve2(v);
         if (scalar(v)) return cellText(v);
         if (Array.isArray(v)) {
-          if (target && v.every(scalar)) {
+          if (target2 && v.every(scalar)) {
             const parts = v.map(resolve2).filter(Boolean);
             return (parts.some((p) => /^\[[ x]\] /.test(p)) ? parts.join("\n") : parts.join(", ")).slice(0, MAX_CELL2);
           }
@@ -4870,7 +4884,7 @@
         return c;
       });
       if (!column3.some((c) => c !== "") && records.some((r) => isObj(r?.[key]) || Array.isArray(r?.[key]))) continue;
-      columns.push(target && !seen.has(target.name) && !columns.includes(target.name) ? target.name : key);
+      columns.push(target2 && !seen.has(target2.name) && !columns.includes(target2.name) ? target2.name : key);
       cells.push(column3);
       lined.push(lists > 0 && others2 === 0);
     }
@@ -4914,9 +4928,9 @@
       }
       return fromDocument(toValue(root));
     }
-    const read4 = parseCSV(body, { keep: MAX_ROWS2 + 2 });
-    if (read4.dropped) throw tooMany(read4.length - 1 + read4.dropped);
-    const rows = read4.map((r) => r.map((c) => /^''*[=+\-@\t\r]/.test(c) ? c.slice(1) : c));
+    const read5 = parseCSV(body, { keep: MAX_ROWS2 + 2 });
+    if (read5.dropped) throw tooMany(read5.length - 1 + read5.dropped);
+    const rows = read5.map((r) => r.map((c) => /^''*[=+\-@\t\r]/.test(c) ? c.slice(1) : c));
     return { kind: "table", table: tableFromRows(rows) };
   }
   function fromDocument(doc2) {
@@ -4976,8 +4990,8 @@
     }
     return readFile(name, decodeText(buffer));
   }
-  function tableOfPart(read4, part) {
-    if (!part.rows) return tableFromPart(read4.doc, read4.parts, part.path);
+  function tableOfPart(read5, part) {
+    if (!part.rows) return tableFromPart(read5.doc, read5.parts, part.path);
     if (part.count > MAX_ROWS2) throw tooMany(part.count, "This sheet");
     return tableFromRows(part.rows);
   }
@@ -6147,7 +6161,7 @@ ${title.toLowerCase()}`);
       const lists = boardOrder(live.filter((c) => c.kind === "list").map((c) => cleanRemote("list", c.data, { lists: [], priorities: [] })));
       const set3 = live.find((c) => c.kind === "settings");
       const settings2 = set3 ? cleanRemote("settings", set3.data, { lists, priorities: [] }) : { dateFormat: S.dateFormat, priorities: S.priorities, labels: S.labels };
-      const read4 = (kind) => live.filter((c) => c.kind === kind).flatMap((c) => {
+      const read5 = (kind) => live.filter((c) => c.kind === kind).flatMap((c) => {
         try {
           return [cleanRemote(kind, c.data, { lists, priorities: settings2.priorities })];
         } catch {
@@ -6155,7 +6169,7 @@ ${title.toLowerCase()}`);
         }
       });
       if (lists.some((l) => l.status === "active")) {
-        replaceRecords({ lists, tasks: read4("task"), notes: read4("note"), meetings: read4("meeting"), settings: settings2 });
+        replaceRecords({ lists, tasks: read5("task"), notes: read5("note"), meetings: read5("meeting"), settings: settings2 });
       }
       for (const [key, r] of collect(S)) {
         const c = all.find((x) => `${x.kind}:${x.id}` === key);
@@ -7851,9 +7865,9 @@ ${title.toLowerCase()}`);
       refuse("This file is too large to import.");
       return;
     }
-    let read4;
+    let read5;
     try {
-      read4 = await readUpload(file.name, await file.arrayBuffer());
+      read5 = await readUpload(file.name, await file.arrayBuffer());
     } catch (e) {
       refuse(e instanceof GuideError ? e.message : "This file could not be read.");
       return;
@@ -7878,12 +7892,12 @@ ${title.toLowerCase()}`);
       step: 0
     };
     try {
-      if (read4.kind === "parts") {
-        G.read = read4;
-        G.parts = read4.parts;
-        if (typeof read4.doc?.name === "string" && read4.doc.name.trim()) G.where.name = read4.doc.name.trim().slice(0, 80);
+      if (read5.kind === "parts") {
+        G.read = read5;
+        G.parts = read5.parts;
+        if (typeof read5.doc?.name === "string" && read5.doc.name.trim()) G.where.name = read5.doc.name.trim().slice(0, 80);
         let first = null, why = null;
-        for (const p of [read4.suggested, ...read4.parts.filter((x) => x !== read4.suggested)]) {
+        for (const p of [read5.suggested, ...read5.parts.filter((x) => x !== read5.suggested)]) {
           try {
             usePart(p);
             first = p;
@@ -7893,10 +7907,10 @@ ${title.toLowerCase()}`);
           }
         }
         if (!first) throw why;
-        if (!G.trusted && S.importLayouts.length && read4.parts.length <= 12) {
-          const known = read4.parts.find((p) => {
+        if (!G.trusted && S.importLayouts.length && read5.parts.length <= 12) {
+          const known = read5.parts.find((p) => {
             try {
-              return p !== first && S.importLayouts.some((l) => l.signature === signature(tableOfPart(read4, p).columns));
+              return p !== first && S.importLayouts.some((l) => l.signature === signature(tableOfPart(read5, p).columns));
             } catch {
               return false;
             }
@@ -7906,7 +7920,7 @@ ${title.toLowerCase()}`);
             if (!G.trusted) usePart(first);
           }
         }
-      } else useTable(read4.table);
+      } else useTable(read5.table);
     } catch (e) {
       G = null;
       refuse(e instanceof GuideError ? e.message : "This file could not be read.");
@@ -8102,14 +8116,14 @@ ${title.toLowerCase()}`);
   function datesHTML() {
     const cols = [G.mapping.due, G.mapping.start].filter(Boolean).map((c) => G.table.columns.indexOf(c));
     const sample = G.table.rows.map((r) => cols.map((i) => r[i]).find((v) => /^\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}/.test(v || ""))).find(Boolean) || "";
-    const read4 = (order) => {
+    const read5 = (order) => {
       const d = parseDate(sample, order);
       return d ? fmtDate(d.date, "ymd") : "";
     };
     const option = (order, label) => `
         <button type="button" class="guide-row guide-choice" role="radio" aria-checked="${G.dateOrder === order}" data-date-order="${order}">
           <span class="guide-radio" aria-hidden="true"></span>
-          <span class="guide-left"><span class="set-title">${label}</span><span class="guide-sample">${esc(sample)} is ${esc(read4(order))}</span></span>
+          <span class="guide-left"><span class="set-title">${label}</span><span class="guide-sample">${esc(sample)} is ${esc(read5(order))}</span></span>
         </button>`;
     return chrome("Dates", "The dates in this file can be read two ways. Which comes first, the day or the month?", `
       <div class="card list-card" role="radiogroup" aria-label="How dates are written">
@@ -10964,12 +10978,12 @@ ${xref}
     app.querySelectorAll("[data-label]").forEach((row2) => {
       const name = row2.dataset.label;
       bindName(row2.querySelector("[data-name]"), async (next2) => {
-        const target = labelMergeTarget(name, next2);
-        if (target && !await confirmDialog(`Merge #${name} into #${target}?`, `Every task and note with #${name} gets #${target} instead.`, { confirmLabel: "Merge" })) {
+        const target2 = labelMergeTarget(name, next2);
+        if (target2 && !await confirmDialog(`Merge #${name} into #${target2}?`, `Every task and note with #${name} gets #${target2} instead.`, { confirmLabel: "Merge" })) {
           rerender();
           return;
         }
-        renameLabel(name, target || next2);
+        renameLabel(name, target2 || next2);
       });
       row2.querySelector("[data-delete]").addEventListener("click", async () => {
         const use = tagUseCounts(name);
@@ -11481,12 +11495,12 @@ ${xref}
   function bindLane(lane) {
     const board = lane.closest(".board");
     const laneId = lane.dataset.lane;
-    let target = null;
+    let target2 = null;
     const mark = (el) => {
-      if (target === el) return;
-      target?.classList.remove("lane-drop");
-      target = el;
-      target?.classList.add("lane-drop");
+      if (target2 === el) return;
+      target2?.classList.remove("lane-drop");
+      target2 = el;
+      target2?.classList.add("lane-drop");
     };
     bindHold(lane, {
       ignore: ".kcard,.addcard,.lane-note,.lane-name-input",
@@ -11502,7 +11516,7 @@ ${xref}
         }) || others.find((l) => l.classList.contains("lane-fixed")) || null);
       },
       onDragEnd: () => {
-        lane.dataset.dropBefore = target?.dataset.lane || "";
+        lane.dataset.dropBefore = target2?.dataset.lane || "";
         mark(null);
       },
       onDrop: () => {
@@ -11714,9 +11728,9 @@ ${xref}
         }
         if (!dragging) return;
         ev.preventDefault();
-        const target = document.elementFromPoint(ev.clientX, ev.clientY)?.closest(rowSel);
+        const target2 = document.elementFromPoint(ev.clientX, ev.clientY)?.closest(rowSel);
         mark(over, false);
-        over = target && target !== rowEl ? target : null;
+        over = target2 && target2 !== rowEl ? target2 : null;
         if (over && halves) {
           const r = over.getBoundingClientRect();
           after = ev.clientY > r.top + r.height / 2;
@@ -12365,20 +12379,20 @@ ${xref}
     UI.composer.expanded = false;
     rerender();
   }
-  function expand(target = "body") {
-    if (target === "checklist") {
+  function expand(target2 = "body") {
+    if (target2 === "checklist") {
       if (!draft.checklist) {
         draft.checklist = [{ id: uid(), text: "", done: false }];
         persist2();
       }
-      target = `ci:${draft.checklist[0].id}`;
+      target2 = `ci:${draft.checklist[0].id}`;
     }
     if (UI.composer.expanded) {
-      editor?.focus(target);
+      editor?.focus(target2);
       return;
     }
     UI.composer.expanded = true;
-    UI.composer.focus = target;
+    UI.composer.focus = target2;
     rerender();
   }
   function collapse() {
@@ -13894,6 +13908,7 @@ ${xref}
     const sound = ka && ka === kb ? 0.9 : 0;
     const longest = Math.max(a.length, b.length);
     const d = distance(a, b);
+    if (d > 8) return sound;
     const letters = longest <= 3 ? d === 0 ? 1 : 0 : longest <= 5 ? d <= 1 ? 0.85 : 0 : 1 - d / longest;
     return Math.max(sound, letters >= 0.75 ? letters : 0);
   }
@@ -14456,7 +14471,7 @@ ${xref}
     const r = findName(w, ctx.labels.map((name) => ({ id: name, name })));
     return r.best ? { name: r.best.name, isNew: false } : { name: w, isNew: true };
   };
-  function readTask(text2, toks, start2, ctx, verb) {
+  function readTask(text2, toks, start2, ctx, verb, { raw = false } = {}) {
     const ws = W2(toks);
     const st = {
       board: null,
@@ -14571,7 +14586,8 @@ ${xref}
       let b = a;
       while (b < ws.length && !slot2[b]) b += 1;
       let x = a, y = b;
-      while (x < y && FILLER.has(ws[x])) x += 1;
+      const keep2 = verb === null && a === start2 ? /* @__PURE__ */ new Set(["set", "make", "put", "be", "have", "has"]) : null;
+      while (x < y && FILLER.has(ws[x]) && !keep2?.has(ws[x])) x += 1;
       while (y > x && (FILLER.has(ws[y - 1]) || ws[y - 1] === "priority")) y -= 1;
       if (x < y) runs.push([x, y]);
       a = b;
@@ -14584,6 +14600,7 @@ ${xref}
     if (!title) needs.push("title");
     if (!st.board) needs.push("board");
     if (st.laneSaid && st.board) resolveLane(st, st.board);
+    if (raw) return { ...st, title, extra, said: [...taken] };
     if (st.dueTime && !st.due) st.due = st.dueTime > ctx.now ? ctx.today : addDays(ctx.today, 1);
     if (st.recur !== "none" && !st.due) st.due = ctx.today;
     if (st.reminder !== null && !st.due) needs.push("date");
@@ -14754,14 +14771,295 @@ ${xref}
     return readTask(text2, toks, it.end, ctx, it.verb);
   }
 
+  // src/voice/command.js
+  var POLITE2 = ["please", "can you", "could you", "would you", "will you", "hey", "ok", "okay", "so", "i want to", "id like to", "i would like to", "lets"];
+  var VERBS2 = [
+    ["delete", ["get rid of", "throw away", "delete", "remove", "erase", "trash", "bin"]],
+    ["done", ["mark", "tick off", "check off", "cross off", "complete", "finish", "i finished", "i did", "ive done", "i have done"]],
+    ["reopen", ["reopen", "re open", "uncheck", "untick", "undo"]],
+    ["rename", ["rename", "change the name of", "change the title of", "retitle"]],
+    ["unlabel", ["remove the label", "remove label", "remove the tag", "remove tag", "take the label", "untag"]],
+    ["addlabel", ["add the label", "add label", "add the tag", "add tag", "add the labels", "add labels"]],
+    ["label", ["label", "tag"]],
+    ["remind", ["remind me about", "remind me of", "set a reminder for", "add a reminder to", "add a reminder for"]],
+    ["repeat", ["stop repeating", "repeat"]],
+    ["set", ["change the priority of", "set the priority of", "change the due date of", "set the due date of", "change the date of", "reschedule", "postpone", "push", "move", "set", "change", "make", "put off"]]
+  ];
+  var LEAD = /* @__PURE__ */ new Set(["the", "my", "task", "card", "to", "do", "todo", "item"]);
+  var TRAIL = /* @__PURE__ */ new Set(["to", "for", "as", "the", "on", "in", "at", "by", "from", "with", "and", "into", "onto"]);
+  var DONE_TAIL = [["as", "done"], ["as", "complete"], ["as", "completed"], ["as", "finished"], ["done"], ["complete"], ["completed"], ["finished"], ["as", "not", "done"], ["not", "done"], ["as", "undone"], ["undone"], ["as", "open"], ["off"]];
+  DONE_TAIL.sort((x, y) => y.length - x.length);
+  var starts = (ws, i, phrase) => {
+    const p = phrase.split(" ");
+    return p.every((x, k) => ws[i + k] === x) ? i + p.length : -1;
+  };
+  function verbAt(ws) {
+    let i = 0;
+    for (let again2 = true; again2; ) {
+      again2 = false;
+      for (const p of POLITE2) {
+        const e = starts(ws, i, p);
+        if (e > 0) {
+          i = e;
+          again2 = true;
+          break;
+        }
+      }
+    }
+    let best = null;
+    for (const [op, list3] of VERBS2) for (const v of list3) {
+      const e = starts(ws, i, v);
+      if (e > 0 && (!best || e > best.end)) best = { op, verb: v, end: e };
+    }
+    return best;
+  }
+  function matchTitle(spoken, items) {
+    const r = findName(spoken, items);
+    if (r.best || r.candidates.length) return r;
+    const said2 = norm2(spoken).split(" ").filter((w) => !LEAD.has(w));
+    if (!said2.length || said2.join("").length < 4) return r;
+    const within = items.filter((it) => {
+      const t2 = norm2(it.name).split(" ");
+      let k = 0;
+      for (const w of t2) if (k < said2.length && (w === said2[k] || said2[k].length > 3 && score(said2[k], w) >= GOOD)) k += 1;
+      return k === said2.length;
+    });
+    if (within.length === 1) return { best: within[0], candidates: [] };
+    return { best: null, candidates: within };
+  }
+  function closest(spoken, items, n = 8) {
+    return items.map((it) => ({ it, s: Math.max(score(spoken, it.name), norm2(it.name).includes(norm2(spoken)) ? 0.7 : 0) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s).slice(0, n).map((x) => x.it);
+  }
+  function target(text2, toks, ws, a, b, items) {
+    while (a < b && LEAD.has(ws[a]) && a + 1 < b) a += 1;
+    let full = b;
+    while (full > a + 1 && TRAIL.has(ws[full - 1])) full -= 1;
+    for (let e = full; e > a; e--) {
+      if (TRAIL.has(ws[e - 1])) continue;
+      const spoken = said(text2, toks, a, e);
+      const r = matchTitle(spoken, items);
+      if (r.best) return { said: spoken, item: r.best, choices: [], end: e };
+      if (r.candidates.length && e === full) return { said: spoken, item: null, choices: r.candidates, end: e };
+    }
+    return null;
+  }
+  var tailAt = (ws, b) => {
+    for (const t2 of DONE_TAIL) {
+      const s = b - t2.length;
+      if (s >= 0 && t2.every((x, k) => ws[s + k] === x)) return { start: s, words: t2 };
+    }
+    return null;
+  };
+  function command(text2, ctx) {
+    const toks = words(text2);
+    const ws = W2(toks);
+    if (!ws.length) return null;
+    const v = verbAt(ws);
+    if (!v) return null;
+    const n = ws.length;
+    const tasks = ctx.tasks || [];
+    const notes = [];
+    if (v.op === "delete") {
+      let a2 = v.end;
+      while (ws[a2] === "the" || ws[a2] === "my") a2 += 1;
+      let what = "task";
+      if (["note", "notes"].includes(ws[a2])) {
+        what = "note";
+        a2 += 1;
+        if (["about", "called", "named", "titled", "on"].includes(ws[a2])) a2 += 1;
+      } else if (["board", "list", "project"].includes(ws[a2])) {
+        what = "board";
+        a2 += 1;
+        if (["called", "named"].includes(ws[a2])) a2 += 1;
+      } else if (["task", "card", "todo"].includes(ws[a2])) {
+        a2 += 1;
+        if (["called", "named"].includes(ws[a2])) a2 += 1;
+      }
+      let b2 = n;
+      if (what === "task" && ["board", "note"].includes(ws[n - 1]) && n - 1 > a2) {
+        what = ws[n - 1];
+        b2 = n - 1;
+      }
+      if (a2 >= b2) return { kind: "delete", what, target: { said: "", item: null, choices: [] }, notes };
+      const pool = what === "note" ? ctx.notes || [] : what === "board" ? ctx.lists.map((l) => ({ ...l, name: l.name })) : tasks;
+      const t3 = target(text2, toks, ws, a2, b2, pool);
+      const said2 = said(text2, toks, a2, b2);
+      if (!t3) return { kind: "delete", what, target: { said: said2, item: null, choices: closest(said2, pool) }, notes };
+      if (t3.end < b2) notes.push(`Not understood: "${said(text2, toks, t3.end, b2)}"`);
+      return { kind: "delete", what, target: { said: t3.said, item: t3.item, choices: t3.choices }, notes };
+    }
+    let op = v.op, a = v.end, b = n;
+    let newTitle = null, labels = [], restFrom = null;
+    if (op === "done" || op === "reopen") {
+      const tail = tailAt(ws, b);
+      if (tail) {
+        b = tail.start;
+        if (tail.words.includes("not") || tail.words.includes("undone") || tail.words.includes("open")) op = "reopen";
+      } else if (v.verb === "mark") return null;
+      const t3 = target(text2, toks, ws, a, b, tasks);
+      const said2 = said(text2, toks, a, b);
+      if (!t3 && !tail && !closest(said2, tasks).length) return null;
+      return { kind: "change", op, target: t3 ? { said: t3.said, item: t3.item, choices: t3.choices } : { said: said2, item: null, choices: closest(said2, tasks) }, parts: { said: [] }, notes };
+    }
+    if (op === "rename") {
+      for (let p2 = b - 1; p2 > a; p2--) {
+        if (ws[p2] !== "to" && ws[p2] !== "as") continue;
+        const t3 = target(text2, toks, ws, a, p2, tasks);
+        if (t3 && t3.end === p2) {
+          newTitle = capital(said(text2, toks, p2 + 1, b)).slice(0, MAX_TITLE);
+          return { kind: "change", op, target: { said: t3.said, item: t3.item, choices: t3.choices }, parts: { said: ["title"], newTitle }, notes };
+        }
+      }
+      const p = ws.lastIndexOf("to");
+      const said2 = said(text2, toks, a, p > a ? p : b);
+      newTitle = p > a ? capital(said(text2, toks, p + 1, b)) : null;
+      return { kind: "change", op, target: { said: said2, item: null, choices: closest(said2, tasks) }, parts: { said: newTitle ? ["title"] : [], newTitle }, notes };
+    }
+    const labelNames = (from, to) => said(text2, toks, from, to).split(/\s*(?:,|\band\b)\s*/i).map((x) => x.replace(/^#/, "").trim()).filter(Boolean).map((x) => {
+      const hit = (ctx.labels || []).find((l) => norm2(l) === norm2(x));
+      return { name: hit || x.toLowerCase(), isNew: !hit };
+    });
+    if (op === "addlabel" || op === "unlabel") {
+      const joint = op === "addlabel" ? ["to", "on"] : ["from", "off"];
+      for (let p = a + 1; p < b; p++) {
+        if (!joint.includes(ws[p])) continue;
+        const t3 = target(text2, toks, ws, p + 1, b, tasks);
+        if (t3) {
+          labels = labelNames(a, p);
+          return { kind: "change", op: op === "addlabel" ? "labels" : "unlabel", target: { said: t3.said, item: t3.item, choices: t3.choices }, parts: { said: ["labels"], labels }, notes };
+        }
+      }
+      return null;
+    }
+    if (op === "label") {
+      for (let e = b - 1; e > a; e--) {
+        const t3 = target(text2, toks, ws, a, e, tasks);
+        if (t3 && t3.item) {
+          let from = t3.end;
+          if (["as", "with", "tagged"].includes(ws[from])) from += 1;
+          labels = labelNames(from, b);
+          if (labels.length) return { kind: "change", op: "labels", target: { said: t3.said, item: t3.item, choices: [] }, parts: { said: ["labels"], labels }, notes };
+        }
+      }
+      return null;
+    }
+    if (v.verb === "stop repeating") {
+      const t3 = target(text2, toks, ws, a, b, tasks);
+      const said2 = said(text2, toks, a, b);
+      return { kind: "change", op: "set", target: t3 ? { said: t3.said, item: t3.item, choices: t3.choices } : { said: said2, item: null, choices: closest(said2, tasks) }, parts: { said: ["repeat"], recur: "none" }, notes };
+    }
+    const t2 = target(text2, toks, ws, a, b, tasks);
+    let restText;
+    if (t2) restFrom = t2.end;
+    if (restFrom !== null) restText = said(text2, toks, restFrom, b);
+    else {
+      const whole = said(text2, toks, a, b);
+      const r2 = readTask(whole, words(whole), 0, ctx, null, { raw: true });
+      if (!r2.said.length && !r2.labels.length) return null;
+      if (!closest(r2.title, tasks).length && v.op !== "remind") return null;
+      return { kind: "change", op, target: { said: r2.title, item: null, choices: closest(r2.title, tasks) }, parts: partsOf(r2, v), notes };
+    }
+    if (/priority/.test(v.verb) && !/priority/.test(restText)) restText = `${restText} priority`;
+    if (v.op === "remind" && !/^\s*remind/i.test(restText)) restText = `remind me ${restText}`;
+    if (v.verb === "repeat" && !/^\s*(every|each|daily|weekly|monthly|yearly)/i.test(restText)) restText = `every ${restText}`;
+    const r = readTask(restText, words(restText), 0, ctx, null, { raw: true });
+    if (!r.said.length && !r.labels.length) {
+      if (v.verb === "make" || v.verb === "set" || v.verb === "change" || v.verb === "move" || v.verb === "repeat") return null;
+    }
+    if (r.title) notes.push(`Not understood: "${[r.title, ...r.extra || []].join('", "')}"`);
+    return { kind: "change", op, target: { said: t2.said, item: t2.item, choices: t2.choices }, parts: partsOf(r, v), notes };
+  }
+  function partsOf(r, v) {
+    const said2 = [...r.said];
+    if (r.labels.length) said2.push("labels");
+    return {
+      said: said2,
+      board: r.board || null,
+      boardChoices: r.boardChoices || [],
+      boardSaid: r.boardSaid,
+      lane: r.lane || null,
+      laneSaid: r.laneSaid,
+      priority: r.priority || null,
+      due: r.due,
+      dueTime: r.dueTime,
+      recur: r.recur,
+      reminder: r.reminder,
+      labels: r.labels,
+      remind: v.op === "remind"
+    };
+  }
+  function changesFor(task, cmd, ctx, fmt2) {
+    const out = [];
+    const p = cmd.parts || {};
+    const has = (k) => p.said?.includes(k);
+    if (cmd.op === "done") {
+      out.push({ field: "done", from: task.done ? "Done" : "Open", to: "Done", value: true });
+      return out;
+    }
+    if (cmd.op === "reopen") {
+      out.push({ field: "done", from: task.done ? "Done" : "Open", to: "Open", value: false });
+      return out;
+    }
+    if (cmd.op === "rename") {
+      if (p.newTitle) out.push({ field: "title", from: task.name, to: p.newTitle, value: p.newTitle });
+      return out;
+    }
+    if (cmd.op === "labels" || cmd.op === "unlabel") {
+      const had = task.tags || [];
+      const names = p.labels.map((l) => l.name);
+      const next2 = cmd.op === "labels" ? [...had, ...names.filter((x) => !had.some((h) => norm2(h) === norm2(x)))] : had.filter((h) => !names.some((x) => norm2(h) === norm2(x)));
+      out.push({ field: "tags", from: fmt2.tags(had), to: fmt2.tags(next2), value: next2 });
+      return out;
+    }
+    if (has("board") && p.board && p.board.id !== task.listId) {
+      const list3 = ctx.lists.find((l) => l.id === p.board.id);
+      const lane = p.laneSaid ? list3?.lanes.find((x) => score(p.laneSaid, x.name) >= GOOD) : null;
+      const keep2 = list3?.lanes.find((x) => x.id === task.lane);
+      const to = lane || keep2 || list3?.lanes.find((x) => x.id !== "done");
+      out.push({ field: "move", from: fmt2.where(task.listId, task.lane), to: fmt2.where(list3.id, to?.id), value: { listId: list3.id, lane: to?.id } });
+    } else if (has("lane") || p.laneSaid) {
+      const list3 = ctx.lists.find((l) => l.id === task.listId);
+      const lane = p.laneSaid ? list3?.lanes.find((x) => score(p.laneSaid, x.name) >= GOOD) : null;
+      if (lane && lane.id !== task.lane) out.push({ field: "lane", from: fmt2.lane(task.listId, task.lane), to: lane.name, value: lane.id });
+    }
+    if (has("priority")) {
+      const to = p.priority?.id || "none";
+      if (to !== task.priority) out.push({ field: "priority", from: fmt2.priority(task.priority), to: fmt2.priority(to), value: to });
+    }
+    const sch = { due: task.due, dueTime: task.dueTime, recur: task.recur || "none", reminder: task.reminder ?? null };
+    if (has("date")) sch.due = p.due;
+    if (has("time")) {
+      sch.dueTime = p.dueTime;
+      if (!has("date") && !sch.due) sch.due = p.dueTime > ctx.now ? ctx.today : addDays(ctx.today, 1);
+    }
+    if (has("repeat")) {
+      sch.recur = p.recur;
+      if (p.due && !has("date")) sch.due = p.due;
+      if (sch.recur !== "none" && !sch.due) sch.due = ctx.today;
+    }
+    if (has("reminder")) sch.reminder = p.reminder;
+    const dueChanged = sch.due !== task.due || sch.dueTime !== task.dueTime;
+    if (dueChanged) out.push({ field: "due", from: fmt2.due(task.due, task.dueTime), to: fmt2.due(sch.due, sch.dueTime), value: sch });
+    if (sch.recur !== (task.recur || "none")) out.push({ field: "recur", from: fmt2.recur(task.recur || "none"), to: fmt2.recur(sch.recur), value: sch });
+    if (sch.reminder !== (task.reminder ?? null)) out.push({ field: "reminder", from: fmt2.reminder(task.reminder ?? null), to: fmt2.reminder(sch.reminder), value: sch, needsDate: sch.reminder !== null && !sch.due });
+    if (has("labels") && p.labels.length) {
+      const had = task.tags || [];
+      const next2 = [...had, ...p.labels.map((l) => l.name).filter((x) => !had.some((h) => norm2(h) === norm2(x)))];
+      if (next2.length !== had.length) out.push({ field: "tags", from: fmt2.tags(had), to: fmt2.tags(next2), value: next2 });
+    }
+    return out;
+  }
+  function read4(text2, ctx) {
+    return command(text2, ctx) || parse3(text2, ctx);
+  }
+
   // src/ui/voice.js
   var EXAMPLES = [
     ["Add", ["Add buy milk to Home for tomorrow", "Add a note about parking: level 3, row B", "Add a board called Garden with columns Ideas and Planting"]],
     ["Change", ["Mark buy milk as done", "Set call the dentist for Friday at 3 pm"]],
     ["Delete", ["Delete buy milk"]]
   ];
-  var CAN_CHANGE = false;
-  var shownExamples = () => EXAMPLES.filter(([g]) => CAN_CHANGE || g === "Add");
+  var shownExamples = () => EXAMPLES;
   var onPhone = () => !!globalThis.Capacitor?.isNativePlatform?.();
   var where3 = () => onPhone() ? "phone" : "device";
   var pad7 = (n) => String(n).padStart(2, "0");
@@ -14772,9 +15070,30 @@ ${xref}
       currentListId: S.currentList,
       lists: activeLists().map((l) => ({ id: l.id, name: l.name, lanes: l.lanes.map((x) => ({ id: x.id, name: x.name })), shared: !!l.share })),
       priorities: S.priorities.map((p) => ({ id: p.id, name: p.name })),
-      labels: allTags()
+      labels: allTags(),
+      /* what a change or a delete can name: open and done tasks on live boards, notes (decision 79) */
+      tasks: liveTasks().map((t2) => ({
+        id: t2.id,
+        name: t2.title,
+        listId: t2.listId,
+        lane: t2.lane,
+        done: t2.done,
+        priority: t2.priority,
+        due: t2.due,
+        dueTime: t2.dueTime,
+        recur: t2.recur,
+        reminder: t2.reminder ?? null,
+        tags: [...t2.tags || []],
+        start: t2.start
+      })),
+      notes: activeNotes().map((n) => ({ id: n.id, name: n.title || plainText(n.body).slice(0, 60) }))
     };
   }
+  var liveTasks = () => {
+    const live = new Set(activeLists().map((l) => l.id));
+    return S.tasks.filter((t2) => t2.status === "active" && live.has(t2.listId));
+  };
+  var plainText = (html) => String(html || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
   function openVoice({ text: text2 = null } = {}) {
     let session2 = null, closed = false, heardText = "";
     const { ov, close } = overlay(`<div class="sheet voice-sheet" role="dialog" aria-modal="true" aria-label="Add by voice"></div>`, {
@@ -14816,7 +15135,7 @@ ${xref}
         if (!t2) return;
         session2?.cancel();
         session2 = null;
-        read4(t2);
+        read5(t2);
       });
       q("[data-mic]")?.addEventListener("click", () => {
         if (session2) session2.tap();
@@ -14869,13 +15188,16 @@ ${xref}
             setListening(false, "Nothing was heard. Tap to try again.");
             return;
           }
-          read4(r.text);
+          read5(r.text);
         }
       });
     }
-    function read4(sentence) {
+    function read5(sentence) {
       heardText = sentence;
-      const r = parse3(sentence, voiceContext());
+      const ctx = voiceContext();
+      const r = read4(sentence, ctx);
+      if (r.kind === "change") return changeCard(r, ctx);
+      if (r.kind === "delete") return deleteCard(r, ctx);
       if (r.kind === "task") return taskCard(r);
       if (r.kind === "note") return noteCard(r);
       if (r.kind === "board") return boardCard(r);
@@ -15086,12 +15408,134 @@ ${xref}
       };
       draw3();
     }
+    async function resolve2(target2, pool, noun) {
+      if (target2.item) return target2.item;
+      const list3 = target2.choices.length ? target2.choices : closest(target2.said, pool, 30).length ? closest(target2.said, pool, 30) : pool.slice(0, 30);
+      const sub = target2.choices.length > 1 ? `More than one ${noun} sounds like “${target2.said}”.` : target2.said ? `No ${noun} is called “${target2.said}”.` : `Which ${noun}?`;
+      const id = await pickFrom(`Which ${noun}?`, sub, list3.map((x) => ({ id: x.id, label: x.name, note: x.listId ? activeLists().find((l) => l.id === x.listId)?.name || "" : "" })));
+      return id ? pool.find((x) => x.id === id) : null;
+    }
+    const preview = (title, tag) => `<div class="v-preview"><span class="circ" aria-hidden="true"></span><div><div class="t">${esc(title)}</div>${tag ? `<span class="tag">${esc(tag)}</span>` : ""}</div></div>`;
+    const boardName = (id) => activeLists().find((l) => l.id === id)?.name || "";
+    async function changeCard(r, ctx) {
+      sheet2.innerHTML = `${head("Change task")}${said2()}`;
+      bindClose();
+      const task = await resolve2(r.target, ctx.tasks, "task");
+      if (closed) return;
+      if (!task) {
+        close();
+        return;
+      }
+      const fmt2 = {
+        due: (due, time3) => due ? dueLabel(due, time3) : "None",
+        priority: (id) => S.priorities.find((p) => p.id === id)?.name || "None",
+        recur: (v) => recurLabel(v),
+        reminder: (v) => reminderLabel(v),
+        tags: (tags) => tags.length ? tags.map((t2) => `#${t2}`).join(" ") : "None",
+        lane: (listId, lane) => laneName(listId, lane),
+        where: (listId, lane) => `${boardName(listId)} · ${laneName(listId, lane)}`
+      };
+      let lines2 = changesFor(task, r, ctx, fmt2);
+      const LABEL2 = { done: "Status", title: "Title", tags: "Labels", move: "Board", lane: "Column", priority: "Priority", due: "Due", recur: "Repeat", reminder: "Reminder" };
+      const ICON = { done: "check", title: "text", tags: "tag", move: "board", lane: "listDots", priority: "flag", due: "calendar", recur: "repeat", reminder: "zap" };
+      const draw3 = () => {
+        const needDate = lines2.some((l) => l.needsDate);
+        sheet2.innerHTML = `${head("Change task")}
+        ${preview(task.name, boardName(task.listId))}
+        ${lines2.length ? `<div class="v-rows">${lines2.map((l, i) => `
+          <${l.needsDate ? `button data-line="${i}"` : "div"} class="v-row${l.needsDate ? " warn" : " static"}">
+            <span class="k">${icon(ICON[l.field], 16)}${LABEL2[l.field]}</span>
+            <span class="v ba"><span class="old">${esc(l.from)}</span><span aria-label="becomes">→</span><span>${esc(l.needsDate ? "Pick a date first" : l.to)}</span></span>
+          </${l.needsDate ? "button" : "div"}>`).join("")}</div>` : `<p class="v-note">Nothing would change: that is how the task is already.</p>`}
+        ${notes(r.notes)}
+        ${said2()}
+        <div class="v-actions"><button class="btn btn-secondary" data-cancel>Cancel</button>${lines2.length ? `<button class="btn btn-primary" data-ok ${needDate ? "disabled" : ""}>Change</button>` : ""}</div>`;
+        bindClose();
+        q("[data-cancel]").addEventListener("click", () => close());
+        q("[data-ok]")?.addEventListener("click", apply2);
+        sheet2.querySelectorAll("[data-line]").forEach((b) => b.addEventListener("click", () => {
+          const l = lines2[Number(b.dataset.line)];
+          openSchedule({ schedule: { ...l.value, start: task.start }, onSave: (sch) => {
+            lines2 = changesFor({ ...task }, { ...r, parts: { ...r.parts, said: ["date", "time", "repeat", "reminder"], due: sch.due, dueTime: sch.dueTime, recur: sch.recur, reminder: sch.reminder } }, ctx, fmt2);
+            draw3();
+          } });
+        }));
+      };
+      function apply2() {
+        const before = taskFields(task.id);
+        if (!before) {
+          close();
+          return;
+        }
+        let undo = () => restoreTaskFields(task.id, before), next2 = null;
+        for (const l of lines2) {
+          if (l.field === "done") {
+            const t2 = taskById(task.id);
+            if (l.value && !t2.done && t2.recur !== "none" && t2.due) {
+              const rf = rollForward(task.id);
+              if (rf) {
+                undo = () => undoRollForward(task.id, rf.prev);
+                next2 = rf.next?.due;
+              }
+            } else if (l.value !== t2.done) toggleDone(task.id);
+          } else if (l.field === "title") setTitle(task.id, l.value);
+          else if (l.field === "tags") setTags(task.id, l.value);
+          else if (l.field === "priority") setPriority(task.id, l.value);
+          else if (l.field === "move") moveTask(task.id, l.value.listId, l.value.lane);
+          else if (l.field === "lane") moveToLane(task.id, l.value);
+        }
+        const sch = lines2.find((l) => ["due", "recur", "reminder"].includes(l.field))?.value;
+        if (sch) setSchedule(task.id, { start: taskById(task.id)?.start ?? null, ...sch });
+        const what = lines2.length === 1 && lines2[0].field === "done" ? lines2[0].value ? next2 ? `Done: “${task.name}” · next ${dueLabel(next2)}` : `Done: “${task.name}”` : `Reopened “${task.name}”` : `Changed “${task.name}”`;
+        done3(what, undo);
+      }
+      draw3();
+    }
+    async function deleteCard(r, ctx) {
+      const noun = r.what;
+      const pool = noun === "note" ? ctx.notes : noun === "board" ? ctx.lists : ctx.tasks;
+      sheet2.innerHTML = `${head(`Delete ${noun}`)}${said2()}`;
+      bindClose();
+      const item = await resolve2(r.target, pool, noun);
+      if (closed) return;
+      if (!item) {
+        close();
+        return;
+      }
+      let body = "It goes to Deleted, where you can restore it.", blocked2 = false;
+      if (noun === "board") {
+        const count2 = liveTasks().filter((t2) => t2.listId === item.id).length;
+        if (item.shared) {
+          blocked2 = true;
+          body = "Shared boards are deleted or left from the board's menu, not by voice.";
+        } else if (!canRemoveList(item.id)) {
+          blocked2 = true;
+          body = "It is your only board, so it can't be deleted.";
+        } else body = `${count2 ? `Its ${count2} task${count2 === 1 ? "" : "s"} go${count2 === 1 ? "es" : ""} with it. ` : ""}It goes to Deleted, where you can restore it.`;
+      }
+      sheet2.innerHTML = `${head(`Delete ${noun}`)}
+      ${preview(item.name, noun === "task" ? boardName(item.listId) : noun === "board" && item.shared ? "Shared" : "")}
+      <p class="v-sub">${esc(body)}</p>
+      ${notes(r.notes)}
+      ${said2()}
+      <div class="v-actions"><button class="btn btn-secondary" data-cancel>${blocked2 ? "OK" : "Cancel"}</button>${blocked2 ? "" : '<button class="btn btn-danger" data-ok>Delete</button>'}</div>`;
+      bindClose();
+      q("[data-cancel]").addEventListener("click", () => close());
+      q("[data-cancel]").focus();
+      q("[data-ok]")?.addEventListener("click", () => {
+        if (noun === "task") {
+          if (softDelete(item.id)) done3(`Deleted “${item.name}”`, () => restoreTask(item.id, { keepPosition: true }));
+        } else if (noun === "note") {
+          if (softDeleteNote(item.id)) done3(`Deleted the note “${item.name}”`, () => restoreNote(item.id));
+        } else if (softDeleteList(item.id)) done3(`Deleted the board “${item.name}”`, () => restoreList(item.id));
+      });
+    }
     function done3(message, undo) {
       close();
       buzz("MEDIUM");
       toast(message, { action: { label: "Undo", onClick: undo } });
     }
-    if (text2 !== null) read4(text2);
+    if (text2 !== null) read5(text2);
     else {
       drawListen();
       start2();
@@ -15849,9 +16293,9 @@ ${xref}
         axis: "y",
         onTap: () => openBoard(id),
         onDragMove: (ev) => {
-          const target = document.elementFromPoint(ev.clientX, ev.clientY)?.closest(rowSel);
+          const target2 = document.elementFromPoint(ev.clientX, ev.clientY)?.closest(rowSel);
           clear();
-          over = target && target !== row2 ? target : null;
+          over = target2 && target2 !== row2 ? target2 : null;
           if (!over) return;
           const r = over.getBoundingClientRect();
           after = ev.clientY > r.top + r.height / 2;
@@ -15987,17 +16431,17 @@ ${xref}
   }
   function bindMobileNav() {
     app.querySelectorAll("[data-nav]").forEach((b) => b.addEventListener("click", () => {
-      const target = b.dataset.nav;
-      if (UI.screen === target) return;
-      if (target === "folders") {
+      const target2 = b.dataset.nav;
+      if (UI.screen === target2) return;
+      if (target2 === "folders") {
         openFolder(UI.folder);
         return;
       }
-      if (target === "notes") {
+      if (target2 === "notes") {
         openNotes();
         return;
       }
-      UI.screen = target;
+      UI.screen = target2;
       rerender();
     }));
     bindAddButton(app.querySelector(".nav-fab"));
@@ -16634,9 +17078,9 @@ ${xref}
     };
   }
   bindSwipeLeft(app, {
-    canStart: (target) => {
+    canStart: (target2) => {
       if (isDesktop.matches || !S.onboarded || locked() || waiting() || isRecording()) return false;
-      if (peeking || document.querySelector(".overlay") || target.closest(`.bottom-nav, .hold-bar, ${FIELDS2}`)) return false;
+      if (peeking || document.querySelector(".overlay") || target2.closest(`.bottom-nav, .hold-bar, ${FIELDS2}`)) return false;
       return UI.screen === "lists" && !!cameFrom;
     },
     prepare: preparePeek,
@@ -16644,12 +17088,12 @@ ${xref}
     start: () => UI.screen === "lists" && cameFrom ? peekReturn() : null
   });
   bindSwipeRight(app, {
-    canStart: (target, x, edge) => {
+    canStart: (target2, x, edge) => {
       if (isDesktop.matches || !S.onboarded || locked() || waiting() || isRecording()) return false;
-      if (peeking || document.querySelector(".overlay") || target.closest(`.bottom-nav, ${FIELDS2}`)) return false;
-      if (UI.screen === "detail") return edge || !target.closest(".subrow, .chip-row");
+      if (peeking || document.querySelector(".overlay") || target2.closest(`.bottom-nav, ${FIELDS2}`)) return false;
+      if (UI.screen === "detail") return edge || !target2.closest(".subrow, .chip-row");
       if (!TOP_LEVEL.includes(UI.screen) || UI.screen === "notes" && UI.composer.expanded) return false;
-      return edge || !target.closest(ITEMS);
+      return edge || !target2.closest(ITEMS);
     },
     prepare: preparePeek,
     discard: dropWaiting,

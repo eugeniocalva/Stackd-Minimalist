@@ -57,6 +57,7 @@ export function words(text) {
 const W = (toks) => toks.map((t) => t.w);
 /** The text as said, from token a to token b (b not included). */
 const said = (text, toks, a, b) => (a < b ? text.slice(toks[a].s, toks[b - 1].e).replace(/[\s,;:.]+$/, '') : '');
+export { said as saidText, W as plain };
 export const capital = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
 /* ── What to do ──────────────────────────────────────────────────────── */
@@ -253,7 +254,7 @@ const labelOf = (w, tok, ctx) => {
   return r.best ? { name: r.best.name, isNew: false } : { name: w, isNew: true };
 };
 
-function readTask(text, toks, start, ctx, verb) {
+export function readTask(text, toks, start, ctx, verb, { raw = false } = {}) {
   const ws = W(toks);
   const st = { board: null, boardSaid: null, boardChoices: [], lane: null, laneSaid: null, laneChoices: [], priority: null, prioritySaid: null,
     priorityChoices: [], due: null, dueTime: null, recur: 'none', reminder: null, labels: [], notes: [] };
@@ -314,7 +315,9 @@ function readTask(text, toks, start, ctx, verb) {
     if (slot[a]) { a += 1; continue; }
     let b = a; while (b < ws.length && !slot[b]) b += 1;
     let x = a, y = b;
-    while (x < y && FILLER.has(ws[x])) x += 1;
+    /* a sentence with no command word keeps its own first word: "Set up the printer", "Make a cake" (decision 104) */
+    const keep = verb === null && a === start ? new Set(['set', 'make', 'put', 'be', 'have', 'has']) : null;
+    while (x < y && FILLER.has(ws[x]) && !keep?.has(ws[x])) x += 1;
     while (y > x && (FILLER.has(ws[y - 1]) || ws[y - 1] === 'priority')) y -= 1;
     if (x < y) runs.push([x, y]);
     a = b;
@@ -331,6 +334,8 @@ function readTask(text, toks, start, ctx, verb) {
   /* the column belongs to the board; one said before the board is known is matched again */
   if (st.laneSaid && st.board) resolveLane(st, st.board);
 
+  /* a change to a task (src/voice/command.js) reads only what was said */
+  if (raw) return { ...st, title, extra, said: [...taken] };
   /* the schedule: a time, a repeat or a reminder needs a date, as in the New task sheet */
   if (st.dueTime && !st.due) st.due = st.dueTime > ctx.now ? ctx.today : addDays(ctx.today, 1);
   if (st.recur !== 'none' && !st.due) st.due = ctx.today;

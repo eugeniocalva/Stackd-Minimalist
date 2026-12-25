@@ -57,6 +57,7 @@ export function score(spoken, name) {
   const longest = Math.max(a.length, b.length);
   /* short names must be nearly exact: "Home" is not "Hope" */
   const d = distance(a, b);
+  if (d > 8) return sound;                                                   // past the cap: far apart, whatever the length
   const letters = longest <= 3 ? (d === 0 ? 1 : 0) : longest <= 5 ? (d <= 1 ? 0.85 : 0) : 1 - d / longest;
   return Math.max(sound, letters >= 0.75 ? letters : 0);
 }

@@ -4,7 +4,7 @@ Status: **in progress, 2026-11-29.** Phases 1 to 7 are done and
 agreed; phase 8 (the release) is under way, with the accounts setup on hold
 at the owner's request. On 2026-11-29 the owner added part E, Add by voice
 (§14): a draft, nothing built, phases 9 to 12, done before phase 8 ends.
-One hundred and seven decisions taken by the owner (§02). On 2026-12-23 the owner
+One hundred and eleven decisions taken by the owner (§02). On 2026-12-23 the owner
 added part F, a new logo and a Finance-style opening (§15). The decisions
 still to take are listed by phase in §11 and are
 asked when their phase starts; each answer is recorded in §02. Branch:
@@ -139,6 +139,10 @@ the exported files) are done by the owner on one TestFlight build at the end.
 | 105 | A time without am or pm ("at 3") | **Daytime**: 1 to 6 is the afternoon, 7 to 12 the morning (and 12 noon) |
 | 106 | The "What can I say?" list (E-20) | **As in the mock-up**: Add buy milk to Home for tomorrow · Add a note about parking: level 3, row B · Add a board called Garden with columns Ideas and Planting · Mark buy milk as done · Set call the dentist for Friday at 3 pm · Delete buy milk; and the tip "Press and hold + to start talking straight away" |
 | 107 | "Remind me to …" with no date | **The card asks for a date**: Due is marked missing and Add waits until one is picked |
+| 108 | A shared board itself, by voice (E-18) | Asked on 2026-12-25: **nothing; by hand only**. "Delete the board Family" on a shared board says shared boards are deleted or left from the board's menu. Its tasks are changed and deleted by voice as by hand |
+| 109 | "Label buy milk shopping" on a task with labels | **Added** to the labels it has; "remove the label shopping from buy milk" takes one off |
+| 110 | "Move buy milk to Work" (another board) | **As Move by hand**: the column the Move sheet would choose; the card shows it |
+| 111 | Several changes in one sentence | **Read, on one card**: a before → after line each, one Undo for all. Still one task per sentence |
 
 ---
 
@@ -1018,7 +1022,7 @@ starts; the answer goes to §02.
 | # | Question | Phase |
 |---|---|---|
 | E-17 | The final pause length, chosen by the owner on the phone (decision 82) | 9 |
-| E-18 | A shared board itself: can voice delete or leave it, or only its tasks | 12 |
+| E-18 | A shared board itself: can voice delete or leave it, or only its tasks | 12 · **answered: decision 108** |
 | E-19 | The look of the tile, the panel, the card and the "which board" modal, from mock-ups with options | 11 · **answered: decisions 99 to 102** |
 | E-20 | The sentences in the "What can I say?" list | 11 · **answered: decision 106** |
 

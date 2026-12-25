@@ -38,6 +38,7 @@ const SHELL = [
   'src/voice/match.js',
   'src/voice/when.js',
   'src/voice/parse.js',
+  'src/voice/command.js',
   'src/richtext.js',
   'src/search.js',
   'src/transcript.js',

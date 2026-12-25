@@ -732,3 +732,9 @@ button.tseg-time:hover, button.tseg-time:focus-visible { color: var(--color-acce
 .say-group { display: flex; flex-direction: column; gap: 8px; }
 .say { font-size: 15px; line-height: 1.4; padding: 10px 14px; border-radius: 14px; background: var(--bg-surface-sunken); }
 .tip { margin: 0; font-size: 13px; color: var(--text-secondary); display: flex; gap: 8px; align-items: center; }
+.v-preview { display: flex; gap: 14px; align-items: flex-start; padding: 14px 16px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--bg-surface); }
+.v-preview .circ { width: 22px; height: 22px; flex: none; margin-top: 2px; border-radius: 50%; border: 2px solid var(--text-tertiary); }
+.v-preview .t { font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
+.v-preview .tag { margin-top: 8px; }
+.v-row .ba { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.v-row .ba .old { color: var(--text-tertiary); font-weight: 600; text-decoration: line-through; }

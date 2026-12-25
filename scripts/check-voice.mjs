@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { parse } from '../src/voice/parse.js';
 import { score, findName, norm } from '../src/voice/match.js';
 import { date, time, reminder, repeat } from '../src/voice/when.js';
-import { CTX, CASES } from './voice-cases.mjs';
+import { CTX, CASES, CHANGE_CASES } from './voice-cases.mjs';
+import { read, changesFor } from '../src/voice/command.js';
 
 /** The result in the shape the cases use. */
 export function view(r) {
@@ -19,11 +20,32 @@ export function view(r) {
 
 let n = 0;
 for (const [, sentence, want] of CASES) {
-  const got = view(parse(sentence, CTX));
+  const got = view(read(sentence, CTX));   // the change reader must leave every adding sentence alone
   for (const [k, v] of Object.entries(want)) {
     assert.deepEqual(got[k] ?? (Array.isArray(v) ? [] : null), v, `"${sentence}" → ${k}: ${JSON.stringify(got[k])}, wanted ${JSON.stringify(v)}`);
   }
   n += 1;
+}
+
+/* changes and deletes (phase 12) */
+const RAW = {
+  due: (due, time) => (due ? `${due}${time ? ` ${time}` : ''}` : ''), priority: (p) => p, recur: (r) => r, reminder: (m) => String(m),
+  tags: (t) => t.join(' '), lane: (l, lane) => CTX.lists.find((x) => x.id === l).lanes.find((x) => x.id === lane)?.name,
+  where: (l, lane) => { const b = CTX.lists.find((x) => x.id === l); return `${b.name} · ${b.lanes.find((x) => x.id === lane)?.name}`; },
+};
+export function changeView(r) {
+  const item = r.target?.item || null;
+  const lines = item && r.kind === 'change' ? changesFor(item, r, CTX, RAW) : [];
+  return { ...r, item: item?.name ?? null, choices: r.target?.choices?.map((c) => c.name) ?? [], lines: Object.fromEntries(lines.map((l) => [l.field, l.to])), needsDate: lines.some((l) => l.needsDate) };
+}
+let m = 0;
+for (const [, sentence, want] of CHANGE_CASES) {
+  const got = changeView(read(sentence, CTX));
+  for (const [k, v] of Object.entries(want)) {
+    if (k === 'lines') { for (const [f, to] of Object.entries(v)) assert.equal(got.lines[f], to, `"${sentence}" → ${f}: ${JSON.stringify(got.lines)}`); continue; }
+    assert.deepEqual(got[k], v, `"${sentence}" → ${k}: ${JSON.stringify(got[k])}, wanted ${JSON.stringify(v)}`);
+  }
+  m += 1;
 }
 
 /* names */
@@ -55,4 +77,4 @@ assert.equal(t('7'), '07:00'); assert.equal(t('6'), '18:00'); assert.equal(t('25
 assert.equal(reminder('3 hours before'.split(' '), 0).unsupported, true);
 assert.deepEqual(repeat('every 31st'.split(' '), 0, T).value, { recur: 'monthly', due: '2026-12-31' });
 
-console.log(`check-voice: ${n} sentences, names and dates pass`);
+console.log(`check-voice: ${n} adding sentences, ${m} changes and deletes, names and dates pass`);

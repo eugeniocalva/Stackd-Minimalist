@@ -1181,6 +1181,19 @@ export function setTags(id, tags) {
   t.tags = normalizeTags(tags); touch(t); commit();
 }
 
+/* Undo of a change made by voice (PRD 1.7.0 §14.6): the fields a card can
+   change, as they were before it. */
+const VOICE_FIELDS = ['title', 'listId', 'lane', 'done', 'order', 'priority', 'tags', 'start', 'due', 'dueTime', 'recur', 'recurDay', 'reminder', 'reminderFiredAt'];
+export function taskFields(id) {
+  const t = taskById(id); if (!t) return null;
+  return Object.fromEntries(VOICE_FIELDS.map((k) => [k, Array.isArray(t[k]) ? [...t[k]] : t[k]]));
+}
+export function restoreTaskFields(id, snap) {
+  const t = taskById(id); if (!t || !snap) return;
+  Object.assign(t, snap, { tags: [...(snap.tags || [])] });
+  armReminder(t); touch(t); commit();
+}
+
 /* — schedule — */
 
 /** Arm a task's reminder: null while its moment is still ahead, or "used"

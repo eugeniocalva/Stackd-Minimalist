@@ -1,15 +1,16 @@
-/* Add by voice (PRD 1.7.0 §14, phase 11; decisions 80 to 87 and 99 to
-   107). One sheet from the bottom: it listens, shows the words as they are
+/* Add by voice (PRD 1.7.0 §14, phases 11 and 12; decisions 77 to 87 and
+   99 to 111). One sheet from the bottom: it listens, shows the words as they are
    heard, then turns into the card of what was understood. Nothing is saved
    until Add; a missing board is asked in a list over it. The sentence is
-   read by src/voice/parse.js, on the device; no audio and no text leave it.
-
-   Phase 11 adds: a task, a note, a board. Changing and deleting by voice
-   come in phase 12. */
+   read by src/voice/command.js and parse.js, on the device; no audio and no
+   text leave it. It adds a task, a note or a board; changes one task; or
+   deletes one task, note or board, always after its card, with Undo. */
 
 import {
   S, addTask, addNote, addList, addLane, softDelete, softDeleteNote, softDeleteList,
-  activeLists, allTags, nameTaken, DONE_LANE, reminderLabel,
+  activeLists, allTags, nameTaken, DONE_LANE, reminderLabel, activeNotes, laneName,
+  toggleDone, rollForward, undoRollForward, setTitle, setTags, setPriority, setSchedule, moveTask, moveToLane,
+  taskFields, restoreTaskFields, restoreTask, restoreNote, restoreList, canRemoveList, taskById,
 } from '../store.js';
 import { todayISO, fmtDue, recurLabel } from '../dates.js';
 import { esc } from '../util.js';
@@ -20,7 +21,7 @@ import { openTagPicker } from './tagpicker.js';
 import { openSheet } from './addsheet.js';
 import { buzz } from '../haptics.js';
 import { engine, status, askPermission, listen, messageFor } from '../speech.js';
-import { parse } from '../voice/parse.js';
+import { read as readSentence, changesFor, closest } from '../voice/command.js';
 import { score } from '../voice/match.js';
 
 /* the "What can I say?" list (decision 106) */
@@ -29,10 +30,7 @@ export const EXAMPLES = [
   ['Change', ['Mark buy milk as done', 'Set call the dentist for Friday at 3 pm']],
   ['Delete', ['Delete buy milk']],
 ];
-/* Changing and deleting by voice arrive in phase 12: until then their
-   examples stay out of the list, so none of them is read as a new task */
-export const CAN_CHANGE = false;
-const shownExamples = () => EXAMPLES.filter(([g]) => CAN_CHANGE || g === 'Add');
+const shownExamples = () => EXAMPLES;
 
 const onPhone = () => !!globalThis.Capacitor?.isNativePlatform?.();
 const where = () => (onPhone() ? 'phone' : 'device');
@@ -46,8 +44,14 @@ export function voiceContext(now = new Date()) {
     lists: activeLists().map((l) => ({ id: l.id, name: l.name, lanes: l.lanes.map((x) => ({ id: x.id, name: x.name })), shared: !!l.share })),
     priorities: S.priorities.map((p) => ({ id: p.id, name: p.name })),
     labels: allTags(),
+    /* what a change or a delete can name: open and done tasks on live boards, notes (decision 79) */
+    tasks: liveTasks().map((t) => ({ id: t.id, name: t.title, listId: t.listId, lane: t.lane, done: t.done, priority: t.priority,
+      due: t.due, dueTime: t.dueTime, recur: t.recur, reminder: t.reminder ?? null, tags: [...(t.tags || [])], start: t.start })),
+    notes: activeNotes().map((n) => ({ id: n.id, name: n.title || plainText(n.body).slice(0, 60) })),
   };
 }
+const liveTasks = () => { const live = new Set(activeLists().map((l) => l.id)); return S.tasks.filter((t) => t.status === 'active' && live.has(t.listId)); };
+const plainText = (html) => String(html || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 
 /** The panel. `text` starts it on a typed sentence instead of listening. */
 export function openVoice({ text = null } = {}) {
@@ -133,7 +137,10 @@ export function openVoice({ text = null } = {}) {
   /* ── 2 · reading ───────────────────────────────────────────────────── */
   function read(sentence) {
     heardText = sentence;
-    const r = parse(sentence, voiceContext());
+    const ctx = voiceContext();
+    const r = readSentence(sentence, ctx);
+    if (r.kind === 'change') return changeCard(r, ctx);
+    if (r.kind === 'delete') return deleteCard(r, ctx);
     if (r.kind === 'task') return taskCard(r);
     if (r.kind === 'note') return noteCard(r);
     if (r.kind === 'board') return boardCard(r);
@@ -307,6 +314,112 @@ export function openVoice({ text = null } = {}) {
       });
     };
     draw();
+  }
+
+  /* ── which one, when the name said is not one clear match (§14.5) ──── */
+  async function resolve(target, pool, noun) {
+    if (target.item) return target.item;
+    const list = target.choices.length ? target.choices : (closest(target.said, pool, 30).length ? closest(target.said, pool, 30) : pool.slice(0, 30));
+    const sub = target.choices.length > 1 ? `More than one ${noun} sounds like “${target.said}”.`
+      : target.said ? `No ${noun} is called “${target.said}”.` : `Which ${noun}?`;
+    const id = await pickFrom(`Which ${noun}?`, sub, list.map((x) => ({ id: x.id, label: x.name, note: x.listId ? (activeLists().find((l) => l.id === x.listId)?.name || '') : '' })));
+    return id ? pool.find((x) => x.id === id) : null;
+  }
+
+  const preview = (title, tag) => `<div class="v-preview"><span class="circ" aria-hidden="true"></span><div><div class="t">${esc(title)}</div>${tag ? `<span class="tag">${esc(tag)}</span>` : ''}</div></div>`;
+  const boardName = (id) => activeLists().find((l) => l.id === id)?.name || '';
+
+  /* ── 4 · a change (decisions 77, 101, 109 to 111) ──────────────────── */
+  async function changeCard(r, ctx) {
+    sheet.innerHTML = `${head('Change task')}${said()}`; bindClose();
+    const task = await resolve(r.target, ctx.tasks, 'task');
+    if (closed) return;
+    if (!task) { close(); return; }
+    const fmt = {
+      due: (due, time) => (due ? dueLabel(due, time) : 'None'),
+      priority: (id) => S.priorities.find((p) => p.id === id)?.name || 'None',
+      recur: (v) => recurLabel(v), reminder: (v) => reminderLabel(v),
+      tags: (tags) => (tags.length ? tags.map((t) => `#${t}`).join(' ') : 'None'),
+      lane: (listId, lane) => laneName(listId, lane),
+      where: (listId, lane) => `${boardName(listId)} · ${laneName(listId, lane)}`,
+    };
+    let lines = changesFor(task, r, ctx, fmt);
+    const LABEL = { done: 'Status', title: 'Title', tags: 'Labels', move: 'Board', lane: 'Column', priority: 'Priority', due: 'Due', recur: 'Repeat', reminder: 'Reminder' };
+    const ICON = { done: 'check', title: 'text', tags: 'tag', move: 'board', lane: 'listDots', priority: 'flag', due: 'calendar', recur: 'repeat', reminder: 'zap' };
+    const draw = () => {
+      const needDate = lines.some((l) => l.needsDate);
+      sheet.innerHTML = `${head('Change task')}
+        ${preview(task.name, boardName(task.listId))}
+        ${lines.length ? `<div class="v-rows">${lines.map((l, i) => `
+          <${l.needsDate ? `button data-line="${i}"` : 'div'} class="v-row${l.needsDate ? ' warn' : ' static'}">
+            <span class="k">${icon(ICON[l.field], 16)}${LABEL[l.field]}</span>
+            <span class="v ba"><span class="old">${esc(l.from)}</span><span aria-label="becomes">→</span><span>${esc(l.needsDate ? 'Pick a date first' : l.to)}</span></span>
+          </${l.needsDate ? 'button' : 'div'}>`).join('')}</div>` : `<p class="v-note">Nothing would change: that is how the task is already.</p>`}
+        ${notes(r.notes)}
+        ${said()}
+        <div class="v-actions"><button class="btn btn-secondary" data-cancel>Cancel</button>${lines.length ? `<button class="btn btn-primary" data-ok ${needDate ? 'disabled' : ''}>Change</button>` : ''}</div>`;
+      bindClose();
+      q('[data-cancel]').addEventListener('click', () => close());
+      q('[data-ok]')?.addEventListener('click', apply);
+      sheet.querySelectorAll('[data-line]').forEach((b) => b.addEventListener('click', () => {
+        const l = lines[Number(b.dataset.line)];
+        openSchedule({ schedule: { ...l.value, start: task.start }, onSave: (sch) => { lines = changesFor({ ...task }, { ...r, parts: { ...r.parts, said: ['date', 'time', 'repeat', 'reminder'], due: sch.due, dueTime: sch.dueTime, recur: sch.recur, reminder: sch.reminder } }, ctx, fmt); draw(); } });
+      }));
+    };
+    function apply() {
+      const before = taskFields(task.id);
+      if (!before) { close(); return; }
+      let undo = () => restoreTaskFields(task.id, before), next = null;
+      for (const l of lines) {
+        if (l.field === 'done') {
+          const t = taskById(task.id);
+          if (l.value && !t.done && t.recur !== 'none' && t.due) { const rf = rollForward(task.id); if (rf) { undo = () => undoRollForward(task.id, rf.prev); next = rf.next?.due; } }
+          else if (l.value !== t.done) toggleDone(task.id);
+        } else if (l.field === 'title') setTitle(task.id, l.value);
+        else if (l.field === 'tags') setTags(task.id, l.value);
+        else if (l.field === 'priority') setPriority(task.id, l.value);
+        else if (l.field === 'move') moveTask(task.id, l.value.listId, l.value.lane);
+        else if (l.field === 'lane') moveToLane(task.id, l.value);
+      }
+      const sch = lines.find((l) => ['due', 'recur', 'reminder'].includes(l.field))?.value;
+      if (sch) setSchedule(task.id, { start: taskById(task.id)?.start ?? null, ...sch });
+      const what = lines.length === 1 && lines[0].field === 'done'
+        ? (lines[0].value ? (next ? `Done: “${task.name}” · next ${dueLabel(next)}` : `Done: “${task.name}”`) : `Reopened “${task.name}”`)
+        : `Changed “${task.name}”`;   /* a repeating task is never done: it moves to its next date, as by hand */
+      done(what, undo);
+    }
+    draw();
+  }
+
+  /* ── 5 · a delete (decisions 78 and 108) ───────────────────────────── */
+  async function deleteCard(r, ctx) {
+    const noun = r.what;
+    const pool = noun === 'note' ? ctx.notes : noun === 'board' ? ctx.lists : ctx.tasks;
+    sheet.innerHTML = `${head(`Delete ${noun}`)}${said()}`; bindClose();
+    const item = await resolve(r.target, pool, noun);
+    if (closed) return;
+    if (!item) { close(); return; }
+    let body = 'It goes to Deleted, where you can restore it.', blocked = false;
+    if (noun === 'board') {
+      const count = liveTasks().filter((t) => t.listId === item.id).length;
+      if (item.shared) { blocked = true; body = 'Shared boards are deleted or left from the board\'s menu, not by voice.'; }
+      else if (!canRemoveList(item.id)) { blocked = true; body = 'It is your only board, so it can\'t be deleted.'; }
+      else body = `${count ? `Its ${count} task${count === 1 ? '' : 's'} go${count === 1 ? 'es' : ''} with it. ` : ''}It goes to Deleted, where you can restore it.`;
+    }
+    sheet.innerHTML = `${head(`Delete ${noun}`)}
+      ${preview(item.name, noun === 'task' ? boardName(item.listId) : noun === 'board' && item.shared ? 'Shared' : '')}
+      <p class="v-sub">${esc(body)}</p>
+      ${notes(r.notes)}
+      ${said()}
+      <div class="v-actions"><button class="btn btn-secondary" data-cancel>${blocked ? 'OK' : 'Cancel'}</button>${blocked ? '' : '<button class="btn btn-danger" data-ok>Delete</button>'}</div>`;
+    bindClose();
+    q('[data-cancel]').addEventListener('click', () => close());
+    q('[data-cancel]').focus();                       // a misheard word never deletes on Enter (§14.6)
+    q('[data-ok]')?.addEventListener('click', () => {
+      if (noun === 'task') { if (softDelete(item.id)) done(`Deleted “${item.name}”`, () => restoreTask(item.id, { keepPosition: true })); }
+      else if (noun === 'note') { if (softDeleteNote(item.id)) done(`Deleted the note “${item.name}”`, () => restoreNote(item.id)); }
+      else if (softDeleteList(item.id)) done(`Deleted the board “${item.name}”`, () => restoreList(item.id));
+    });
   }
 
   /* ── after any of them (decisions 83 and 86) ───────────────────────── */

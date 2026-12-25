@@ -20,6 +20,16 @@ export const CTX = {
   ],
   priorities: [{ id: 'high', name: 'High' }, { id: 'medium', name: 'Medium' }, { id: 'low', name: 'Low' }],
   labels: ['shopping', 'errands', 'health'],
+  /* phase 12: what a change or a delete can name */
+  tasks: [
+    { id: 't1', name: 'Buy milk', listId: 'home', lane: 'backlog', done: false, priority: 'none', due: null, dueTime: null, recur: 'none', reminder: null, tags: ['errands'] },
+    { id: 't2', name: 'Call the dentist', listId: 'home', lane: 'backlog', done: false, priority: 'none', due: '2026-12-01', dueTime: '09:00', recur: 'none', reminder: null, tags: [] },
+    { id: 't3', name: 'Call Ana', listId: 'work', lane: 'inprogress', done: false, priority: 'high', due: null, dueTime: null, recur: 'none', reminder: null, tags: [] },
+    { id: 't4', name: 'Call Anna', listId: 'fam', lane: 'todo', done: false, priority: 'none', due: null, dueTime: null, recur: 'none', reminder: null, tags: [] },
+    { id: 't5', name: 'Water the plants', listId: 'home', lane: 'done', done: true, priority: 'none', due: null, dueTime: null, recur: 'none', reminder: null, tags: [] },
+    { id: 't6', name: 'Pay rent', listId: 'home', lane: 'backlog', done: false, priority: 'medium', due: '2026-12-05', dueTime: null, recur: 'monthly', reminder: null, tags: [] },
+  ],
+  notes: [{ id: 'n1', name: 'Parking on level 3' }, { id: 'n2', name: 'The dentist' }],
 };
 
 /* [group, sentence, expected]. Expected lists only what must be so;
@@ -101,4 +111,42 @@ export const CASES = [
   ['Not understood', '', { kind: 'unknown' }],
   ['Not understood', 'please', { kind: 'unknown' }],
   ['Not understood', 'add task', { kind: 'task', title: '', needs: ['title', 'board'] }],
+];
+
+/* Changes and deletes (phase 12, decisions 77 to 79 and 108 to 111):
+   [group, sentence, expected]. item: the task, note or board found;
+   choices: the names offered when it is not clear; lines: what the card
+   shows as field: after. */
+export const CHANGE_CASES = [
+  ['Done and reopen', 'Mark buy milk as done', { kind: 'change', item: 'Buy milk', lines: { done: 'Done' } }],
+  ['Done and reopen', 'tick off buy milk', { item: 'Buy milk', lines: { done: 'Done' } }],
+  ['Done and reopen', 'Reopen water the plants', { item: 'Water the plants', lines: { done: 'Open' } }],
+  ['Done and reopen', 'mark water the plants as not done', { item: 'Water the plants', lines: { done: 'Open' } }],
+  ['Move', 'Move buy milk to In Progress', { item: 'Buy milk', lines: { lane: 'In Progress' } }],
+  ['Move', 'Move buy milk to Work', { item: 'Buy milk', lines: { move: 'Work · Backlog' } }],
+  ['Move', 'move call ana to Home', { item: 'Call Ana', lines: { move: 'Home · In Progress' } }],
+  ['Move', 'move buy milk to the Family board', { item: 'Buy milk', lines: { move: 'Family · To do' } }],
+  ['Date, priority, labels', 'Set call the dentist for Friday at 3 pm', { item: 'Call the dentist', lines: { due: '2026-12-04 15:00' } }],
+  ['Date, priority, labels', 'move the dentist to monday', { item: 'Call the dentist', lines: { due: '2026-11-30 09:00' } }],
+  ['Date, priority, labels', 'Make buy milk high priority', { item: 'Buy milk', lines: { priority: 'high' } }],
+  ['Date, priority, labels', 'change the priority of buy milk to low', { item: 'Buy milk', lines: { priority: 'low' } }],
+  ['Date, priority, labels', 'Repeat buy milk every week', { item: 'Buy milk', lines: { recur: 'weekly', due: '2026-11-29' } }],
+  ['Date, priority, labels', 'stop repeating pay rent', { item: 'Pay rent', lines: { recur: 'none' } }],
+  ['Date, priority, labels', 'Label buy milk shopping', { item: 'Buy milk', lines: { tags: 'errands shopping' } }],
+  ['Date, priority, labels', 'add the label health to call the dentist', { item: 'Call the dentist', lines: { tags: 'health' } }],
+  ['Date, priority, labels', 'remove the label errands from buy milk', { item: 'Buy milk', lines: { tags: '' } }],
+  ['Date, priority, labels', 'Remind me about call the dentist the day before', { item: 'Call the dentist', lines: { reminder: '1440' } }],
+  ['Date, priority, labels', 'remind me about buy milk an hour before', { item: 'Buy milk', lines: { reminder: '60' }, needsDate: true }],
+  ['Several at once', 'set buy milk for Friday and make it high priority', { item: 'Buy milk', lines: { due: '2026-12-04', priority: 'high' } }],
+  ['Rename', 'Rename buy milk to buy oat milk', { item: 'Buy milk', lines: { title: 'Buy oat milk' } }],
+  ['Which one', 'mark call an as done', { item: null, choices: ['Call Ana', 'Call Anna'] }],
+  ['Which one', 'mark call the plumber as done', { item: null }],
+  ['Delete', 'Delete buy milk', { kind: 'delete', what: 'task', item: 'Buy milk' }],
+  ['Delete', 'Delete the note about parking', { kind: 'delete', what: 'note', item: 'Parking on level 3' }],
+  ['Delete', 'Delete the board Side projects', { kind: 'delete', what: 'board', item: 'Side projects' }],
+  ['Delete', 'delete the Family board', { kind: 'delete', what: 'board', item: 'Family' }],
+  ['Still adding', 'make a cake tomorrow', { kind: 'task', title: 'Make a cake' }],
+  ['Still adding', 'set up the printer', { kind: 'task', title: 'Set up the printer' }],
+  ['Still adding', 'finish the report by friday', { kind: 'task', title: 'Finish the report' }],
+  ['Still adding', 'Add buy milk to Home', { kind: 'task', title: 'Buy milk' }],
 ];
