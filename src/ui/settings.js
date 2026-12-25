@@ -7,7 +7,25 @@ import {
   S, UI, PRIORITY_COLORS, THEMES, PROXY_URL, ownTags, labelMergeTarget, tagUseCounts, priorityUseCount, nameTaken,
   setTheme, setDateFormat, addPriority, updatePriority, movePriority, deletePriority,
   addLabel, renameLabel, deleteLabel, setProxyUrl, resetNotices, rerender,
+  subscriberIdLock, newSubscriberId,
 } from '../store.js';
+import { anonymous } from '../purchases.js';
+
+/* Settings › Developer: replace this phone's subscriber id (decisions 112 to 114) */
+function newSubRowHTML() {
+  const lock = subscriberIdLock();
+  return `
+        <div class="card list-card">
+          <div class="set-row set-wrap">
+            <span class="lrow-icon">${icon('document', 18)}</span>
+            <div class="set-text">
+              <span class="set-title">New subscriber id</span>
+              <span class="set-sub">${esc(lock || 'Replaces this phone\'s id with a new one')}</span>
+            </div>
+            <button class="btn btn-sm btn-secondary" data-new-sub ${lock ? 'disabled' : ''}>New id</button>
+          </div>
+        </div>`;
+}
 import { DISCLOSURE } from './minutesview.js';
 import { toast } from './primitives.js';
 import { planSectionHTML, bindPlanSection } from './paywall.js';
@@ -194,6 +212,7 @@ export function settingsHTML() {
           </div>
         </div>
         <p class="hint set-hint">Proxy URL override, https only (http://localhost for a local Worker). Leave empty for the default.</p>
+        ${account.signedIn() ? '' : newSubRowHTML()}
       </details>
 
       ${dataSectionHTML()}
@@ -315,6 +334,15 @@ export function bindSettings() {
   app.querySelector('[data-copy-sub]')?.addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(S.plan.subscriberId); toast('Subscriber id copied'); }
     catch { toast(S.plan.subscriberId); }
+  });
+  app.querySelector('[data-new-sub]')?.addEventListener('click', async () => {
+    if (subscriberIdLock()) return;
+    if (!await confirmDialog('Get a new subscriber id?', 'The old id stops working on this phone. This phone gets the free allowance until the new id is added as a tester.', { confirmLabel: 'New id' })) return;
+    const id = newSubscriberId();
+    if (!id) return;
+    anonymous(id);   // the store's purchases follow the new id
+    toast(`New subscriber id: ${id}`);
+    rerender();
   });
   app.querySelector('[data-reset-notices]')?.addEventListener('click', () => { resetNotices(); toast('The notices will show again'); });
   const url = app.querySelector('[data-proxy-url]');

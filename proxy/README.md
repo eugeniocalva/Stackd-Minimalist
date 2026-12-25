@@ -34,7 +34,7 @@ released on failure. KV writes are not transactional: two requests racing
 on the last unit of a pool can both pass. Accepted at this scale (the cost
 is one extra summary), noted here so nobody is surprised.
 
-Entitlement, in order: subscriber ids listed in the `TESTERS` variable get
+Entitlement, in order: subscriber ids listed in the `TESTERS` secret get
 the tester tier; then RevenueCat's subscriber record (`GET
 /v1/subscribers/{id}` with the secret key, cached in KV for five minutes,
 dropped by the webhook on any event for that subscriber) gives the highest
@@ -58,9 +58,12 @@ npx wrangler secret put RC_WEBHOOK_AUTH    # any long random string; paste the s
 npx wrangler deploy
 ```
 
-Testers: add their subscriber ids (Settings › Meetings & AI › Subscriber id,
-with a Copy button) to `TESTERS` in `wrangler.toml`, comma-separated, and
-redeploy.
+Testers: their subscriber ids (Settings › Meetings & AI › Subscriber id,
+with a Copy button), comma-separated, are the Worker secret `TESTERS`
+(Cloudflare dashboard › Workers › stackd-proxy › Settings › Variables and
+Secrets › Add › Secret, or `npx wrangler secret put TESTERS`). Never put
+them in `wrangler.toml`: the repository is public, and an id there gives
+anyone the tester plan. A secret takes effect at once, with no redeploy.
 
 The GitHub workflow (`.github/workflows/proxy.yml`, manual) runs the tests
 and `wrangler deploy` with `CLOUDFLARE_API_TOKEN` and

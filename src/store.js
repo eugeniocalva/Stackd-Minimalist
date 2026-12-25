@@ -215,7 +215,7 @@ function withSettings(state) {
   if (!MEETINGS_SORTS.some(([v]) => v === state.meetingsSort)) state.meetingsSort = 'created-desc';
   state.ai = { proxyUrl: null, disclosed: false, consented: false, ...(state.ai || {}) };
   state.plan = {
-    tier: 'free', subscriberId: uid() + uid(), renewsAt: null,
+    tier: 'free', subscriberId: randomSubscriberId(), renewsAt: null,
     audioSecondsLeft: 0, audioSecondsTotal: 0, summariesLeft: 0, summariesTotal: 0, checkedAt: 0,
     ...(state.plan || {}),
   };
@@ -892,6 +892,40 @@ export function setProxyUrl(url) {
 }
 export function markDisclosed() { S.ai.disclosed = true; persistQuiet(); }
 export function markConsented() { S.ai.consented = true; persistQuiet(); }
+/* — the subscriber id (security review of 1.7.0, decisions 112 to 114) —
+   The id is what the server knows a signed-out phone by, and a tester's id
+   is what gets the tester plan, so it comes from the secure random source,
+   never Math.random. Two tester ids were published in the repository;
+   "New id" in Settings › Developer replaces a phone's id. */
+
+/** 16 characters a-z0-9, evenly random (bytes of 252 and above are drawn again).
+    A function declaration with no module-level constants: the store calls it while loading. */
+export function randomSubscriberId() {
+  let out = '';
+  while (out.length < 16) {
+    for (const b of crypto.getRandomValues(new Uint8Array(24))) if (b < 252 && out.length < 16) out += '0123456789abcdefghijklmnopqrstuvwxyz'[b % 36];
+  }
+  return out;
+}
+
+/** Why the id can't be replaced now, or '' when it can. */
+export function subscriberIdLock() {
+  if (PLAN_TIERS.includes(S.plan.tier) && S.plan.tier !== 'free') return 'Your plan is tied to this id';
+  if (S.meetings.some((m) => m.jobs?.transcribe || m.jobs?.summarise)) return 'Wait until the meeting being transcribed or summarised is done';
+  return '';
+}
+
+/** A fresh id for this phone, with the free allowance until the server says otherwise. The id, or null. */
+export function newSubscriberId() {
+  if (subscriberIdLock()) return null;
+  Object.assign(S.plan, {
+    subscriberId: randomSubscriberId(), tier: 'free', renewsAt: null,
+    audioSecondsLeft: 0, audioSecondsTotal: 0, summariesLeft: 0, summariesTotal: 0, checkedAt: 0,
+  });
+  commit();
+  return S.plan.subscriberId;
+}
+
 export function resetNotices() { S.ai.disclosed = false; S.ai.consented = false; commit(); }
 
 /* — action cards (PRD-meetings US-08) — */

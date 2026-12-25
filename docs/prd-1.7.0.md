@@ -4,7 +4,7 @@ Status: **in progress, 2026-11-29.** Phases 1 to 7 are done and
 agreed; phase 8 (the release) is under way, with the accounts setup on hold
 at the owner's request. On 2026-11-29 the owner added part E, Add by voice
 (§14): a draft, nothing built, phases 9 to 12, done before phase 8 ends.
-One hundred and eleven decisions taken by the owner (§02). On 2026-12-23 the owner
+One hundred and sixteen decisions taken by the owner (§02). On 2026-12-23 the owner
 added part F, a new logo and a Finance-style opening (§15). The decisions
 still to take are listed by phase in §11 and are
 asked when their phase starts; each answer is recorded in §02. Branch:
@@ -143,6 +143,11 @@ the exported files) are done by the owner on one TestFlight build at the end.
 | 109 | "Label buy milk shopping" on a task with labels | **Added** to the labels it has; "remove the label shopping from buy milk" takes one off |
 | 110 | "Move buy milk to Work" (another board) | **As Move by hand**: the column the Move sheet would choose; the card shows it |
 | 111 | Several changes in one sentence | **Read, on one card**: a before → after line each, one Undo for all. Still one task per sentence |
+| 112 | Tester ids (security review) | **A Worker secret**, never in `proxy/wrangler.toml`; the two published ids are replaced. "New subscriber id" sits in Settings › Developer, signed out only |
+| 113 | New id with a paid plan | **Off**, with "Your plan is tied to this id"; also off while a meeting is being transcribed or summarised, so its job isn't lost |
+| 114 | Asking first | **Yes**: "Get a new subscriber id?", Cancel and New id. New ids, and those of new installs, come from the secure random source |
+| 115 | The check in the logo (owner's review of build 25: too thin and tall) | **A classic 2 : 1 check**, 18 thick, short arm at 45°, long arm at 55°, square ends; chosen from proposals A to E as E |
+| 116 | The check and the layers | **Overlapping (G2)**: the check's start sinks into the middle layer and its short arm crosses the lower one, with a 5-wide gap all round it like the gaps between the layers; the gap's corner sits in the gap between the middle and lower layers, so no small piece is left. The app icon (Light, Dark, Tinted), web icons, launch screen, web opening and the mark beside STACK'D all use it |
 
 ---
 

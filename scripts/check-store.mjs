@@ -734,4 +734,27 @@ assert.equal(S.meetings.length, 0);
   store.setRenderer(() => {});
 }
 
+// security review of 1.7.0 (decisions 112 to 114): a new subscriber id, from the secure random source
+{
+  const ids = new Set(Array.from({ length: 500 }, () => store.randomSubscriberId()));
+  assert.equal(ids.size, 500, 'every id is different');
+  for (const id of ids) assert.match(id, /^[a-z0-9]{16}$/, 'the server accepts the id (SUB_ID)');
+  assert.match(S.plan.subscriberId, /^[a-z0-9]{8,64}$/);
+  const keep = { ...S.plan }, meetings = S.meetings;
+  Object.assign(S.plan, { tier: 'tester', summariesLeft: 10, checkedAt: 123 });
+  const old = S.plan.subscriberId;
+  const id = store.newSubscriberId();
+  assert.ok(id && id !== old && S.plan.subscriberId === id, 'a tester gets a new id');
+  assert.deepEqual([S.plan.tier, S.plan.summariesLeft, S.plan.checkedAt], ['free', 0, 0], 'free until the server says otherwise');
+  assert.equal(stored().plan.subscriberId, id, 'the new id is saved');
+  S.plan.tier = 'plus';
+  assert.equal(store.subscriberIdLock(), 'Your plan is tied to this id');
+  assert.equal(store.newSubscriberId(), null, 'a paid plan keeps its id');
+  assert.equal(S.plan.subscriberId, id);
+  S.plan.tier = 'free'; S.meetings = [{ id: 'm1', jobs: { transcribe: { phase: 'wait', id: 'j1' } } }];
+  assert.match(store.subscriberIdLock(), /^Wait until/, 'a running transcription keeps the id its job belongs to');
+  assert.equal(store.newSubscriberId(), null);
+  S.meetings = meetings; Object.assign(S.plan, keep); store.commit();
+}
+
 console.log('check-store: all assertions passed');

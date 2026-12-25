@@ -51,6 +51,8 @@ jobs:
 
       - name: Check the KV namespace id was filled in
         run: |
+          grep -qE '^[[:space:]]*TESTERS[[:space:]]*=' wrangler.toml \
+            && { echo "::error::wrangler.toml sets TESTERS - tester ids must be a Worker secret (the repository is public)"; exit 1; } || true
           grep -q 'REPLACE_WITH_KV_NAMESPACE_ID' wrangler.toml \
             && { echo "::error::wrangler.toml still has the placeholder KV id - run 'wrangler kv namespace create POOL' and paste the id"; exit 1; } || true
 

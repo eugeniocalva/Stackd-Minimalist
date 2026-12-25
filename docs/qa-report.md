@@ -1032,3 +1032,72 @@ BUG-18 (redraw speed with thousands of tasks, left for later).
   101 to 311 px of 839.
 - **Checks:** `npm run check` passes.
 - **Not verified:** all three on the iPhone.
+
+# 1.7.0: security review
+
+## Security review: 2026-12-25, all of 1.7.0, before the release
+
+- **Reviewed:** `main` (`81f75f8`) to `release/1.7.0` (`5459044`), all 43
+  commits. Most attention went to what came after the last review
+  (`078f110`): the late 1.6.0 builds, import and export, backup and files
+  on the iPhone, task descriptions, the age range, Brevo email, the logo
+  and opening, the removal of Android, the 68 fixes of the deep test, and
+  Add by voice (phases 9 to 12). This is the review the release process
+  asks for before `VERSION` changes; `VERSION` is still `stackd-v1.5.0`.
+- **How:** `/security-review` in Claude Code. Four reviewers read the code
+  in parallel, one per area; each traced untrusted input (a shared board's
+  member, an imported or restored file, the server's answers, a spoken or
+  typed sentence) to the places it is stored, drawn or sent. Nothing was
+  run against live services, and no secrets file was opened. A finding at
+  confidence 7 or more would then have had its own check trying to refute
+  it; none reached that stage.
+- **Result: no finding.**
+- **Looked at closely and cleared:**
+  - *Server.* After Android: the allowed origins are the website, the
+    GitHub Pages address and the two iPhone app origins; an `android`
+    client is refused; the client type never decides access. Brevo email
+    is plain text only, to a checked address, with the key only in its
+    header and never logged. Summaries and transcription are charged after
+    the provider answers, and only the request that reserves the allowance
+    gets a result. Sync and invitations still scope every query to the
+    account or space, with bound parameters.
+  - *Import and restore.* The XML reader skips any DOCTYPE and knows only
+    the five built-in entities (no XXE); records are null-prototype
+    objects. Ids in an imported file are never used: the store makes them,
+    and shared boards cannot be import targets. A restored backup is
+    rebuilt field by field, ids must match a strict pattern, a board can
+    never come back shared, and descriptions and notes are sanitised.
+  - *What the app draws.* `sanitize()` lets only `b i u s br` through,
+    with no attributes. Every name, title, label, summary line and spoken
+    sentence is escaped, in the voice sheet, cards and "Which…?" lists
+    too. Values in attributes are ids or fixed values. Every link is a
+    fixed address.
+  - *Exports and saved files.* Excel and Word text is escaped and Excel
+    cells are never formulas; PDF strings are escaped; CSV cells starting
+    with a formula character get a leading `'`. File names lose path
+    characters and leading dots, so a board name cannot leave the export
+    folder.
+  - *Build and device.* The TestFlight, proxy and site workflows cannot be
+    started from a fork or a pull request; the build number is checked to
+    be digits; the signing key is deleted at the end. New packages come
+    from npm with integrity hashes, and the speech plugin is pinned at
+    `8.6.0`. The shipped app holds no secrets, docs or test files. Speech
+    always asks for recognition on the device, and the browser path
+    refuses unless it is local. The app lock is checked before every
+    screen, and no session token, PIN verifier or plan id is in a backup,
+    an export, a URL or a log.
+- **Older, outside this review (not added by this branch):**
+  - The subscriber ids of testers were in `proxy/wrangler.toml`, which is
+    public. With the app token, which ships in the app, someone could claim
+    the tester plan and use paid summaries and transcription (limited to
+    that tester's daily allowance). **Fixed after the review** (decisions
+    112 to 114): `TESTERS` is now a Worker secret, and
+    `scripts/check-origins.mjs` and `proxy.yml` fail if it returns to the
+    file. The two ids stay readable in the git history, so the testers
+    replace them with "New subscriber id" (Settings › Developer), and only
+    the new ids go into the secret. New ids come from
+    `crypto.getRandomValues`, not `Math.random`. `check-store` covers the
+    new id, the paid-plan lock and the running-job lock; tried in the test
+    browser.
+  - The iPhone web view has no Content-Security-Policy; only the website
+    gets `_headers`. Nothing found relies on one.

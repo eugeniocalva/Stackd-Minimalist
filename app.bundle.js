@@ -617,7 +617,7 @@
     state3.ai = { proxyUrl: null, disclosed: false, consented: false, ...state3.ai || {} };
     state3.plan = {
       tier: "free",
-      subscriberId: uid() + uid(),
+      subscriberId: randomSubscriberId(),
       renewsAt: null,
       audioSecondsLeft: 0,
       audioSecondsTotal: 0,
@@ -1315,6 +1315,33 @@
   function markConsented() {
     S.ai.consented = true;
     persistQuiet();
+  }
+  function randomSubscriberId() {
+    let out = "";
+    while (out.length < 16) {
+      for (const b of crypto.getRandomValues(new Uint8Array(24))) if (b < 252 && out.length < 16) out += "0123456789abcdefghijklmnopqrstuvwxyz"[b % 36];
+    }
+    return out;
+  }
+  function subscriberIdLock() {
+    if (PLAN_TIERS.includes(S.plan.tier) && S.plan.tier !== "free") return "Your plan is tied to this id";
+    if (S.meetings.some((m) => m.jobs?.transcribe || m.jobs?.summarise)) return "Wait until the meeting being transcribed or summarised is done";
+    return "";
+  }
+  function newSubscriberId() {
+    if (subscriberIdLock()) return null;
+    Object.assign(S.plan, {
+      subscriberId: randomSubscriberId(),
+      tier: "free",
+      renewsAt: null,
+      audioSecondsLeft: 0,
+      audioSecondsTotal: 0,
+      summariesLeft: 0,
+      summariesTotal: 0,
+      checkedAt: 0
+    });
+    commit();
+    return S.plan.subscriberId;
   }
   function resetNotices() {
     S.ai.disclosed = false;
@@ -6928,16 +6955,103 @@ ${title.toLowerCase()}`);
     }, 400);
   }
 
+  // src/purchases.js
+  var RC_KEYS = { ios: "appl_REPLACE_ME" };
+  var PAID_TIERS = ["plus", "pro", "max"];
+  var PRODUCT_IDS = { plus: "plus_monthly", pro: "pro_monthly", max: "max_monthly" };
+  var plugin5 = () => globalThis.Capacitor?.Plugins?.Purchases;
+  var platform = () => globalThis.Capacitor?.getPlatform?.() || "web";
+  var available2 = () => !!(globalThis.Capacitor?.isNativePlatform?.() && typeof plugin5()?.configure === "function" && RC_KEYS[platform()] && !RC_KEYS[platform()].includes("REPLACE_ME"));
+  var configured = false;
+  var offeringsCache = null;
+  async function configure(subscriberId) {
+    if (!available2() || configured) return false;
+    try {
+      await plugin5().configure({ apiKey: RC_KEYS[platform()], appUserID: subscriberId });
+      configured = true;
+    } catch (e) {
+      console.warn("purchases: configure failed", e?.message || e);
+    }
+    return configured;
+  }
+  async function identify(userId) {
+    if (!configured) return;
+    try {
+      await plugin5().logIn({ appUserID: userId });
+      await plugin5().syncPurchases();
+      offeringsCache = null;
+    } catch (e) {
+      console.warn("purchases: identify failed", e?.message || e);
+    }
+  }
+  async function anonymous(subscriberId) {
+    if (!configured) return;
+    try {
+      await plugin5().logIn({ appUserID: subscriberId });
+      offeringsCache = null;
+    } catch (e) {
+      console.warn("purchases: anonymous failed", e?.message || e);
+    }
+  }
+  async function offerings({ force = false } = {}) {
+    if (!configured) return {};
+    if (offeringsCache && !force) return offeringsCache;
+    try {
+      const res = await plugin5().getOfferings();
+      const packages = res?.current?.availablePackages || [];
+      const out = {};
+      PAID_TIERS.forEach((tier) => {
+        const pkg = packages.find((p) => p.identifier === tier || p.product?.identifier === PRODUCT_IDS[tier] || p.product?.identifier?.startsWith(`${tier}_`));
+        if (pkg) out[tier] = { price: pkg.product?.priceString || "", package: pkg };
+      });
+      offeringsCache = out;
+      return out;
+    } catch (e) {
+      console.warn("purchases: offerings failed", e?.message || e);
+      return {};
+    }
+  }
+  function tierOf(customerInfo) {
+    const active2 = customerInfo?.entitlements?.active || {};
+    for (const tier of [...PAID_TIERS].reverse()) if (active2[tier]) return tier;
+    return "free";
+  }
+  var cancelled = (e) => e?.userCancelled === true || String(e?.code) === "1" || /cancel/i.test(String(e?.message || ""));
+  async function buy(tier) {
+    if (!PAID_TIERS.includes(tier) || !PLAN_TIERS.includes(tier)) throw new Error("Unknown plan");
+    const offer = (await offerings())[tier];
+    if (!offer) throw new Error("This plan is not available in the store right now.");
+    try {
+      const res = await plugin5().purchasePackage({ aPackage: offer.package });
+      return { tier: tierOf(res?.customerInfo), customerInfo: res?.customerInfo };
+    } catch (e) {
+      if (cancelled(e)) return { cancelled: true };
+      throw new Error(e?.message || "The purchase did not go through.");
+    }
+  }
+  async function restore() {
+    const res = await plugin5().restorePurchases();
+    return { tier: tierOf(res?.customerInfo), customerInfo: res?.customerInfo };
+  }
+  async function manageUrl() {
+    try {
+      const res = await plugin5().getCustomerInfo();
+      return res?.customerInfo?.managementURL || null;
+    } catch {
+      return null;
+    }
+  }
+
   // src/media.js
   var DB = "stackd-media";
   var VERSION = 1;
   var RECS = "recordings";
   var CHUNKS = "chunks";
-  var available2 = () => typeof indexedDB !== "undefined";
+  var available3 = () => typeof indexedDB !== "undefined";
   var keyFor = (meetingId, take = "") => take ? `rec-${meetingId}-${take}` : `rec-${meetingId}`;
   var dbPromise = null;
   function open() {
-    if (!available2()) return Promise.reject(new Error("IndexedDB is not available"));
+    if (!available3()) return Promise.reject(new Error("IndexedDB is not available"));
     if (dbPromise) return dbPromise;
     dbPromise = new Promise((resolve2, reject) => {
       const req = indexedDB.open(DB, VERSION);
@@ -7011,7 +7125,7 @@ ${title.toLowerCase()}`);
     return new Blob(rows.map((r) => r.blob), { type: row2.mimeType });
   }
   async function remove2(key) {
-    if (!available2()) return;
+    if (!available3()) return;
     const db = await open();
     const tx = db.transaction([RECS, CHUNKS], "readwrite");
     tx.objectStore(RECS).delete(key);
@@ -7345,93 +7459,6 @@ ${title.toLowerCase()}`);
     });
   }
 
-  // src/purchases.js
-  var RC_KEYS = { ios: "appl_REPLACE_ME" };
-  var PAID_TIERS = ["plus", "pro", "max"];
-  var PRODUCT_IDS = { plus: "plus_monthly", pro: "pro_monthly", max: "max_monthly" };
-  var plugin5 = () => globalThis.Capacitor?.Plugins?.Purchases;
-  var platform = () => globalThis.Capacitor?.getPlatform?.() || "web";
-  var available3 = () => !!(globalThis.Capacitor?.isNativePlatform?.() && typeof plugin5()?.configure === "function" && RC_KEYS[platform()] && !RC_KEYS[platform()].includes("REPLACE_ME"));
-  var configured = false;
-  var offeringsCache = null;
-  async function configure(subscriberId) {
-    if (!available3() || configured) return false;
-    try {
-      await plugin5().configure({ apiKey: RC_KEYS[platform()], appUserID: subscriberId });
-      configured = true;
-    } catch (e) {
-      console.warn("purchases: configure failed", e?.message || e);
-    }
-    return configured;
-  }
-  async function identify(userId) {
-    if (!configured) return;
-    try {
-      await plugin5().logIn({ appUserID: userId });
-      await plugin5().syncPurchases();
-      offeringsCache = null;
-    } catch (e) {
-      console.warn("purchases: identify failed", e?.message || e);
-    }
-  }
-  async function anonymous(subscriberId) {
-    if (!configured) return;
-    try {
-      await plugin5().logIn({ appUserID: subscriberId });
-      offeringsCache = null;
-    } catch (e) {
-      console.warn("purchases: anonymous failed", e?.message || e);
-    }
-  }
-  async function offerings({ force = false } = {}) {
-    if (!configured) return {};
-    if (offeringsCache && !force) return offeringsCache;
-    try {
-      const res = await plugin5().getOfferings();
-      const packages = res?.current?.availablePackages || [];
-      const out = {};
-      PAID_TIERS.forEach((tier) => {
-        const pkg = packages.find((p) => p.identifier === tier || p.product?.identifier === PRODUCT_IDS[tier] || p.product?.identifier?.startsWith(`${tier}_`));
-        if (pkg) out[tier] = { price: pkg.product?.priceString || "", package: pkg };
-      });
-      offeringsCache = out;
-      return out;
-    } catch (e) {
-      console.warn("purchases: offerings failed", e?.message || e);
-      return {};
-    }
-  }
-  function tierOf(customerInfo) {
-    const active2 = customerInfo?.entitlements?.active || {};
-    for (const tier of [...PAID_TIERS].reverse()) if (active2[tier]) return tier;
-    return "free";
-  }
-  var cancelled = (e) => e?.userCancelled === true || String(e?.code) === "1" || /cancel/i.test(String(e?.message || ""));
-  async function buy(tier) {
-    if (!PAID_TIERS.includes(tier) || !PLAN_TIERS.includes(tier)) throw new Error("Unknown plan");
-    const offer = (await offerings())[tier];
-    if (!offer) throw new Error("This plan is not available in the store right now.");
-    try {
-      const res = await plugin5().purchasePackage({ aPackage: offer.package });
-      return { tier: tierOf(res?.customerInfo), customerInfo: res?.customerInfo };
-    } catch (e) {
-      if (cancelled(e)) return { cancelled: true };
-      throw new Error(e?.message || "The purchase did not go through.");
-    }
-  }
-  async function restore() {
-    const res = await plugin5().restorePurchases();
-    return { tier: tierOf(res?.customerInfo), customerInfo: res?.customerInfo };
-  }
-  async function manageUrl() {
-    try {
-      const res = await plugin5().getCustomerInfo();
-      return res?.customerInfo?.managementURL || null;
-    } catch {
-      return null;
-    }
-  }
-
   // src/ui/paywall.js
   var MINOR_LINE = "Plans need a parent’s approval, given in your store account.";
   var BLURB = {
@@ -7493,7 +7520,7 @@ ${title.toLowerCase()}`);
   function cardHTML(tier, current4) {
     const price = prices[tier] || PLAN_PRICES[tier];
     const isCurrent = current4 === tier;
-    const action = !available3() ? "" : isCurrent ? '<span class="tag tag-done">Current plan</span>' : isMinor() ? `<span class="hint">${esc(MINOR_LINE)}</span>` : `<button type="button" class="btn ${current4 === "free" || current4 === "tester" ? "btn-primary" : "btn-secondary"} btn-sm" data-buy="${tier}">${current4 === "free" || current4 === "tester" ? "Subscribe" : PAID_TIERS.indexOf(tier) > PAID_TIERS.indexOf(current4) ? "Upgrade" : "Switch"}</button>`;
+    const action = !available2() ? "" : isCurrent ? '<span class="tag tag-done">Current plan</span>' : isMinor() ? `<span class="hint">${esc(MINOR_LINE)}</span>` : `<button type="button" class="btn ${current4 === "free" || current4 === "tester" ? "btn-primary" : "btn-secondary"} btn-sm" data-buy="${tier}">${current4 === "free" || current4 === "tester" ? "Subscribe" : PAID_TIERS.indexOf(tier) > PAID_TIERS.indexOf(current4) ? "Upgrade" : "Switch"}</button>`;
     return `
   <div class="plan-card ${isCurrent ? "is-current" : ""}">
     <div class="plan-head">
@@ -7529,14 +7556,14 @@ ${title.toLowerCase()}`);
     ${bars}
     <div class="plan-actions">
       <button type="button" class="btn btn-sm btn-secondary" data-plan-check>${icon("undo", 16)}Refresh</button>
-      ${available3() ? '<button type="button" class="btn btn-sm btn-secondary" data-plan-restore>Restore purchases</button>' : ""}
-      ${available3() && paid ? '<button type="button" class="btn btn-sm btn-ghost" data-plan-manage>Manage subscription</button>' : ""}
+      ${available2() ? '<button type="button" class="btn btn-sm btn-secondary" data-plan-restore>Restore purchases</button>' : ""}
+      ${available2() && paid ? '<button type="button" class="btn btn-sm btn-ghost" data-plan-manage>Manage subscription</button>' : ""}
     </div>
   </div>
   <div class="plan-cards">
     ${PAID_TIERS.map((t2) => cardHTML(t2, current4)).join("")}
   </div>
-  <p class="hint set-hint">${available3() ? "Monthly subscriptions renew automatically until cancelled in your store account. The allowance resets on the renewal date; unused minutes and summaries do not carry over." : "Subscribe in the Minimalist app on iPhone; the plan then applies there. Monthly subscriptions renew until cancelled."}
+  <p class="hint set-hint">${available2() ? "Monthly subscriptions renew automatically until cancelled in your store account. The allowance resets on the renewal date; unused minutes and summaries do not carry over." : "Subscribe in the Minimalist app on iPhone; the plan then applies there. Monthly subscriptions renew until cancelled."}
     <a href="${TERMS_URL}" target="_blank" rel="noopener">Terms</a> · <a href="${PRIVACY_URL}" target="_blank" rel="noopener">Privacy</a></p>`;
   }
   async function refresh2(btn) {
@@ -7571,7 +7598,7 @@ ${title.toLowerCase()}`);
       else toast("Open your store account to manage the subscription");
     });
     root.querySelectorAll("[data-buy]").forEach((b) => b.addEventListener("click", () => purchase(b.dataset.buy, b)));
-    if (available3() && !Object.keys(prices).length) {
+    if (available2() && !Object.keys(prices).length) {
       offerings().then((o) => {
         const next2 = Object.fromEntries(Object.entries(o).map(([t2, v]) => [t2, v.price]).filter(([, v]) => v));
         if (Object.keys(next2).length) {
@@ -7638,7 +7665,7 @@ ${title.toLowerCase()}`);
     </div>
     <p class="plan-intro">${esc(STEP_TEXT[step] || "")}</p>
     <div class="plan-cards">${PAID_TIERS.map((t2) => cardHTML(t2, S.plan.tier)).join("")}</div>
-    ${available3() ? "" : '<p class="hint">Subscribe in the Minimalist app on iPhone.</p>'}
+    ${available2() ? "" : '<p class="hint">Subscribe in the Minimalist app on iPhone.</p>'}
     <p class="hint">Renews monthly until cancelled · <a href="${TERMS_URL}" target="_blank" rel="noopener">Terms</a> · <a href="${PRIVACY_URL}" target="_blank" rel="noopener">Privacy</a></p>
   </div>`);
     ov.querySelectorAll("[data-buy]").forEach((b) => b.addEventListener("click", async () => {
@@ -7659,7 +7686,7 @@ ${title.toLowerCase()}`);
       <button class="icon-btn" data-close aria-label="Close">${icon("x")}</button>
     </div>
     <p class="plan-intro">You've used this ${tier === "tester" ? "day's" : "month's"} ${what}.${when2 ? ` Resets ${esc(fmtDate(when2, S.dateFormat))}.` : ""}</p>
-    ${next2 && available3() ? `<div class="plan-cards">${cardHTML(next2, tier)}</div>` : ""}
+    ${next2 && available2() ? `<div class="plan-cards">${cardHTML(next2, tier)}</div>` : ""}
     <button type="button" class="btn btn-secondary btn-block" data-close>OK</button>
   </div>`);
     ov.querySelectorAll("[data-buy]").forEach((b) => b.addEventListener("click", async () => {
@@ -10726,6 +10753,20 @@ ${xref}
   }
 
   // src/ui/settings.js
+  function newSubRowHTML() {
+    const lock2 = subscriberIdLock();
+    return `
+        <div class="card list-card">
+          <div class="set-row set-wrap">
+            <span class="lrow-icon">${icon("document", 18)}</span>
+            <div class="set-text">
+              <span class="set-title">New subscriber id</span>
+              <span class="set-sub">${esc(lock2 || "Replaces this phone's id with a new one")}</span>
+            </div>
+            <button class="btn btn-sm btn-secondary" data-new-sub ${lock2 ? "disabled" : ""}>New id</button>
+          </div>
+        </div>`;
+  }
   var THEME_LABEL = { light: "Light", dark: "Dark", system: "System" };
   var THEME_ICON = { light: "sun", dark: "moon", system: "monitor" };
   var COLOR_NAME = { red: "Red", amber: "Amber", green: "Green", blue: "Blue", violet: "Violet", gray: "Gray" };
@@ -10878,6 +10919,7 @@ ${xref}
           </div>
         </div>
         <p class="hint set-hint">Proxy URL override, https only (http://localhost for a local Worker). Leave empty for the default.</p>
+        ${signedIn() ? "" : newSubRowHTML()}
       </details>
 
       ${dataSectionHTML()}
@@ -11001,6 +11043,15 @@ ${xref}
       } catch {
         toast(S.plan.subscriberId);
       }
+    });
+    app.querySelector("[data-new-sub]")?.addEventListener("click", async () => {
+      if (subscriberIdLock()) return;
+      if (!await confirmDialog("Get a new subscriber id?", "The old id stops working on this phone. This phone gets the free allowance until the new id is added as a tester.", { confirmLabel: "New id" })) return;
+      const id = newSubscriberId();
+      if (!id) return;
+      anonymous(id);
+      toast(`New subscriber id: ${id}`);
+      rerender();
     });
     app.querySelector("[data-reset-notices]")?.addEventListener("click", () => {
       resetNotices();
@@ -12613,7 +12664,7 @@ ${xref}
     }
     return "";
   }
-  var canRecord = () => typeof MediaRecorder !== "undefined" && !!navigator.mediaDevices?.getUserMedia && available2();
+  var canRecord = () => typeof MediaRecorder !== "undefined" && !!navigator.mediaDevices?.getUserMedia && available3();
   var session = null;
   var isRecording = () => !!session;
   var recordingMeetingId = () => session?.meetingId || null;
@@ -15627,10 +15678,14 @@ ${xref}
   }
 
   // src/brandmark.js
-  var MARK_INK = [7, 12, 116.1, 76];
+  var MARK_INK = [7.3, 12, 115.35, 76];
+  var MARK_SHIFT = -2.7;
+  var MARK_LIFT = -1.4;
   function markShapes(ink, paper) {
     const layer = (points, gap) => `<polygon points="${points}" fill="${ink}"${gap ? ` style="stroke:${paper};stroke-width:5;stroke-linejoin:miter"` : ""}/>`;
-    return `<g transform="translate(-3 0)">${layer("10,70 45,52 80,70 45,88")}${layer("10,50 45,32 80,50 45,68", true)}${layer("10,30 45,12 80,30 45,48", true)}<polyline points="86,58 99,73 120,15" fill="none" style="stroke:${ink};stroke-width:13;stroke-linejoin:miter;stroke-miterlimit:6"/></g>`;
+    const check2 = "70,55.7 88,73.7 118,30.7";
+    const band = "66.464,52.164 88,73.7 118,30.7";
+    return `<g transform="translate(${MARK_SHIFT} ${MARK_LIFT})">${layer("10,70 45,52 80,70 45,88")}${layer("10,50 45,32 80,50 45,68", true)}${layer("10,30 45,12 80,30 45,48", true)}<polyline points="${band}" fill="none" style="stroke:${paper};stroke-width:28;stroke-linejoin:miter;stroke-miterlimit:6"/><polyline points="${check2}" fill="none" style="stroke:${ink};stroke-width:18;stroke-linejoin:miter;stroke-miterlimit:6"/></g>`;
   }
   function markSVG({ height, ink = "currentColor", paper = "var(--mark-paper)", className = "" } = {}) {
     const width = Math.round(height * MARK_INK[2] / MARK_INK[3] * 10) / 10;
@@ -16871,7 +16926,7 @@ ${xref}
   setMediaRemover((keys) => keys.forEach((k) => remove2(k).catch(() => {
   })));
   cleanUpDeleted();
-  if (available2()) {
+  if (available3()) {
     orphans(S.meetings.map((m) => m.recording?.key).filter(Boolean)).then((rows) => rows.forEach((row2) => {
       const m = meetingById(row2.meetingId);
       if (m && m.status === "active" && !m.recording && row2.sizeBytes > 0 && row2.durationMs > 0) {

@@ -69,7 +69,7 @@ for (const [f, size] of [['icons/apple-touch-icon.png', 180], ['icons/icon-192.p
   const r = Math.hypot(Math.max(box.x1 - size / 2, size / 2 - box.x0), Math.max(box.y1 - size / 2, size / 2 - box.y0));
   assert.ok(r < size * 0.4, `${f}: the mark is inside the maskable safe circle`);
 }
-assert.ok(read('icons/favicon.svg').includes(`rx="14" fill="${BRAND_RED}"`) && read('icons/favicon.svg').includes('<polyline points="86,58 99,73 120,15"'), 'the tab icon is the mark on red');
+assert.ok(read('icons/favicon.svg').includes(`rx="14" fill="${BRAND_RED}"`) && read('icons/favicon.svg').includes('<polyline points="70,55.7 88,73.7 118,30.7"'), 'the tab icon is the mark on red');
 
 /* ── the launch screen ── */
 {

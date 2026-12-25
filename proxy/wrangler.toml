@@ -69,9 +69,11 @@ SUMMARY_MODEL = "claude-sonnet-5-5"
 # Speech-to-text provider for Transcribe (PRD-meetings Q13: the benchmark in
 # benchmark/stt.mjs picks; 'assemblyai' needs the ASSEMBLYAI_API_KEY secret).
 STT_PROVIDER = "assemblyai"
-# Subscriber ids (Settings › Meetings & AI shows them) that get the tester
-# allowance (60 audio minutes + 10 summaries a day) without a purchase.
-TESTERS = "r6j0e59ndjn942d4,ywylzya5z5moe1qc"
+# TESTERS (subscriber ids that get the tester allowance, 60 audio minutes +
+# 10 summaries a day, without a purchase) is a Worker SECRET, set in the
+# Cloudflare dashboard, never here: this repository is public, and anyone who
+# read an id here could claim the tester plan with it (security review of
+# 1.7.0). scripts/check-origins.mjs and proxy.yml fail if it comes back.
 
 [observability]
 enabled = true

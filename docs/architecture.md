@@ -1968,7 +1968,7 @@ as referenced, so restoring the backup finds its audio.
   usage carries over (AC-08.2). Claiming someone else's id can only add
   their usage to one's own count.
 - `entitlement.resolve` checks `users.tester` for accounts and the
-  `TESTERS` variable for anonymous ids.
+  `TESTERS` Worker secret for anonymous ids (never in `wrangler.toml`).
 - Account deletion calls RevenueCat's subscriber delete with the Worker's
   existing secret key.
 
