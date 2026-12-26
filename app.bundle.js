@@ -126,6 +126,7 @@
   function setDefaultDateFormat(f) {
     if (isDateFormat(f)) DEFAULT_FORMAT = f;
   }
+  var getDefaultDateFormat = () => DEFAULT_FORMAT;
   var YMD_LANGS = /* @__PURE__ */ new Set(["sv", "lt", "hu", "zh", "ja", "ko", "eu", "mn"]);
   function defaultDateFormat(locale = globalThis.navigator?.language) {
     const l = String(locale || "").toLowerCase();
@@ -221,10 +222,10 @@
   }
   function summaryText(entries2) {
     const names = entries2.map((e) => e.title);
-    const shown = names.slice(0, 3).join(", ");
+    const shown2 = names.slice(0, 3).join(", ");
     return {
       title: `${entries2.length} reminders`,
-      body: names.length > 3 ? `${shown} and ${names.length - 3} more` : shown
+      body: names.length > 3 ? `${shown2} and ${names.length - 3} more` : shown2
     };
   }
   function pruneLedger(ledger, now2, maxAgeMs = 30 * 864e5) {
@@ -305,7 +306,7 @@
   function sanitize(html) {
     const src = String(html ?? "").replace(DROP_CONTENT, "");
     const out = [];
-    const open3 = [];
+    const open4 = [];
     let last2 = 0, atStart = true, boundary = false, cell = false;
     const flushBoundary = () => {
       if (boundary && !atStart) out.push("<br>");
@@ -323,9 +324,9 @@
       out.push(escText(text2));
     };
     const closeTo = (name) => {
-      const i = open3.lastIndexOf(name);
+      const i = open4.lastIndexOf(name);
       if (i === -1) return;
-      while (open3.length > i) out.push(`</${open3.pop()}>`);
+      while (open4.length > i) out.push(`</${open4.pop()}>`);
     };
     for (const m of src.matchAll(TOKEN)) {
       pushText(src.slice(last2, m.index));
@@ -350,14 +351,14 @@
       const mapped = INLINE_MAP[raw];
       if (!mapped || !ALLOWED_TAGS.includes(mapped)) continue;
       if (closing) closeTo(mapped);
-      else if (!open3.includes(mapped)) {
+      else if (!open4.includes(mapped)) {
         flushBoundary();
         out.push(`<${mapped}>`);
-        open3.push(mapped);
+        open4.push(mapped);
       }
     }
     pushText(src.slice(last2));
-    while (open3.length) out.push(`</${open3.pop()}>`);
+    while (open4.length) out.push(`</${open4.pop()}>`);
     return out.join("").replace(/^(?:\s|<br>)+/, "").replace(/(?:<br>|\s)+((?:<\/[bius]>)*)$/, "$1").replace(/(?:<br>){3,}/g, "<br><br>").replace(/<([bius])><\/\1>/g, "");
   }
   var fromPlain = (text2) => sanitize(escText(String(text2 ?? "")).replace(/\r?\n/g, "<br>"));
@@ -458,6 +459,7 @@
     ["priority-asc", "Priority · low first", "Low first"]
   ];
   var isManualSort = () => S.sort === "manual";
+  var AGENDA_SORTS = [["soonest", "Soonest first"], ["latest", "Latest first"]];
   var PRIORITY_COLORS = ["red", "amber", "green", "blue", "violet", "gray"];
   var defaultPriorities = () => [
     { id: "high", name: "High", color: "red" },
@@ -520,6 +522,8 @@
     recorderDenied: false,
     // the microphone permission was refused on the last attempt
     sortMenu: false,
+    detailFrom: null,
+    // 'all' when a card was opened from All open tasks, so Back returns there
     refocusAddsub: false,
     composer: { expanded: false, formatOpen: false, focus: null },
     // Notes composer; focus = field to refocus after a render
@@ -595,6 +599,7 @@
     if (!Array.isArray(state3.importLayouts)) state3.importLayouts = [];
     state3.notes ??= [];
     state3.notesSort ??= "created-desc";
+    if (!AGENDA_SORTS.some(([v]) => v === state3.agendaSort)) state3.agendaSort = "soonest";
     if (state3.sort === "due") state3.sort = "due-asc";
     else if (state3.sort === "priority") state3.sort = "priority-desc";
     else if (!TASK_SORTS.some(([v]) => v === state3.sort)) state3.sort = "manual";
@@ -893,6 +898,50 @@
       return a.order - b.order;
     });
     return ts;
+  }
+  function openAcrossBoards() {
+    const live = new Set(activeLists().map((l) => l.id));
+    return S.tasks.filter((t2) => t2.status === "active" && !t2.done && live.has(t2.listId));
+  }
+  function agendaGroups({ today = daysFrom(0), sort = S.agendaSort } = {}) {
+    const boardAt = new Map(activeLists().map((l, i) => [l.id, i]));
+    const n = S.priorities.length;
+    const rank = (t2) => {
+      const i = S.priorities.findIndex((x) => x.id === t2.priority);
+      return i === -1 ? n : i;
+    };
+    const inDay = (a, b) => {
+      const ta = a.dueTime || "24:00", tb = b.dueTime || "24:00";
+      return ta.localeCompare(tb) || rank(a) - rank(b) || boardAt.get(a.listId) - boardAt.get(b.listId) || a.order - b.order;
+    };
+    const latest = sort === "latest";
+    const overdue = [], days = /* @__PURE__ */ new Map(), nodate = [];
+    for (const t2 of openAcrossBoards()) {
+      if (!t2.due) nodate.push(t2);
+      else if (t2.due < today) overdue.push(t2);
+      else {
+        if (!days.has(t2.due)) days.set(t2.due, []);
+        days.get(t2.due).push(t2);
+      }
+    }
+    if (!days.has(today)) days.set(today, []);
+    const dated = [...days.keys()].sort();
+    if (latest) dated.reverse();
+    overdue.sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : inDay(a, b)) * (latest ? -1 : 1));
+    nodate.sort((a, b) => rank(a) - rank(b) || boardAt.get(a.listId) - boardAt.get(b.listId) || a.order - b.order);
+    const dayGroups = dated.map((d) => ({ key: d === today ? "today" : d, date: d, tasks: days.get(d).sort(inDay) }));
+    const late = overdue.length ? [{ key: "overdue", date: null, tasks: overdue }] : [];
+    return [
+      ...latest ? [] : late,
+      ...dayGroups,
+      ...latest ? late : [],
+      ...nodate.length ? [{ key: "nodate", date: null, tasks: nodate }] : []
+    ];
+  }
+  function setAgendaSort(sort) {
+    if (!AGENDA_SORTS.some(([v]) => v === sort) || S.agendaSort === sort) return;
+    S.agendaSort = sort;
+    commit();
   }
   var touch = (t2) => {
     t2.updatedAt = Date.now();
@@ -2762,7 +2811,7 @@
   }
   var EDGE_PX = 24;
   var START_PX = 8;
-  function bindSwipe(root, dir, { canStart, start: start2, prepare = null, discard = null }) {
+  function bindSwipe(root, dir, { canStart, start: start2, prepare = null, discard = null, lazy = null }) {
     let s = null;
     const sideways = (target2) => {
       for (let n = target2; n && n !== root; n = n.parentElement) {
@@ -2790,10 +2839,13 @@
       const edge = dir > 0 ? t2.clientX <= EDGE_PX : t2.clientX >= window.innerWidth - EDGE_PX;
       const scroller = sideways(e.target);
       if (!canStart(e.target, t2.clientX, edge) || !edge && scroller) return;
-      const touch3 = s = { x: t2.clientX, y: t2.clientY, live: null, last: [t2.clientX, performance.now()], v: 0, scroller };
-      if (prepare) setTimeout(() => {
-        if (s === touch3 && !touch3.live) prepare();
-      }, 0);
+      const touch3 = s = { x: t2.clientX, y: t2.clientY, live: null, last: [t2.clientX, performance.now()], v: 0, scroller, built: false };
+      if (prepare && !lazy?.(e.target)) {
+        touch3.built = true;
+        setTimeout(() => {
+          if (s === touch3 && !touch3.live) prepare();
+        }, 0);
+      }
     }, { passive: true });
     const drop = () => {
       if (s && !s.live) discard?.();
@@ -2819,6 +2871,10 @@
         if (dx < -10) {
           drop();
           return;
+        }
+        if (!s.built && prepare && dx > 1 && dx >= Math.abs(dy)) {
+          s.built = true;
+          prepare();
         }
         if (dx < (s.scroller ? 1 : START_PX) || dx <= Math.abs(dy)) return;
         s.live = start2();
@@ -4255,7 +4311,7 @@
     }
     return out;
   }
-  function scan(xml2, { open: open3, close, text: text2 }) {
+  function scan(xml2, { open: open4, close, text: text2 }) {
     const n = xml2.length;
     let i = 0;
     while (i < n) {
@@ -4313,7 +4369,7 @@
       while (sp < tag.length && !space(tag[sp])) sp++;
       const name = tag.slice(0, sp);
       if (!name) throw new Error("a tag with no name");
-      if (open3) open3(name, tag.slice(sp), self);
+      if (open4) open4(name, tag.slice(sp), self);
       if (self && close) close(name);
     }
   }
@@ -11755,6 +11811,7 @@ ${xref}
   function openDetail(id) {
     if (!taskById(id)) return;
     UI.detailId = id;
+    UI.detailFrom = null;
     UI.screen = "detail";
     rerender();
   }
@@ -12232,11 +12289,11 @@ ${xref}
   }
   var datesLine = (n) => `Created ${fmtDateOrRelative(n.createdAt, S.dateFormat)} · Edited ${fmtDateOrRelative(n.updatedAt, S.dateFormat)}`;
   var view = (n) => ({ ...n, checklist: n.checklist ? sortedChecklist(n.checklist) : null });
-  function authoringOrder(prev, shown) {
-    const kept = (prev || []).filter((c) => shown.some((s) => s.id === c.id));
-    shown.forEach((s, k) => {
+  function authoringOrder(prev, shown2) {
+    const kept = (prev || []).filter((c) => shown2.some((s) => s.id === c.id));
+    shown2.forEach((s, k) => {
       if (kept.some((c) => c.id === s.id)) return;
-      const before = k > 0 ? kept.findIndex((c) => c.id === shown[k - 1].id) : -1;
+      const before = k > 0 ? kept.findIndex((c) => c.id === shown2[k - 1].id) : -1;
       kept.splice(before + 1, 0, s);
     });
     return kept;
@@ -13420,7 +13477,7 @@ ${xref}
   }
   function actionsHTML(m) {
     if (!m.minutes) return "";
-    const shown = m.actions.filter((a) => a.status !== "dismissed");
+    const shown2 = m.actions.filter((a) => a.status !== "dismissed");
     const { proposed, added } = actionCounts(m);
     const head = proposed + added ? `${proposed + added} action${proposed + added === 1 ? "" : "s"}${added ? ` · ${added} added` : ""}` : "No actions found";
     return `
@@ -13429,7 +13486,7 @@ ${xref}
       <span class="section-title">Actions</span>
       <span class="hint">${head}</span>
     </div>
-    ${shown.length ? `<div class="card list-card acards" role="list">${shown.map(cardHTML2).join("")}</div>
+    ${shown2.length ? `<div class="card list-card acards" role="list">${shown2.map(cardHTML2).join("")}</div>
          <span class="hint acards-hint">Swipe right to add to a board · swipe left to delete</span>` : '<p class="empty">No actions found.</p>'}
   </section>`;
   }
@@ -15904,7 +15961,7 @@ ${xref}
     app.querySelector("[data-from-meeting]")?.addEventListener("click", (e) => openMeeting(e.currentTarget.dataset.fromMeeting));
     app.querySelector("[data-back]").addEventListener("click", () => {
       flushDescription?.();
-      UI.screen = "list";
+      UI.screen = UI.detailFrom === "all" ? "all" : "list";
       rerender();
     });
     app.querySelector(".detail-title-row .check").addEventListener("change", () => completeTask(t2.id, app.querySelector(".detail-title-row")));
@@ -16247,6 +16304,163 @@ ${xref}
     });
   }
 
+  // src/ui/agenda.js
+  var TITLE = "All open tasks";
+  var PAGE2 = 200;
+  var shown = PAGE2;
+  function openAgenda() {
+    UI.screen = "all";
+    UI.sortMenu = false;
+    shown = PAGE2;
+    commit();
+  }
+  var parse4 = (iso2) => /* @__PURE__ */ new Date(`${iso2}T00:00:00`);
+  function shortDate(iso2, withYear) {
+    const d = parse4(iso2);
+    const wd = d.toLocaleDateString("en-US", { weekday: "short" });
+    const mon = d.toLocaleDateString("en-US", { month: "short" });
+    const day = d.getDate(), y = withYear ? ` ${d.getFullYear()}` : "";
+    return getDefaultDateFormat() === "dmy" ? `${wd} ${day} ${mon}${y}` : `${wd} ${mon} ${day}${y}`;
+  }
+  function headLabel(g, today, withYear) {
+    if (g.key === "overdue") return "Overdue";
+    if (g.key === "nodate") return "No date";
+    const date3 = shortDate(g.date, withYear);
+    if (g.key === "today") return `Today · ${date3}`;
+    if (g.date === daysFrom(1)) return `Tomorrow · ${date3}`;
+    return date3;
+  }
+  function metaHTML(t2, g, withYear) {
+    const list3 = listById(t2.listId);
+    const bits = [`<span class="ag-board">${icon("board", 12)}${esc(list3?.name || "")}</span>`];
+    if (g.key === "overdue") bits.push(`<span class="ag-when ag-late">${esc(shortDate(t2.due, withYear))}${t2.dueTime ? ` ${esc(t2.dueTime)}` : ""}</span>`);
+    else if (t2.dueTime) bits.push(`<span class="ag-when ${g.key === "today" && isOverdue(t2.due, t2.dueTime) ? "ag-late" : ""}">${esc(t2.dueTime)}</span>`);
+    if (t2.recur !== "none") bits.push(`<span class="ag-when" aria-label="Repeats ${esc(t2.recur)}">${icon("repeat", 11)}</span>`);
+    bits.push(priorityTagHTML(t2));
+    t2.tags.forEach((tag) => bits.push(`<span class="tag">#${esc(tag)}</span>`));
+    bits.push(descMarkHTML(t2));
+    return `<div class="t-meta">${bits.join("")}</div>`;
+  }
+  var rowHTML = (t2, g, withYear) => `
+  <div class="row trow ag-row" data-agenda-id="${t2.id}" role="button" tabindex="0" aria-label="${esc(t2.title)}, ${esc(listById(t2.listId)?.name || "")}">
+    <input type="checkbox" class="check" data-agenda-check="${t2.id}" aria-label="${esc(checkLabel(t2))}">
+    <div class="t-main">
+      <span class="t-title">${esc(t2.title)}</span>
+      ${metaHTML(t2, g, withYear)}
+    </div>
+  </div>`;
+  function listHTML() {
+    const today = daysFrom(0);
+    const groups = agendaGroups({ today });
+    const years = new Set(groups.flatMap((g) => g.tasks.map((t2) => t2.due?.slice(0, 4)).filter(Boolean)).concat(groups.filter((g) => g.date).map((g) => g.date.slice(0, 4))));
+    const withYear = years.size > 1;
+    let left = shown, hidden = 0;
+    const parts = groups.map((g) => {
+      const take = g.tasks.slice(0, Math.max(0, left));
+      left -= take.length;
+      hidden += g.tasks.length - take.length;
+      if (!take.length && g.key !== "today") return "";
+      return `
+    <section class="ag-group" aria-label="${esc(headLabel(g, today, withYear))}, ${g.tasks.length} open">
+      <h2 class="ag-head ${g.key === "overdue" ? "ag-head-late" : ""}"><span>${esc(headLabel(g, today, withYear))}</span><span class="ag-n num">${g.tasks.length}</span></h2>
+      ${take.length ? `<div class="card list-card">${take.map((t2) => rowHTML(t2, g, withYear)).join("")}</div>` : '<p class="ag-empty">Nothing due today</p>'}
+    </section>`;
+    }).join("");
+    return parts + (hidden ? `<button type="button" class="showmore" data-agenda-more>Show ${Math.min(hidden, PAGE2)} more<span class="hint"> · ${hidden} not shown</span></button>` : "");
+  }
+  function sortHTML() {
+    const label = AGENDA_SORTS.find(([v]) => v === S.agendaSort)?.[1] || "Sort";
+    return `
+    <span class="sortwrap">
+      <button class="sortbtn on" data-agenda-sortbtn aria-haspopup="menu" aria-expanded="${!!UI.sortMenu}">${icon("sort")}${esc(label)}</button>
+      ${UI.sortMenu ? `
+      <div class="sortmenu" role="menu">
+        ${AGENDA_SORTS.map(([v, l]) => `<button role="menuitemradio" aria-checked="${S.agendaSort === v}" data-agenda-sort="${v}" class="${S.agendaSort === v ? "active" : ""}">${l}</button>`).join("")}
+      </div>` : ""}
+    </span>`;
+  }
+  function agendaHTML() {
+    return `
+  <div class="screen">
+    <header class="page-head">
+      <div class="page-title-row">
+        ${pageTitleHTML(TITLE)}
+        <span class="head-right"><span class="kicker">${openAcrossBoards().length} open</span></span>
+      </div>
+      <div class="viewbar"><span></span>${sortHTML()}</div>
+    </header>
+    <div class="scroll-area ag-list">${listHTML()}</div>
+  </div>`;
+  }
+  function agendaMainHTML() {
+    return `
+    <header class="main-head">
+      <h1 class="page-title-text">${TITLE}</h1>
+      <span class="kicker">${openAcrossBoards().length} open</span>
+      <span class="main-head-gap"></span>
+      ${sortHTML()}
+    </header>
+    <div class="ag-list ag-list-wide">${listHTML()}</div>`;
+  }
+  function complete(id, row2) {
+    const t2 = taskById(id);
+    if (!t2) return;
+    if (t2.recur !== "none" && t2.due) {
+      completeTask(id, row2);
+      return;
+    }
+    row2?.classList.add("done");
+    setTimeout(() => {
+      toggleDone(id);
+      toast(`Done: “${t2.title}”`, { action: { label: "Undo", onClick: () => {
+        if (taskById(id)?.done) toggleDone(id);
+      } } });
+    }, 250);
+  }
+  function open3(id) {
+    if (!taskById(id)) return;
+    UI.detailId = id;
+    UI.detailFrom = "all";
+    UI.screen = "detail";
+    UI.sortMenu = false;
+    rerender();
+  }
+  function bindAgenda() {
+    if (!isDesktop.matches) {
+      bindPageTitle();
+      bindScrollShadow();
+    }
+    app.querySelector("[data-agenda-sortbtn]")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      UI.sortMenu = !UI.sortMenu;
+      rerender();
+    });
+    app.querySelectorAll("[data-agenda-sort]").forEach((b) => b.addEventListener("click", (e) => {
+      e.stopPropagation();
+      UI.sortMenu = false;
+      setAgendaSort(b.dataset.agendaSort);
+      rerender();
+    }));
+    app.querySelector("[data-agenda-more]")?.addEventListener("click", () => {
+      shown += PAGE2;
+      rerender();
+    });
+    app.querySelectorAll("[data-agenda-check]").forEach((c) => {
+      c.addEventListener("click", (e) => e.stopPropagation());
+      c.addEventListener("pointerdown", (e) => e.stopPropagation());
+      c.addEventListener("change", () => complete(c.dataset.agendaCheck, c.closest(".ag-row")));
+    });
+    app.querySelectorAll("[data-agenda-id]").forEach((row2) => {
+      row2.addEventListener("click", () => open3(row2.dataset.agendaId));
+      row2.addEventListener("keydown", (e) => {
+        if (e.target === row2 && (e.key === "Enter" || e.key === " ")) {
+          e.preventDefault();
+          open3(row2.dataset.agendaId);
+        }
+      });
+    });
+  }
+
   // src/ui/shell.js
   function accountLine() {
     const a = current();
@@ -16400,6 +16614,7 @@ ${xref}
     pressable(app.querySelector("[data-open-settings]"), () => openSettings());
     pressable(app.querySelector("[data-open-notes]"), () => openNotes());
     pressable(app.querySelector("[data-open-meetings]"), () => openMeetings());
+    pressable(app.querySelector("[data-open-agenda]"), () => openAgenda());
   }
   function listsMenuHTML() {
     return `
@@ -16413,6 +16628,11 @@ ${xref}
       ${invitesHTML()}
       <h2 class="menu-title">Boards</h2>
       <div class="card list-card">
+        <div class="lrow" data-open-agenda role="button" tabindex="0" aria-label="All open tasks, ${openAcrossBoards().length} open">
+          <span class="lrow-icon">${icon("tasks", 18)}</span>
+          <span class="lname">All open tasks</span>
+          <span class="lcount num">${openAcrossBoards().length}</span>
+        </div>
         ${activeLists().map((l) => `
         <div class="lrow ${l.id === S.currentList ? "current" : ""}" data-id="${l.id}" role="button" tabindex="0" aria-label="${esc(l.name)}, ${openCount(l.id)} open" aria-keyshortcuts="Enter Alt+ArrowUp Alt+ArrowDown Delete">
           <span class="lrow-icon">${icon("board", 18)}</span>
@@ -16533,8 +16753,8 @@ ${xref}
   }
   function desktopHTML() {
     const list3 = listById(S.currentList);
-    if (!["detail", "folders", "settings", "notes", "note", "meetings", "meeting"].includes(UI.screen)) boardKey();
-    const main = UI.screen === "detail" ? detailHTML() : UI.screen === "folders" ? foldersHTML() : UI.screen === "settings" ? settingsHTML() : UI.screen === "notes" ? notesHTML() : UI.screen === "note" ? noteDetailHTML() : UI.screen === "meetings" ? meetingsHTML() : UI.screen === "meeting" ? meetingHTML() : `
+    if (!["detail", "folders", "settings", "notes", "note", "meetings", "meeting", "all"].includes(UI.screen)) boardKey();
+    const main = UI.screen === "detail" ? detailHTML() : UI.screen === "folders" ? foldersHTML() : UI.screen === "settings" ? settingsHTML() : UI.screen === "notes" ? notesHTML() : UI.screen === "note" ? noteDetailHTML() : UI.screen === "meetings" ? meetingsHTML() : UI.screen === "meeting" ? meetingHTML() : UI.screen === "all" ? agendaMainHTML() : `
     <header class="main-head">
       <h1 class="page-title-text">${esc(list3.name)}</h1>
       ${sharedChipHTML(list3)}
@@ -16546,13 +16766,19 @@ ${xref}
     const inFolders = UI.screen === "folders" || UI.screen === "detail" && taskById(UI.detailId)?.status !== "active" || UI.screen === "note" && noteById(UI.detailId)?.status !== "active" || UI.screen === "meeting" && meetingById(UI.detailId)?.status !== "active";
     const onNotes = UI.screen === "notes" || UI.screen === "note" && !inFolders;
     const onMeetings = UI.screen === "meetings" || UI.screen === "meeting" && !inFolders;
-    const onBoard = !inFolders && !onNotes && !onMeetings && UI.screen !== "settings";
+    const onAgenda = UI.screen === "all" || UI.screen === "detail" && !inFolders && UI.detailFrom === "all";
+    const onBoard = !inFolders && !onNotes && !onMeetings && !onAgenda && UI.screen !== "settings";
     return `
   <div class="shell">
     <aside class="sidebar">
       <div class="brand">${markSVG({ height: 12, className: "brand-mark" })}<div class="brand-name">STACK'D</div></div>
       ${invitations().length ? `<div class="side-invites">${invitesHTML()}</div>` : ""}
       <span class="section-title side-label">Boards</span>
+      <div class="side-item side-notes ${onAgenda ? "active" : ""}" data-open-agenda role="button" tabindex="0" aria-label="All open tasks, ${openAcrossBoards().length} open">
+        ${icon("tasks", 16)}
+        <span class="name">All open tasks</span>
+        <span class="count num">${openAcrossBoards().length}</span>
+      </div>
       ${activeLists().map((l) => `
       <div class="side-item ${onBoard && l.id === S.currentList ? "active" : ""}" data-id="${l.id}" role="button" tabindex="0" aria-label="${esc(l.name)}, ${openCount(l.id)} open" aria-keyshortcuts="Enter Alt+ArrowUp Alt+ArrowDown Delete">
         <span class="name">${esc(l.name)}</span>
@@ -16621,6 +16847,10 @@ ${xref}
     }
     if (UI.screen === "meeting") {
       bindMeeting();
+      return;
+    }
+    if (UI.screen === "all") {
+      bindAgenda();
       return;
     }
     bindViewbar();
@@ -16777,7 +17007,7 @@ ${xref}
     if (!shownKey || was.key !== shownKey) return;
     putScroll(app, was);
   }
-  var TOP_LEVEL = ["list", "notes", "meetings", "folders", "settings"];
+  var TOP_LEVEL = ["list", "all", "notes", "meetings", "folders", "settings"];
   var shownScreen = null;
   var cameFrom = null;
   function render() {
@@ -16791,7 +17021,7 @@ ${xref}
     if (shownScreen === "lists" && TOP_LEVEL.includes(from)) cameFrom = { screen: from, key: was.key, scroll: was };
   }
   function screenHTML() {
-    return UI.screen === "lists" ? listsMenuHTML() : UI.screen === "detail" ? detailHTML() : UI.screen === "folders" ? foldersHTML() : UI.screen === "settings" ? settingsHTML() : UI.screen === "notes" ? notesHTML() : UI.screen === "note" ? noteDetailHTML() : UI.screen === "meeting" ? meetingHTML() : UI.screen === "meetings" ? meetingsHTML() : mobileListHTML();
+    return UI.screen === "lists" ? listsMenuHTML() : UI.screen === "detail" ? detailHTML() : UI.screen === "folders" ? foldersHTML() : UI.screen === "settings" ? settingsHTML() : UI.screen === "notes" ? notesHTML() : UI.screen === "note" ? noteDetailHTML() : UI.screen === "meeting" ? meetingHTML() : UI.screen === "meetings" ? meetingsHTML() : UI.screen === "all" ? agendaHTML() : mobileListHTML();
   }
   var withNav = () => !["detail", "note", "meeting"].includes(UI.screen) && !(UI.screen === "notes" && UI.composer.expanded) && !(UI.screen === "settings" && (UI.settingsPage === "import" || UI.settingsPage === "export"));
   function draw2() {
@@ -16839,6 +17069,7 @@ ${xref}
       else if (UI.screen === "note") bindNoteDetail();
       else if (UI.screen === "meetings") bindMeetings();
       else if (UI.screen === "meeting") bindMeeting();
+      else if (UI.screen === "all") bindAgenda();
       else bindMobileList();
       if (nav) bindMobileNav();
     }
@@ -16960,6 +17191,7 @@ ${xref}
     if (!t2) return;
     if (t2.status === "active") S.currentList = t2.listId;
     UI.detailId = id;
+    UI.detailFrom = null;
     UI.screen = "detail";
     commit();
   }
@@ -17004,7 +17236,7 @@ ${xref}
   }
   function buildBackPeek() {
     const t2 = taskById(UI.detailId);
-    const to = t2 && t2.status !== "active" ? "folders" : "list";
+    const to = t2 && t2.status !== "active" ? "folders" : UI.detailFrom === "all" ? "all" : "list";
     const under = peekLayer(asScreen(to, screenHTML), "peek peek-under");
     const nav = peekLayer(asScreen(to, mobileNavHTML), "peek-nav");
     const shade = peekLayer("", "peek-shade");
@@ -17049,12 +17281,12 @@ ${xref}
         layer.style.transform = at(p);
         dim.style.opacity = String(p);
       },
-      settle: (open3) => {
-        if (open3) app.querySelectorAll(".bottom-nav [data-nav]").forEach((b) => b.classList.toggle("active", b.dataset.nav === "lists"));
+      settle: (open4) => {
+        if (open4) app.querySelectorAll(".bottom-nav [data-nav]").forEach((b) => b.classList.toggle("active", b.dataset.nav === "lists"));
         dim.style.transition = "opacity 220ms ease";
-        dim.style.opacity = open3 ? "1" : "0";
-        slideTo(layer, at(open3 ? 1 : 0), () => {
-          if (open3) {
+        dim.style.opacity = open4 ? "1" : "0";
+        slideTo(layer, at(open4 ? 1 : 0), () => {
+          if (open4) {
             UI.menuSlide = false;
             UI.screen = "lists";
             rerender();
@@ -17078,15 +17310,15 @@ ${xref}
         under.style.transform = behind(p);
         shade.style.opacity = String(1 - p);
       },
-      settle: (open3) => {
+      settle: (open4) => {
         under.style.transition = "transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1)";
-        under.style.transform = behind(open3 ? 1 : 0);
+        under.style.transform = behind(open4 ? 1 : 0);
         shade.style.transition = "opacity 220ms ease";
-        shade.style.opacity = open3 ? "0" : "1";
-        slideTo(app, at(open3 ? 1 : 0), () => {
+        shade.style.opacity = open4 ? "0" : "1";
+        slideTo(app, at(open4 ? 1 : 0), () => {
           app.style.transform = "";
           app.classList.remove("is-peeking");
-          if (open3) {
+          if (open4) {
             if (to === "folders") UI.detailId = null;
             UI.screen = to;
             rerender();
@@ -17110,13 +17342,13 @@ ${xref}
         if (m) m.style.transform = at(p);
         dim.style.opacity = String(1 - p);
       },
-      settle: (open3) => {
-        if (open3) app.querySelectorAll(".bottom-nav [data-nav]").forEach((b) => b.classList.toggle("active", b.dataset.nav === to));
+      settle: (open4) => {
+        if (open4) app.querySelectorAll(".bottom-nav [data-nav]").forEach((b) => b.classList.toggle("active", b.dataset.nav === to));
         dim.style.transition = "opacity 220ms ease";
-        dim.style.opacity = open3 ? "0" : "1";
+        dim.style.opacity = open4 ? "0" : "1";
         const done3 = () => {
           app.classList.remove("is-leaving");
-          if (open3 && UI.screen === "lists") {
+          if (open4 && UI.screen === "lists") {
             UI.screen = to;
             rerender();
             if (sameAsLeft()) putScroll(app, cameFrom.scroll);
@@ -17127,7 +17359,7 @@ ${xref}
           endPeek(peek);
         };
         const m = menu();
-        if (m) slideTo(m, at(open3 ? 1 : 0), done3);
+        if (m) slideTo(m, at(open4 ? 1 : 0), done3);
         else done3();
       }
     };
@@ -17140,6 +17372,8 @@ ${xref}
     },
     prepare: preparePeek,
     discard: dropWaiting,
+    lazy: (target2) => !!target2.closest(".lrow[data-id]"),
+    // a board row is held more often than swiped from
     start: () => UI.screen === "lists" && cameFrom ? peekReturn() : null
   });
   bindSwipeRight(app, {

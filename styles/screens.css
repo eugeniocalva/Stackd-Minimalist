@@ -203,7 +203,7 @@
    - what fades (.peek-dim, .peek-shade) is a layer of its own, so a frame
      changes its opacity and repaints nothing.
    The menu and its dim sit under the bottom bar, which stays in place. */
-.peek-waiting { visibility: hidden; }
+.peek-waiting { visibility: hidden; will-change: auto !important; }   /* no layer of its own while it waits (owner's review of build 26: the iPhone redrew all text) */
 .peek .page-head, #app.is-peeking .page-head { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--bg-base); }
 .peek-over { z-index: calc(var(--z-nav) - 1); box-shadow: 6px 0 24px rgb(0 0 0 / 0.14); }
 .peek-dim, .peek-shade { position: fixed; inset: 0; pointer-events: none; will-change: opacity; }
@@ -738,3 +738,22 @@ button.tseg-time:hover, button.tseg-time:focus-visible { color: var(--color-acce
 .v-preview .tag { margin-top: 8px; }
 .v-row .ba { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .v-row .ba .old { color: var(--text-tertiary); font-weight: 600; text-decoration: line-through; }
+
+/* ── All open tasks (PRD 1.7.0 part G, decision 118: day groups as in
+   Stack'd Finance's transaction list) ────────────────────────────────── */
+.ag-group { margin-bottom: var(--space-2); }
+.ag-head {
+  display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3);
+  margin: var(--space-5) var(--space-1) var(--space-2);
+  font-family: var(--font-family-body); font-size: var(--text-sm); font-weight: 700; letter-spacing: 0; color: var(--text-secondary);
+}
+.ag-group:first-child .ag-head { margin-top: var(--space-2); }
+.ag-head-late { color: var(--color-danger-text); }
+.ag-n { font-size: var(--text-xs); font-weight: 600; }
+.ag-empty { margin: 0 var(--space-1); padding: var(--space-3) 0; font-size: var(--text-sm); color: var(--text-tertiary); }
+.ag-row .t-meta .ag-board { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-xs); font-weight: 600; color: var(--text-secondary); }
+.ag-row .t-meta .ag-board svg { width: 12px; height: 12px; }
+.ag-row .t-meta .ag-when { display: inline-flex; align-items: center; gap: 3px; font-size: var(--text-xs); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.ag-row .t-meta .ag-late { color: var(--color-danger-text); font-weight: 600; }
+.ag-list-wide { max-width: 760px; }
+.main-head-gap { flex: 1; }

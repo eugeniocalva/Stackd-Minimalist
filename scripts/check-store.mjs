@@ -757,4 +757,42 @@ assert.equal(S.meetings.length, 0);
   S.meetings = meetings; Object.assign(S.plan, keep); store.commit();
 }
 
+// All open tasks (PRD 1.7.0 part G, decisions 117 to 125)
+{
+  const keep = { tasks: S.tasks, lists: S.lists, sort: S.agendaSort };
+  const d = (n) => daysFrom(n);
+  S.tasks = []; S.lists = [];
+  const a = store.addList('Alpha').id, b = store.addList('Beta').id, gone = store.addList('Gone').id;
+  const shared = store.addList('Shared', { share: { spaceId: 's_test', role: 'member' } }).id;
+  const add = (listId, title, due = null, extra = {}) => store.addTask({ listId, title, due, priority: 'none', tags: [], ...extra });
+  add(a, 'late old', d(-3)); add(b, 'late new', d(-1));
+  add(a, 'today untimed', d(0)); add(b, 'today 09:00', d(0), { dueTime: '09:00' }); add(a, 'today 17:30', d(0), { dueTime: '17:30' });
+  add(a, 'today high', d(0), { priority: 'high' });
+  add(b, 'next week', d(7)); add(a, 'tomorrow', d(1)); add(shared, 'shared tomorrow', d(1));
+  add(a, 'no date low', null, { priority: 'low' }); add(b, 'no date high', null, { priority: 'high' });
+  add(gone, 'on an archived board', d(0));
+  add(a, 'already done', d(0)); store.toggleDone(S.tasks.find((t) => t.title === 'already done').id);
+  store.archiveList(gone);
+  const titles = (gs) => gs.map((g) => `${g.key}: ${g.tasks.map((t) => t.title).join(', ')}`);
+  const soon = store.agendaGroups({ today: d(0), sort: 'soonest' });
+  assert.deepEqual(titles(soon), [
+    'overdue: late old, late new',
+    'today: today 09:00, today 17:30, today high, today untimed',
+    `${d(1)}: tomorrow, shared tomorrow`,
+    `${d(7)}: next week`,
+    'nodate: no date high, no date low',
+  ], 'Overdue, Today, the days, No date; inside a day timed first, then priority, then board order');
+  const late = store.agendaGroups({ today: d(0), sort: 'latest' });
+  assert.deepEqual(late.map((g) => g.key), [d(7), d(1), 'today', 'overdue', 'nodate'], 'latest first: the furthest day first, Overdue after Today, No date last');
+  assert.deepEqual(late.find((g) => g.key === 'overdue').tasks.map((t) => t.title), ['late new', 'late old']);
+  assert.ok(!soon.flatMap((g) => g.tasks).some((t) => t.title === 'already done' || t.title === 'on an archived board'), 'done cards and archived boards are left out');
+  assert.equal(store.openAcrossBoards().length, 11);
+  S.tasks = S.tasks.filter((t) => t.due !== d(0));
+  const empty = store.agendaGroups({ today: d(0) });
+  assert.deepEqual(empty.find((g) => g.key === 'today')?.tasks, [], 'Today shows even with nothing due');
+  store.setAgendaSort('latest'); assert.equal(S.agendaSort, 'latest'); assert.equal(stored().agendaSort, 'latest', 'the order is kept');
+  store.setAgendaSort('sideways'); assert.equal(S.agendaSort, 'latest', 'an unknown order is ignored');
+  Object.assign(S, { tasks: keep.tasks, lists: keep.lists, agendaSort: keep.sort }); store.commit();
+}
+
 console.log('check-store: all assertions passed');

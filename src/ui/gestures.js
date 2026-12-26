@@ -217,10 +217,15 @@ function swallowNextClick() {
     - The swipe is claimed after START_PX, under the 10 pt at which iOS
       starts to scroll the page. From then on the page cannot scroll under
       the swipe. If the page got there first (the event can no longer be
-      cancelled), there is no swipe: the two never run together. */
+      cancelled), there is no swipe: the two never run together.
+    - lazy(target) true: a touch there is more often a hold than a swipe (a
+      board row in the menu), so nothing is built when it lands, only once
+      the finger moves sideways. Building the page under the menu on every
+      hold made the iPhone redraw all its text while the row was lifted
+      (owner's review of build 26). */
 export const EDGE_PX = 24;
 const START_PX = 8;
-function bindSwipe(root, dir, { canStart, start, prepare = null, discard = null }) {
+function bindSwipe(root, dir, { canStart, start, prepare = null, discard = null, lazy = null }) {
   let s = null;
   /* the sideways scroller a touch starts in (a chip row, the lanes), or null */
   const sideways = (target) => {
@@ -242,8 +247,8 @@ function bindSwipe(root, dir, { canStart, start, prepare = null, discard = null 
     const edge = dir > 0 ? t.clientX <= EDGE_PX : t.clientX >= window.innerWidth - EDGE_PX;
     const scroller = sideways(e.target);
     if (!canStart(e.target, t.clientX, edge) || (!edge && scroller)) return;
-    const touch = s = { x: t.clientX, y: t.clientY, live: null, last: [t.clientX, performance.now()], v: 0, scroller };
-    if (prepare) setTimeout(() => { if (s === touch && !touch.live) prepare(); }, 0);
+    const touch = s = { x: t.clientX, y: t.clientY, live: null, last: [t.clientX, performance.now()], v: 0, scroller, built: false };
+    if (prepare && !lazy?.(e.target)) { touch.built = true; setTimeout(() => { if (s === touch && !touch.live) prepare(); }, 0); }
   }, { passive: true });
   const drop = () => { if (s && !s.live) discard?.(); s = null; };
   root.addEventListener('touchmove', (e) => {
@@ -255,6 +260,7 @@ function bindSwipe(root, dir, { canStart, start, prepare = null, discard = null 
       if (!e.cancelable) { drop(); return; }                                      // the page is already scrolling
       if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { drop(); return; }   // a vertical scroll
       if (dx < -10) { drop(); return; }                                           // the other way
+      if (!s.built && prepare && dx > 1 && dx >= Math.abs(dy)) { s.built = true; prepare(); }   // lazy: sideways at last
       /* from the edge, inside a scroller: claimed on the first move to the
          right, before the scroller can take it */
       if (dx < (s.scroller ? 1 : START_PX) || dx <= Math.abs(dy)) return;

@@ -4,7 +4,7 @@ Status: **in progress, 2026-11-29.** Phases 1 to 7 are done and
 agreed; phase 8 (the release) is under way, with the accounts setup on hold
 at the owner's request. On 2026-11-29 the owner added part E, Add by voice
 (§14): a draft, nothing built, phases 9 to 12, done before phase 8 ends.
-One hundred and sixteen decisions taken by the owner (§02). On 2026-12-23 the owner
+One hundred and twenty-six decisions taken by the owner (§02). On 2026-12-23 the owner
 added part F, a new logo and a Finance-style opening (§15). The decisions
 still to take are listed by phase in §11 and are
 asked when their phase starts; each answer is recorded in §02. Branch:
@@ -148,6 +148,16 @@ the exported files) are done by the owner on one TestFlight build at the end.
 | 114 | Asking first | **Yes**: "Get a new subscriber id?", Cancel and New id. New ids, and those of new installs, come from the secure random source |
 | 115 | The check in the logo (owner's review of build 25: too thin and tall) | **A classic 2 : 1 check**, 18 thick, short arm at 45°, long arm at 55°, square ends; chosen from proposals A to E as E |
 | 116 | The check and the layers | **Overlapping (G2)**: the check's start sinks into the middle layer and its short arm crosses the lower one, with a 5-wide gap all round it like the gaps between the layers; the gap's corner sits in the gap between the middle and lower layers, so no small piece is left. The app icon (Light, Dark, Tinted), web icons, launch screen, web opening and the mark beside STACK'D all use it |
+| 117 | All open tasks: which date | **The due date**, as an agenda (Todoist's Upcoming, Microsoft To Do's Planned, Apple Reminders' Scheduled) |
+| 118 | Layout | **Day groups as in Stack'd Finance's transactions**: a small header per day with the number of cards, above its own card of rows (mock-up A) |
+| 119 | Overdue and undated cards | **"Overdue" first, "No date" last**; a card due today at a time already past shows its time in red |
+| 120 | Order | **Soonest first** (Overdue, Today, Tomorrow, later days); **Latest first** puts the furthest day first, then Today, then Overdue; No date stays last. Switched with a Sort button as on a board; kept on this device |
+| 121 | Name and place | **"All open tasks"**, the first row of Boards in the menu and in the sidebar, with the number of open cards |
+| 122 | Rows | **Title, then board, time (date in Overdue), repeat, priority, labels.** A tap opens the card and Back returns to the view; the circle completes it, with Undo (a repeating card moves to its next date, as everywhere) |
+| 123 | Day headers | **"Today · Fri 26 Dec", "Tomorrow · Sat 27 Dec", then "Mon 29 Dec"** (month first for month-first date settings); the year on every header when the list spans years, as in Finance |
+| 124 | Which cards | **Every open card on every board in Boards, shared ones too**; archived and deleted boards are left out |
+| 125 | An empty Today | **Always shown**, with "Nothing due today" |
+| 126 | Board rows glitching on hold (owner's review of build 26) | A touch on a board row in the menu no longer builds the page under the menu for the swipe back; that waits for a sideways move. Layers built ahead have no layer of their own while they wait. Holding a row lifted it while that full-screen copy was made and dropped, and the iPhone redrew all its text |
 
 ---
 

@@ -216,7 +216,7 @@ export function bindDetail() {
   bindScrollShadow();
   bindDescription(t);
   app.querySelector('[data-from-meeting]')?.addEventListener('click', (e) => openMeeting(e.currentTarget.dataset.fromMeeting));
-  app.querySelector('[data-back]').addEventListener('click', () => { flushDescription?.(); UI.screen = 'list'; rerender(); });
+  app.querySelector('[data-back]').addEventListener('click', () => { flushDescription?.(); UI.screen = UI.detailFrom === 'all' ? 'all' : 'list'; rerender(); });   // back to All open tasks when opened there
   app.querySelector('.detail-title-row .check').addEventListener('change', () => completeTask(t.id, app.querySelector('.detail-title-row')));
 
   /* ⋯ menu */

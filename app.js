@@ -22,6 +22,7 @@ import { settingsHTML, bindSettings } from './src/ui/settings.js';
 import { notesHTML, bindNotes } from './src/ui/notes.js';
 import { noteDetailHTML, bindNoteDetail, noteLeft } from './src/ui/notedetail.js';
 import { meetingsHTML, bindMeetings } from './src/ui/meetings.js';
+import { agendaHTML, bindAgenda } from './src/ui/agenda.js';
 import { meetingHTML, bindMeeting, meetingLeft } from './src/ui/meeting.js';
 import { resumeJobs, setPlanErrorHandler, setTranscribedHandler } from './src/ai.js';
 import { fmtBytes } from './src/media.js';
@@ -77,7 +78,7 @@ function keepScroll(was) {
    notes the page it replaces, with its scroll offsets. A swipe to the left
    on the menu puts that page back. Kept until the app is closed; a menu
    that opens cold has nowhere to go back to. */
-const TOP_LEVEL = ['list', 'notes', 'meetings', 'folders', 'settings'];
+const TOP_LEVEL = ['list', 'all', 'notes', 'meetings', 'folders', 'settings'];
 let shownScreen = null;  // the mobile screen on show, null on wide screens and before the app proper
 let cameFrom = null;     // { screen, key, scroll }
 
@@ -105,6 +106,7 @@ function screenHTML() {
     : UI.screen === 'note' ? noteDetailHTML()
     : UI.screen === 'meeting' ? meetingHTML()
     : UI.screen === 'meetings' ? meetingsHTML()
+    : UI.screen === 'all' ? agendaHTML()
     : mobileListHTML();
 }
 /* no nav on a detail, nor behind an open composer (its toolbar must stay above the keyboard) */
@@ -146,6 +148,7 @@ function draw() {
     else if (UI.screen === 'note') bindNoteDetail();
     else if (UI.screen === 'meetings') bindMeetings();
     else if (UI.screen === 'meeting') bindMeeting();
+    else if (UI.screen === 'all') bindAgenda();
     else bindMobileList();
     if (nav) bindMobileNav();
   }
@@ -264,7 +267,7 @@ function openTask(id) {
   const t = taskById(id);
   if (!t) return;
   if (t.status === 'active') S.currentList = t.listId;
-  UI.detailId = id;
+  UI.detailId = id; UI.detailFrom = null;
   UI.screen = 'detail';
   commit();
 }
@@ -319,7 +322,7 @@ function buildMenuPeek() {
    shaded, with its bottom bar already in place */
 function buildBackPeek() {
   const t = taskById(UI.detailId);
-  const to = t && t.status !== 'active' ? 'folders' : 'list';
+  const to = t && t.status !== 'active' ? 'folders' : UI.detailFrom === 'all' ? 'all' : 'list';
   const under = peekLayer(asScreen(to, screenHTML), 'peek peek-under');
   const nav = peekLayer(asScreen(to, mobileNavHTML), 'peek-nav');
   const shade = peekLayer('', 'peek-shade');
@@ -444,6 +447,7 @@ bindSwipeLeft(app, {
   },
   prepare: preparePeek,
   discard: dropWaiting,
+  lazy: (target) => !!target.closest('.lrow[data-id]'),   // a board row is held more often than swiped from
   start: () => (UI.screen === 'lists' && cameFrom ? peekReturn() : null),
 });
 bindSwipeRight(app, {

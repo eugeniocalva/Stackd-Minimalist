@@ -56,6 +56,8 @@ export const TASK_SORTS = [
   ['priority-desc', 'Priority · high first', 'High first'], ['priority-asc', 'Priority · low first', 'Low first'],
 ];
 export const isManualSort = () => S.sort === 'manual';
+/* All open tasks (decisions 117 to 125): the order of the days. [value, label] */
+export const AGENDA_SORTS = [['soonest', 'Soonest first'], ['latest', 'Latest first']];
 /* Priority levels are user-configurable (Settings): S.priorities, highest
    first. 'none' is implicit and always sorts last. */
 export const PRIORITY_COLORS = ['red', 'amber', 'green', 'blue', 'violet', 'gray'];
@@ -120,6 +122,7 @@ export const UI = {
   recorder: null,        // { meetingId } while a recording runs (ui/recorder.js owns the session)
   recorderDenied: false, // the microphone permission was refused on the last attempt
   sortMenu: false,
+  detailFrom: null,      // 'all' when a card was opened from All open tasks, so Back returns there
   refocusAddsub: false,
   composer: { expanded: false, formatOpen: false, focus: null },   // Notes composer; focus = field to refocus after a render
   query: '',             // search text of the current screen; cleared on screen / board change
@@ -187,6 +190,8 @@ function withSettings(state) {
   /* Notes (1.4.0): no migration, just defaults */
   state.notes ??= [];
   state.notesSort ??= 'created-desc';
+  /* 1.7.0: All open tasks opens soonest first; this device's own choice, not synced */
+  if (!AGENDA_SORTS.some(([v]) => v === state.agendaSort)) state.agendaSort = 'soonest';
   /* 1.4.2: task sorts carry a direction; the old field-only values map to their old order */
   if (state.sort === 'due') state.sort = 'due-asc';
   else if (state.sort === 'priority') state.sort = 'priority-desc';
@@ -499,6 +504,55 @@ export function sortedTasks(listId) {
     return a.order - b.order;
   });
   return ts;
+}
+
+/* — All open tasks (PRD 1.7.0 part G, decisions 117 to 125) —
+   Every open card on every board in Boards (shared ones too; archived and
+   deleted boards are left out), under the day it is due. Overdue cards are
+   one group, today always shows, cards with no due date come last. Soonest
+   first: Overdue, Today, Tomorrow, later days; latest first: the furthest
+   day first, down to Today, then Overdue. Inside a day, as a board sorted
+   by due date: timed cards by time, then the rest; then priority, high
+   first; then the boards' order; then the card's own order. */
+
+/** Open cards on live boards. */
+export function openAcrossBoards() {
+  const live = new Set(activeLists().map((l) => l.id));
+  return S.tasks.filter((t) => t.status === 'active' && !t.done && live.has(t.listId));
+}
+
+/** [{ key: 'overdue' | 'today' | 'YYYY-MM-DD' | 'nodate', date, tasks }] */
+export function agendaGroups({ today = daysFrom(0), sort = S.agendaSort } = {}) {
+  const boardAt = new Map(activeLists().map((l, i) => [l.id, i]));
+  const n = S.priorities.length;
+  const rank = (t) => { const i = S.priorities.findIndex((x) => x.id === t.priority); return i === -1 ? n : i; };
+  const inDay = (a, b) => {
+    const ta = a.dueTime || '24:00', tb = b.dueTime || '24:00';   // untimed after the timed ones that day
+    return ta.localeCompare(tb) || rank(a) - rank(b) || boardAt.get(a.listId) - boardAt.get(b.listId) || a.order - b.order;
+  };
+  const latest = sort === 'latest';
+  const overdue = [], days = new Map(), nodate = [];
+  for (const t of openAcrossBoards()) {
+    if (!t.due) nodate.push(t);
+    else if (t.due < today) overdue.push(t);
+    else { if (!days.has(t.due)) days.set(t.due, []); days.get(t.due).push(t); }
+  }
+  if (!days.has(today)) days.set(today, []);
+  const dated = [...days.keys()].sort();
+  if (latest) dated.reverse();
+  overdue.sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : inDay(a, b)) * (latest ? -1 : 1));
+  nodate.sort((a, b) => rank(a) - rank(b) || boardAt.get(a.listId) - boardAt.get(b.listId) || a.order - b.order);
+  const dayGroups = dated.map((d) => ({ key: d === today ? 'today' : d, date: d, tasks: days.get(d).sort(inDay) }));
+  const late = overdue.length ? [{ key: 'overdue', date: null, tasks: overdue }] : [];
+  return [
+    ...(latest ? [] : late), ...dayGroups, ...(latest ? late : []),
+    ...(nodate.length ? [{ key: 'nodate', date: null, tasks: nodate }] : []),
+  ];
+}
+
+export function setAgendaSort(sort) {
+  if (!AGENDA_SORTS.some(([v]) => v === sort) || S.agendaSort === sort) return;
+  S.agendaSort = sort; commit();
 }
 
 /* ── Mutations ───────────────────────────────────────────────────────── */

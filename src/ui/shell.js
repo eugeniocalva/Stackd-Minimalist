@@ -4,6 +4,7 @@
 import {
   S, UI, listById, taskById, noteById, meetingById, openCount, folderCount, activeNotes, activeMeetings, activeLists,
   addTask, addList, reorderList, commit, rerender,
+  openAcrossBoards,
 } from '../store.js';
 import { bindHold } from './gestures.js';
 import { openAddMenu } from './addmenu.js';
@@ -43,6 +44,7 @@ import { noteDetailHTML, bindNoteDetail } from './notedetail.js';
 import { searchFieldHTML, bindSearch } from './search.js';
 import { meetingsHTML, bindMeetings, openMeetings } from './meetings.js';
 import { meetingHTML, bindMeeting } from './meeting.js';
+import { agendaMainHTML, bindAgenda, openAgenda } from './agenda.js';
 import { promptDialog, noticeDialog } from './primitives.js';
 import { APP_ORIGIN, APP_HOST, isLegacyOrigin } from '../legal.js';
 import { makeBackup } from '../backup.js';
@@ -197,6 +199,7 @@ function bindFolderLinks() {
   pressable(app.querySelector('[data-open-settings]'), () => openSettings());
   pressable(app.querySelector('[data-open-notes]'), () => openNotes());
   pressable(app.querySelector('[data-open-meetings]'), () => openMeetings());
+  pressable(app.querySelector('[data-open-agenda]'), () => openAgenda());
 }
 
 /* — mobile: the main menu (PRD-improvements US-08). Only the app name is
@@ -215,6 +218,11 @@ export function listsMenuHTML() {
       ${invitesHTML()}
       <h2 class="menu-title">Boards</h2>
       <div class="card list-card">
+        <div class="lrow" data-open-agenda role="button" tabindex="0" aria-label="All open tasks, ${openAcrossBoards().length} open">
+          <span class="lrow-icon">${icon('tasks', 18)}</span>
+          <span class="lname">All open tasks</span>
+          <span class="lcount num">${openAcrossBoards().length}</span>
+        </div>
         ${activeLists().map((l) => `
         <div class="lrow ${l.id === S.currentList ? 'current' : ''}" data-id="${l.id}" role="button" tabindex="0" aria-label="${esc(l.name)}, ${openCount(l.id)} open" aria-keyshortcuts="Enter Alt+ArrowUp Alt+ArrowDown Delete">
           <span class="lrow-icon">${icon('board', 18)}</span>
@@ -325,7 +333,7 @@ export function bindAddButton(btn) {
 
 export function desktopHTML() {
   const list = listById(S.currentList);
-  if (!['detail', 'folders', 'settings', 'notes', 'note', 'meetings', 'meeting'].includes(UI.screen)) boardKey();
+  if (!['detail', 'folders', 'settings', 'notes', 'note', 'meetings', 'meeting', 'all'].includes(UI.screen)) boardKey();
   const main = UI.screen === 'detail' ? detailHTML()
     : UI.screen === 'folders' ? foldersHTML()
     : UI.screen === 'settings' ? settingsHTML()
@@ -333,6 +341,7 @@ export function desktopHTML() {
     : UI.screen === 'note' ? noteDetailHTML()
     : UI.screen === 'meetings' ? meetingsHTML()
     : UI.screen === 'meeting' ? meetingHTML()
+    : UI.screen === 'all' ? agendaMainHTML()
     : `
     <header class="main-head">
       <h1 class="page-title-text">${esc(list.name)}</h1>
@@ -349,13 +358,19 @@ export function desktopHTML() {
     || (UI.screen === 'meeting' && meetingById(UI.detailId)?.status !== 'active');
   const onNotes = UI.screen === 'notes' || (UI.screen === 'note' && !inFolders);
   const onMeetings = UI.screen === 'meetings' || (UI.screen === 'meeting' && !inFolders);
-  const onBoard = !inFolders && !onNotes && !onMeetings && UI.screen !== 'settings';
+  const onAgenda = UI.screen === 'all' || (UI.screen === 'detail' && !inFolders && UI.detailFrom === 'all');
+  const onBoard = !inFolders && !onNotes && !onMeetings && !onAgenda && UI.screen !== 'settings';
   return `
   <div class="shell">
     <aside class="sidebar">
       <div class="brand">${markSVG({ height: 12, className: 'brand-mark' })}<div class="brand-name">STACK'D</div></div>
       ${invitations().length ? `<div class="side-invites">${invitesHTML()}</div>` : ''}
       <span class="section-title side-label">Boards</span>
+      <div class="side-item side-notes ${onAgenda ? 'active' : ''}" data-open-agenda role="button" tabindex="0" aria-label="All open tasks, ${openAcrossBoards().length} open">
+        ${icon('tasks', 16)}
+        <span class="name">All open tasks</span>
+        <span class="count num">${openAcrossBoards().length}</span>
+      </div>
       ${activeLists().map((l) => `
       <div class="side-item ${onBoard && l.id === S.currentList ? 'active' : ''}" data-id="${l.id}" role="button" tabindex="0" aria-label="${esc(l.name)}, ${openCount(l.id)} open" aria-keyshortcuts="Enter Alt+ArrowUp Alt+ArrowDown Delete">
         <span class="name">${esc(l.name)}</span>
@@ -406,6 +421,7 @@ export function bindDesktop() {
   if (UI.screen === 'note') { bindNoteDetail(); return; }
   if (UI.screen === 'meetings') { bindMeetings(); return; }
   if (UI.screen === 'meeting') { bindMeeting(); return; }
+  if (UI.screen === 'all') { bindAgenda(); return; }
   bindViewbar();
   bindSearch(app);
   bindChecks();

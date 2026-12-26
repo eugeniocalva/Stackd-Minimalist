@@ -569,7 +569,7 @@ export const checkLabel = (t) => `${t.done ? 'Reopen' : 'Complete'}: ${t.title}`
 
 export function openDetail(id) {
   if (!taskById(id)) return;
-  UI.detailId = id; UI.screen = 'detail'; rerender();
+  UI.detailId = id; UI.detailFrom = null; UI.screen = 'detail'; rerender();
 }
 
 /* Drag a row (via a handle or the row itself) to reorder. Shared by task rows
