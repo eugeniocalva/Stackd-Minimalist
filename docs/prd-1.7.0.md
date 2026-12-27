@@ -4,7 +4,7 @@ Status: **in progress, 2026-11-29.** Phases 1 to 7 are done and
 agreed; phase 8 (the release) is under way, with the accounts setup on hold
 at the owner's request. On 2026-11-29 the owner added part E, Add by voice
 (§14): a draft, nothing built, phases 9 to 12, done before phase 8 ends.
-One hundred and twenty-six decisions taken by the owner (§02). On 2026-12-23 the owner
+One hundred and twenty-eight decisions taken by the owner (§02). On 2026-12-23 the owner
 added part F, a new logo and a Finance-style opening (§15). The decisions
 still to take are listed by phase in §11 and are
 asked when their phase starts; each answer is recorded in §02. Branch:
@@ -158,6 +158,8 @@ the exported files) are done by the owner on one TestFlight build at the end.
 | 124 | Which cards | **Every open card on every board in Boards, shared ones too**; archived and deleted boards are left out |
 | 125 | An empty Today | **Always shown**, with "Nothing due today" |
 | 126 | Board rows glitching on hold (owner's review of build 26) | A touch on a board row in the menu no longer builds the page under the menu for the swipe back; that waits for a sideways move. Layers built ahead have no layer of their own while they wait. Holding a row lifted it while that full-screen copy was made and dropped, and the iPhone redrew all its text |
+| 127 | The glitch after tapping away from a held row (owner's review of build 27) | Layers built ahead for a swipe are **out of the drawing** (display: none) until the swipe takes them, wherever the touch lands; the page under the menu gets its scroll back when shown. Even hidden, a full-screen layer over the page made the iPhone redraw all text |
+| 128 | Animations, from a motion guide the owner shared (five rules: ease-out, stagger lists, press feedback, 200–300 ms, menus from their button) | **Only press feedback**: rows get a light tint across their card while pressed (after 70 ms, so a scroll does not flash it); Kanban cards, Sort and List/Kanban shrink to 96 % and spring back; bottom-bar icons to 90 %. The other four were offered and not chosen |
 
 ---
 

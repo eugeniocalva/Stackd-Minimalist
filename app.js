@@ -290,10 +290,13 @@ function asScreen(screen, build) {
   UI.screen = screen; UI.menuSlide = false;
   try { return build(); } finally { UI.screen = was.screen; UI.menuSlide = was.slide; }
 }
-/* An inert layer on <body>, drawn from a screen's own markup. */
+/* An inert layer on <body>, drawn from a screen's own markup. It starts
+   out of the drawing (.peek-waiting is display: none) until a swipe takes
+   it: even hidden, a full-screen layer over the page made the iPhone redraw
+   all the text under it (owner's review of build 27). */
 function peekLayer(html, cls) {
   const el = document.createElement('div');
-  el.className = cls;
+  el.className = `${cls} peek-waiting`;
   el.setAttribute('aria-hidden', 'true');
   el.inert = true;
   el.innerHTML = html;
@@ -335,9 +338,9 @@ function buildBackPeek() {
 const sameAsLeft = () => asScreen(cameFrom.screen, screenKey) === cameFrom.key;
 function buildReturnPeek() {
   const under = peekLayer(asScreen(cameFrom.screen, screenHTML), 'peek peek-under');
-  if (sameAsLeft()) putScroll(under, cameFrom.scroll);
   const dim = peekLayer('', 'peek-dim peek-dim-under');
-  return { kind: 'return', to: cameFrom.screen, under, dim, els: [under, dim] };
+  /* scrolled as it was left once it is shown: a layer out of the drawing keeps no scroll offset */
+  return { kind: 'return', to: cameFrom.screen, under, dim, els: [under, dim], scroll: sameAsLeft() ? cameFrom.scroll : null };
 }
 const peekKind = () => (UI.screen === 'detail' ? 'back' : UI.screen === 'lists' ? 'return' : 'menu');
 function preparePeek() {
@@ -345,13 +348,13 @@ function preparePeek() {
   if (waiting?.kind === kind) return;
   dropWaiting();
   waiting = kind === 'back' ? buildBackPeek() : kind === 'return' ? buildReturnPeek() : buildMenuPeek();
-  waiting.els.forEach((el) => el.classList.add('peek-waiting'));
 }
 function takePeek() {
   preparePeek();
   const peek = waiting;
   waiting = null;
   peek.els.forEach((el) => el.classList.remove('peek-waiting'));
+  if (peek.scroll) putScroll(peek.under, peek.scroll);
   peeking = true;
   return peek;
 }

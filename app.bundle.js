@@ -17017,7 +17017,7 @@ ${xref}
   }
   function peekLayer(html, cls) {
     const el = document.createElement("div");
-    el.className = cls;
+    el.className = `${cls} peek-waiting`;
     el.setAttribute("aria-hidden", "true");
     el.inert = true;
     el.innerHTML = html;
@@ -17046,9 +17046,8 @@ ${xref}
   var sameAsLeft = () => asScreen(cameFrom.screen, screenKey) === cameFrom.key;
   function buildReturnPeek() {
     const under = peekLayer(asScreen(cameFrom.screen, screenHTML), "peek peek-under");
-    if (sameAsLeft()) putScroll(under, cameFrom.scroll);
     const dim = peekLayer("", "peek-dim peek-dim-under");
-    return { kind: "return", to: cameFrom.screen, under, dim, els: [under, dim] };
+    return { kind: "return", to: cameFrom.screen, under, dim, els: [under, dim], scroll: sameAsLeft() ? cameFrom.scroll : null };
   }
   var peekKind = () => UI.screen === "detail" ? "back" : UI.screen === "lists" ? "return" : "menu";
   function preparePeek() {
@@ -17056,13 +17055,13 @@ ${xref}
     if (waiting2?.kind === kind) return;
     dropWaiting();
     waiting2 = kind === "back" ? buildBackPeek() : kind === "return" ? buildReturnPeek() : buildMenuPeek();
-    waiting2.els.forEach((el) => el.classList.add("peek-waiting"));
   }
   function takePeek() {
     preparePeek();
     const peek = waiting2;
     waiting2 = null;
     peek.els.forEach((el) => el.classList.remove("peek-waiting"));
+    if (peek.scroll) putScroll(peek.under, peek.scroll);
     peeking = true;
     return peek;
   }

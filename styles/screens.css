@@ -197,13 +197,13 @@
   background: var(--bg-base); pointer-events: none; will-change: transform;
 }
 /* Kept cheap for the phone (owner's review of build 11):
-   - built ahead and hidden until the swipe starts (.peek-waiting);
+   - built ahead, out of the drawing, until the swipe starts (.peek-waiting);
    - nothing frosted inside a layer that moves: the blur would be worked
      out again on every frame;
    - what fades (.peek-dim, .peek-shade) is a layer of its own, so a frame
      changes its opacity and repaints nothing.
    The menu and its dim sit under the bottom bar, which stays in place. */
-.peek-waiting { visibility: hidden; will-change: auto !important; }   /* no layer of its own while it waits (owner's review of build 26: the iPhone redrew all text) */
+.peek-waiting { display: none !important; }   /* out of the drawing while it waits: even hidden, a full-screen layer made the iPhone redraw all text (owner's review of builds 26 and 27) */
 .peek .page-head, #app.is-peeking .page-head { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--bg-base); }
 .peek-over { z-index: calc(var(--z-nav) - 1); box-shadow: 6px 0 24px rgb(0 0 0 / 0.14); }
 .peek-dim, .peek-shade { position: fixed; inset: 0; pointer-events: none; will-change: opacity; }
@@ -744,3 +744,26 @@ button.tseg-time:hover, button.tseg-time:focus-visible { color: var(--color-acce
 .ag-row .t-meta .ag-late { color: var(--color-danger-text); font-weight: 600; }
 .ag-list-wide { max-width: 760px; }
 .main-head-gap { flex: 1; }
+
+/* ── Press feedback (owner's review of build 27; the rule "buttons need a
+   press" from a motion guide the owner shared). Rows, as in iOS lists: a
+   light tint across the whole width of their card, shown after 70 ms so a
+   touch that starts a scroll does not flash it, and gone quickly on
+   release. Kanban cards and the small buttons: 96 %, springing back. ── */
+.trow { transition: opacity var(--dur-quick) ease, transform 0.22s ease-out, background-color 160ms ease-out, box-shadow 160ms ease-out; }
+.lrow, .row.nrow:not(.frow), .set-nav { transition: background-color 160ms ease-out, box-shadow 160ms ease-out; }
+.trow:active, .lrow:active, .row.nrow:not(.frow):active, .set-nav:active {
+  background-color: var(--bg-surface-sunken);
+  box-shadow: calc(-1 * var(--space-4)) 0 0 var(--bg-surface-sunken), var(--space-4) 0 0 var(--bg-surface-sunken);   /* the card's side padding too */
+}
+.trow:active { transition-delay: 0s, 0s, 70ms, 70ms; }
+.lrow:active, .row.nrow:not(.frow):active, .set-nav:active { transition-delay: 70ms, 70ms; }
+.trow.dragging:active, .trow.swiping:active, .lrow.dragging:active, .nrow.dragging:active { background-color: transparent; box-shadow: none; }   /* a lifted row is shown by its ghost; a swiped one by its Delete button */
+.side-item:active, .tgrid-row:active { background: var(--bg-surface-dim); }
+
+.kcard { transition: transform var(--dur-quick) var(--ease-spring), opacity var(--dur-quick) ease; }
+.kcard:active:not(.dragging) { transform: scale(0.96); }
+.sortbtn, .seg { transition: background-color var(--dur-quick) ease, color var(--dur-quick) ease, transform var(--dur-quick) var(--ease-spring); }
+.sortbtn:active, .seg:active { transform: scale(0.96); }
+.nav-icon { transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275), scale var(--dur-quick) var(--ease-spring); }
+.nav-item:active .nav-icon { scale: 0.9; }
