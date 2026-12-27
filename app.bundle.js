@@ -10391,423 +10391,6 @@ ${xref}
     });
   }
 
-  // src/speech.js
-  var LANG = "en-US";
-  var PAUSE_MS = 1500;
-  var FIRST_WORD_MS = 5e3;
-  var STOP_GRACE_MS = 3e3;
-  var cap = () => globalThis.Capacitor;
-  var plugin6 = () => cap()?.Plugins?.SpeechRecognition;
-  var native3 = () => !!cap()?.isNativePlatform?.();
-  var BrowserSR = () => globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
-  var browserOnDevice = (SR) => !!SR && typeof SR.available === "function" && "processLocally" in (SR.prototype || {});
-  function engine() {
-    if (native3()) return typeof plugin6()?.start === "function" ? "native" : "none";
-    return browserOnDevice(BrowserSR()) ? "browser" : "none";
-  }
-  async function status2() {
-    const kind = engine();
-    if (kind === "none") return { engine: kind, state: "none", permission: null };
-    if (kind === "native") {
-      const p = plugin6();
-      let permission = "prompt", onDevice = false;
-      try {
-        permission = (await p.checkPermissions())?.speechRecognition || "prompt";
-      } catch {
-      }
-      try {
-        onDevice = !!(await p.isOnDeviceRecognitionAvailable({ language: LANG }))?.available;
-      } catch {
-        onDevice = false;
-      }
-      return { engine: kind, state: onDevice ? "ready" : "unavailable", permission };
-    }
-    let answer3 = "unavailable";
-    try {
-      answer3 = await BrowserSR().available({ langs: [LANG], processLocally: true });
-    } catch {
-      answer3 = "unavailable";
-    }
-    const state3 = answer3 === "available" ? "ready" : ["downloadable", "downloading"].includes(answer3) ? answer3 : "unavailable";
-    return { engine: kind, state: state3, permission: null };
-  }
-  async function askPermission() {
-    if (engine() !== "native") return "granted";
-    try {
-      return (await plugin6().requestPermissions())?.speechRecognition || "denied";
-    } catch {
-      return "denied";
-    }
-  }
-  async function installBrowserPack() {
-    const SR = BrowserSR();
-    if (typeof SR?.install !== "function") return false;
-    try {
-      return !!await SR.install({ langs: [LANG], processLocally: true });
-    } catch {
-      return false;
-    }
-  }
-  function makeSession({ pauseMs: pauseMs2 = PAUSE_MS, firstWordMs = FIRST_WORD_MS, onWords, onEnd, stopEngine, now: now2 = () => Date.now(), timers = globalThis }) {
-    const startedAt = now2();
-    let text2 = "", firstAt = null, how = null, stopping = false, done3 = false, timer2 = null, grace = null;
-    const clear = () => {
-      if (timer2) timers.clearTimeout(timer2);
-      timer2 = null;
-    };
-    const stop = (why) => {
-      if (done3 || stopping) return;
-      how = why;
-      stopping = true;
-      clear();
-      try {
-        stopEngine();
-      } catch {
-      }
-      grace = timers.setTimeout(() => finish6(), STOP_GRACE_MS);
-    };
-    const arm2 = (ms, why) => {
-      clear();
-      timer2 = timers.setTimeout(() => stop(why), ms);
-    };
-    const finish6 = (extra = {}) => {
-      if (done3) return;
-      done3 = true;
-      clear();
-      if (grace) timers.clearTimeout(grace);
-      const end = now2();
-      onEnd?.({
-        text: text2,
-        how: extra.how || how || (text2 ? "device" : "no_words"),
-        firstWordMs: firstAt === null ? null : firstAt - startedAt,
-        totalMs: end - startedAt,
-        ...extra.code ? { code: extra.code, message: extra.message || "" } : {}
-      });
-    };
-    arm2(firstWordMs, "no_words");
-    return {
-      /** the words so far (each engine sends the whole sentence each time) */
-      heard(t2) {
-        if (done3) return;
-        const s = String(t2 ?? "").replace(/\s+/g, " ").trim();
-        if (!s || s === text2) return;
-        text2 = s;
-        if (firstAt === null) firstAt = now2();
-        onWords?.(text2);
-        if (!stopping) arm2(pauseMs2, "pause");
-      },
-      tap: () => stop("tap"),
-      cancel() {
-        if (!done3) {
-          how = "cancelled";
-          stop("cancelled");
-          finish6({ how: "cancelled" });
-        }
-      },
-      ended: () => finish6(),
-      failed: (code, message) => finish6(text2 && stopping ? {} : { how: "error", code: String(code || "unknown"), message }),
-      get done() {
-        return done3;
-      }
-    };
-  }
-  function listen({ pauseMs: pauseMs2 = PAUSE_MS, firstWordMs = FIRST_WORD_MS, hints: hints3 = [], onWords, onEnd } = {}) {
-    const kind = engine();
-    let stopEngine = () => {
-    }, cleanup = () => {
-    };
-    const session2 = makeSession({
-      pauseMs: pauseMs2,
-      firstWordMs,
-      onWords,
-      stopEngine: () => stopEngine(),
-      onEnd: (r) => {
-        cleanup();
-        onEnd?.(r);
-      }
-    });
-    if (kind === "native") startNative2(session2, hints3, (s, c) => {
-      stopEngine = s;
-      cleanup = c;
-    });
-    else if (kind === "browser") startBrowser(session2, (s, c) => {
-      stopEngine = s;
-      cleanup = c;
-    });
-    else session2.failed("none", "This device has no speech recognition that stays on the device.");
-    return { tap: () => session2.tap(), cancel: () => session2.cancel() };
-  }
-  async function startNative2(session2, hints3, wire) {
-    const p = plugin6();
-    const handles = [];
-    wire(() => {
-      p.stop().catch(() => {
-      });
-    }, () => {
-      handles.forEach((h) => h?.remove?.());
-      try {
-        p.forceStop?.().catch?.(() => {
-        });
-      } catch {
-      }
-    });
-    try {
-      const on = async (name, fn) => {
-        handles.push(await p.addListener(name, fn));
-      };
-      await on("partialResults", (e) => session2.heard(e?.accumulatedText || [e?.accumulated, e?.matches?.[0]].filter(Boolean).join(" ")));
-      await on("listeningState", (e) => {
-        if (e?.state === "stopped" || e?.status === "stopped") session2.ended();
-      });
-      await on("error", (e) => session2.failed(e?.code, e?.message));
-      if (session2.done) return;
-      await p.start({
-        language: LANG,
-        partialResults: true,
-        useOnDeviceRecognition: true,
-        // never anything else (decision 64)
-        maxResults: 1,
-        addPunctuation: false,
-        contextualStrings: [...new Set(hints3.map((h) => String(h).trim()).filter(Boolean))].slice(0, 100)
-      });
-    } catch (e) {
-      session2.failed(e?.code || codeOf(e?.message), e?.message);
-    }
-  }
-  function startBrowser(session2, wire) {
-    const SR = BrowserSR();
-    let r;
-    try {
-      r = new SR();
-      r.lang = LANG;
-      r.processLocally = true;
-      if (r.processLocally !== true) throw Object.assign(new Error("This browser cannot keep speech on the device."), { code: "not_local" });
-      r.interimResults = true;
-      r.continuous = true;
-      r.maxAlternatives = 1;
-    } catch (e) {
-      session2.failed(e?.code || "unavailable", e?.message);
-      return;
-    }
-    r.onresult = (e) => {
-      let t2 = "";
-      for (const res of e.results) t2 += `${res[0]?.transcript || ""} `;
-      session2.heard(t2);
-    };
-    r.onerror = (e) => {
-      if (e.error !== "aborted" && e.error !== "no-speech") session2.failed(e.error, e.message);
-    };
-    r.onend = () => session2.ended();
-    wire(() => r.stop(), () => {
-      r.onresult = r.onerror = r.onend = null;
-      try {
-        r.abort();
-      } catch {
-      }
-    });
-    try {
-      r.start();
-    } catch (e) {
-      session2.failed("start_failed", e?.message);
-    }
-  }
-  var codeOf = (msg = "") => /permission|denied/i.test(msg) ? "denied" : /on-device/i.test(msg) ? "ON_DEVICE_RECOGNITION_UNAVAILABLE" : "start_failed";
-  function messageFor(code) {
-    const c = String(code || "");
-    if (/denied|not-allowed|service-not-allowed|PERMISSION/i.test(c)) return `Speech or the microphone is not allowed for ${appName()}.`;
-    if (/ON_DEVICE|UNSUPPORTED_LOCALE|language-not-supported|unavailable|not_local|none/i.test(c)) return "This device cannot recognise English speech without the internet.";
-    if (/audio-capture|AUDIO/i.test(c)) return "The microphone could not be used. Is another app using it?";
-    if (/network/i.test(c)) return "Speech recognition tried to go online and was stopped.";
-    return "Listening stopped because of an error.";
-  }
-
-  // src/ui/voicetest.js
-  var PAUSES = [500, 1e3, 1500];
-  var SAY = [
-    "Add buy milk to Home with high priority for tomorrow",
-    "New task call the dentist on Friday at 3 pm",
-    "Add pay rent to Work, in Backlog, due the 5th, every month",
-    "Add a note about the dentist: ask for the x-ray",
-    "Add a board called Garden with columns Ideas, Buying and Planting",
-    "Mark buy milk as done",
-    "Move call the dentist to In Progress",
-    "Rename buy milk to buy oat milk",
-    "Remind me about pay rent the day before",
-    "Delete the board Garden"
-  ];
-  var ENGINE_NAME = { native: "The phone’s own speech recognition", browser: "This browser’s speech recognition", none: "None" };
-  var STATE_LINE = {
-    ready: "English works on this device without the internet.",
-    unavailable: "This device cannot recognise English without the internet. Typing would be used here.",
-    downloadable: "The browser can download its English speech pack (once).",
-    downloading: "The browser is downloading its English speech pack.",
-    none: "No speech recognition that stays on the device. Typing would be used here."
-  };
-  var HOW = { pause: "pause", tap: "tap", device: "ended by the device", no_words: "no words heard", error: "error", cancelled: "cancelled" };
-  var secs = (ms) => ms === null || ms === void 0 ? "–" : `${(ms / 1e3).toFixed(1)} s`;
-  var results = [];
-  var pauseMs = PAUSE_MS;
-  var voiceTestRowHTML = () => `
-      <span class="section-title list-label" id="settings-voicetest">Testing</span>
-      <div class="card list-card">
-        <button type="button" class="set-row set-nav" data-open-voicetest aria-haspopup="dialog">
-          <span class="lrow-icon">${icon("mic", 18)}</span>
-          <span class="set-text">
-            <span class="set-title">Voice test</span>
-            <span class="set-sub set-long">For the 1.7.0 test build only. Removed before the release.</span>
-          </span>
-          ${icon("chevronRight", 18)}
-        </button>
-      </div>`;
-  function bindVoiceTestRow(root) {
-    root.querySelector("[data-open-voicetest]")?.addEventListener("click", openVoiceTest);
-  }
-  var hints = () => [
-    ...activeLists().map((l) => l.name),
-    ...activeLists().flatMap((l) => lanesOf(l.id).map((x) => x.name)),
-    ...S.priorities.map((p) => p.name),
-    ...allTags()
-  ];
-  function openVoiceTest() {
-    let session2 = null, st = null, live = "";
-    const { ov, close } = overlay(`
-    <div class="sheet voicetest" role="dialog" aria-labelledby="vt-title">
-      <div class="sheet-handle"></div>
-      <div class="sheet-head">
-        <span class="section-title" id="vt-title">Voice test</span>
-        <button class="icon-btn" data-close aria-label="Close">${icon("x")}</button>
-      </div>
-      <p class="sheet-text">Say one sentence, wait, and see what the device heard. Nothing is saved or added. Try a few with airplane mode on.</p>
-      <div class="vt-status" data-status><span class="hint">Checking this device…</span></div>
-      <div class="chip-group">
-        <span class="microlabel">Stop after a pause of</span>
-        <div class="segmented solid" role="radiogroup" aria-label="Pause" data-pauses>
-          ${PAUSES.map((ms) => `<button class="seg" role="radio" data-pause="${ms}">${ms / 1e3} s</button>`).join("")}
-        </div>
-      </div>
-      <button class="btn btn-primary btn-block" data-listen disabled>${icon("mic", 18)} <span>Listen</span></button>
-      <div class="vt-live" data-live aria-live="polite"></div>
-      <details class="vt-say">
-        <summary>Ten sentences to say</summary>
-        <ol>${SAY.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>
-        <p class="hint">Use your own board, column and priority names where you can.</p>
-      </details>
-      <div data-results></div>
-    </div>`, { onClose: () => session2?.cancel() });
-    const q = (s) => ov.querySelector(s);
-    q("[data-close]").addEventListener("click", () => close());
-    const drawPauses = () => ov.querySelectorAll("[data-pause]").forEach((b) => {
-      const on = Number(b.dataset.pause) === pauseMs;
-      b.classList.toggle("active", on);
-      b.setAttribute("aria-checked", String(on));
-    });
-    q("[data-pauses]").addEventListener("click", (e) => {
-      const b = e.target.closest("[data-pause]");
-      if (!b || session2) return;
-      pauseMs = Number(b.dataset.pause);
-      drawPauses();
-    });
-    const drawStatus = () => {
-      const perm = st.permission ? ` · Permission: ${esc(st.permission)}` : "";
-      q("[data-status]").innerHTML = `
-      <div class="vt-line"><span class="microlabel">Engine</span> ${esc(ENGINE_NAME[st.engine])}${perm}</div>
-      <div class="vt-line">${esc(STATE_LINE[st.state] || st.state)}</div>
-      ${st.state === "downloadable" ? '<button class="btn btn-secondary btn-sm" data-install>Download English speech</button>' : ""}`;
-      q("[data-install]")?.addEventListener("click", async () => {
-        q("[data-install]").disabled = true;
-        const ok = await installBrowserPack();
-        toast(ok ? "English speech is on this device" : "The English speech pack was not installed");
-        await refresh3();
-      });
-      q("[data-listen]").disabled = st.state !== "ready";
-    };
-    const refresh3 = async () => {
-      st = await status2();
-      drawStatus();
-    };
-    const drawResults = () => {
-      q("[data-results]").innerHTML = results.length ? `
-      <span class="microlabel">Heard</span>
-      <ol class="vt-results">${results.map((r) => `
-        <li><span class="vt-text">${r.text ? `“${esc(r.text)}”` : "<em>nothing</em>"}</span>
-          <span class="hint">Ended: ${esc(HOW[r.how] || r.how)}${r.code ? ` (${esc(r.code)})` : ""} · first word ${secs(r.firstWordMs)} · total ${secs(r.totalMs)} · pause ${r.pauseMs / 1e3} s</span></li>`).join("")}
-      </ol>
-      <div class="vt-actions">
-        <button class="btn btn-secondary btn-sm" data-copy>Copy results</button>
-        <button class="btn btn-secondary btn-sm" data-clear>Clear</button>
-      </div>` : "";
-      q("[data-copy]")?.addEventListener("click", copyResults);
-      q("[data-clear]")?.addEventListener("click", () => {
-        results.length = 0;
-        drawResults();
-      });
-    };
-    const setButton = (listening) => {
-      const b = q("[data-listen]");
-      b.querySelector("span").textContent = listening ? "Stop" : "Listen";
-      b.classList.toggle("btn-danger", listening);
-      ov.querySelectorAll("[data-pause]").forEach((x) => {
-        x.disabled = listening;
-      });
-    };
-    q("[data-listen]").addEventListener("click", async () => {
-      if (session2) {
-        session2.tap();
-        return;
-      }
-      if (st.engine === "native" && st.permission !== "granted") {
-        const p = await askPermission();
-        await refresh3();
-        if (p !== "granted") {
-          q("[data-live]").textContent = messageFor("denied");
-          return;
-        }
-      }
-      live = "";
-      q("[data-live]").textContent = "Listening…";
-      setButton(true);
-      buzz("LIGHT");
-      const usedPause = pauseMs;
-      session2 = listen({
-        pauseMs: usedPause,
-        hints: hints(),
-        onWords: (t2) => {
-          live = t2;
-          q("[data-live]").textContent = t2;
-        },
-        onEnd: (r) => {
-          session2 = null;
-          if (!ov.isConnected) return;
-          setButton(false);
-          if (r.how === "cancelled") return;
-          buzz("MEDIUM");
-          results.unshift({ ...r, pauseMs: usedPause, at: Date.now() });
-          q("[data-live]").textContent = r.how === "error" ? messageFor(r.code) : r.text ? "" : "Nothing was heard.";
-          drawResults();
-        }
-      });
-    });
-    async function copyResults() {
-      const lines2 = [
-        `Voice test · ${(/* @__PURE__ */ new Date()).toISOString().slice(0, 16).replace("T", " ")}`,
-        `Engine: ${ENGINE_NAME[st.engine]} · ${st.state}${st.permission ? ` · permission ${st.permission}` : ""} · ${navigator.userAgent}`,
-        ...[...results].reverse().map((r, i) => `${i + 1}. "${r.text}" — ${HOW[r.how] || r.how}${r.code ? ` (${r.code})` : ""}, first word ${secs(r.firstWordMs)}, total ${secs(r.totalMs)}, pause ${r.pauseMs / 1e3} s`)
-      ];
-      try {
-        await navigator.clipboard.writeText(lines2.join("\n"));
-        toast("Results copied");
-      } catch {
-        toast("Could not copy here. Take a screenshot instead.");
-      }
-    }
-    drawPauses();
-    drawResults();
-    refresh3().catch(() => {
-      st = { engine: engine(), state: "none", permission: null };
-      drawStatus();
-    });
-  }
-
   // src/ui/settings.js
   function newSubRowHTML() {
     const lock2 = subscriberIdLock();
@@ -10991,8 +10574,6 @@ ${xref}
           <span class="tag pc pc-green">On</span>
         </div>
       </div>
-
-      ${voiceTestRowHTML()}
     </div>
   </div>`;
   }
@@ -11040,7 +10621,6 @@ ${xref}
     bindScrollShadow();
     bindAccountSection(app);
     bindSharedSection(app);
-    bindVoiceTestRow(app);
     app.querySelectorAll("[data-theme-opt]").forEach((b) => b.addEventListener("click", () => setTheme(b.dataset.themeOpt)));
     app.querySelectorAll("[data-date-format]").forEach((b) => b.addEventListener("click", () => setDateFormat(b.dataset.dateFormat)));
     app.querySelectorAll("[data-prio]").forEach((row2) => {
@@ -13982,6 +13562,227 @@ ${xref}
     });
   }
 
+  // src/speech.js
+  var LANG = "en-US";
+  var PAUSE_MS = 1500;
+  var FIRST_WORD_MS = 5e3;
+  var STOP_GRACE_MS = 3e3;
+  var cap = () => globalThis.Capacitor;
+  var plugin6 = () => cap()?.Plugins?.SpeechRecognition;
+  var native3 = () => !!cap()?.isNativePlatform?.();
+  var BrowserSR = () => globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
+  var browserOnDevice = (SR) => !!SR && typeof SR.available === "function" && "processLocally" in (SR.prototype || {});
+  function engine() {
+    if (native3()) return typeof plugin6()?.start === "function" ? "native" : "none";
+    return browserOnDevice(BrowserSR()) ? "browser" : "none";
+  }
+  async function status2() {
+    const kind = engine();
+    if (kind === "none") return { engine: kind, state: "none", permission: null };
+    if (kind === "native") {
+      const p = plugin6();
+      let permission = "prompt", onDevice = false;
+      try {
+        permission = (await p.checkPermissions())?.speechRecognition || "prompt";
+      } catch {
+      }
+      try {
+        onDevice = !!(await p.isOnDeviceRecognitionAvailable({ language: LANG }))?.available;
+      } catch {
+        onDevice = false;
+      }
+      return { engine: kind, state: onDevice ? "ready" : "unavailable", permission };
+    }
+    let answer3 = "unavailable";
+    try {
+      answer3 = await BrowserSR().available({ langs: [LANG], processLocally: true });
+    } catch {
+      answer3 = "unavailable";
+    }
+    const state3 = answer3 === "available" ? "ready" : ["downloadable", "downloading"].includes(answer3) ? answer3 : "unavailable";
+    return { engine: kind, state: state3, permission: null };
+  }
+  async function askPermission() {
+    if (engine() !== "native") return "granted";
+    try {
+      return (await plugin6().requestPermissions())?.speechRecognition || "denied";
+    } catch {
+      return "denied";
+    }
+  }
+  function makeSession({ pauseMs = PAUSE_MS, firstWordMs = FIRST_WORD_MS, onWords, onEnd, stopEngine, now: now2 = () => Date.now(), timers = globalThis }) {
+    const startedAt = now2();
+    let text2 = "", firstAt = null, how = null, stopping = false, done3 = false, timer2 = null, grace = null;
+    const clear = () => {
+      if (timer2) timers.clearTimeout(timer2);
+      timer2 = null;
+    };
+    const stop = (why) => {
+      if (done3 || stopping) return;
+      how = why;
+      stopping = true;
+      clear();
+      try {
+        stopEngine();
+      } catch {
+      }
+      grace = timers.setTimeout(() => finish6(), STOP_GRACE_MS);
+    };
+    const arm2 = (ms, why) => {
+      clear();
+      timer2 = timers.setTimeout(() => stop(why), ms);
+    };
+    const finish6 = (extra = {}) => {
+      if (done3) return;
+      done3 = true;
+      clear();
+      if (grace) timers.clearTimeout(grace);
+      const end = now2();
+      onEnd?.({
+        text: text2,
+        how: extra.how || how || (text2 ? "device" : "no_words"),
+        firstWordMs: firstAt === null ? null : firstAt - startedAt,
+        totalMs: end - startedAt,
+        ...extra.code ? { code: extra.code, message: extra.message || "" } : {}
+      });
+    };
+    arm2(firstWordMs, "no_words");
+    return {
+      /** the words so far (each engine sends the whole sentence each time) */
+      heard(t2) {
+        if (done3) return;
+        const s = String(t2 ?? "").replace(/\s+/g, " ").trim();
+        if (!s || s === text2) return;
+        text2 = s;
+        if (firstAt === null) firstAt = now2();
+        onWords?.(text2);
+        if (!stopping) arm2(pauseMs, "pause");
+      },
+      tap: () => stop("tap"),
+      cancel() {
+        if (!done3) {
+          how = "cancelled";
+          stop("cancelled");
+          finish6({ how: "cancelled" });
+        }
+      },
+      ended: () => finish6(),
+      failed: (code, message) => finish6(text2 && stopping ? {} : { how: "error", code: String(code || "unknown"), message }),
+      get done() {
+        return done3;
+      }
+    };
+  }
+  function listen({ pauseMs = PAUSE_MS, firstWordMs = FIRST_WORD_MS, hints: hints2 = [], onWords, onEnd } = {}) {
+    const kind = engine();
+    let stopEngine = () => {
+    }, cleanup = () => {
+    };
+    const session2 = makeSession({
+      pauseMs,
+      firstWordMs,
+      onWords,
+      stopEngine: () => stopEngine(),
+      onEnd: (r) => {
+        cleanup();
+        onEnd?.(r);
+      }
+    });
+    if (kind === "native") startNative2(session2, hints2, (s, c) => {
+      stopEngine = s;
+      cleanup = c;
+    });
+    else if (kind === "browser") startBrowser(session2, (s, c) => {
+      stopEngine = s;
+      cleanup = c;
+    });
+    else session2.failed("none", "This device has no speech recognition that stays on the device.");
+    return { tap: () => session2.tap(), cancel: () => session2.cancel() };
+  }
+  async function startNative2(session2, hints2, wire) {
+    const p = plugin6();
+    const handles = [];
+    wire(() => {
+      p.stop().catch(() => {
+      });
+    }, () => {
+      handles.forEach((h) => h?.remove?.());
+      try {
+        p.forceStop?.().catch?.(() => {
+        });
+      } catch {
+      }
+    });
+    try {
+      const on = async (name, fn) => {
+        handles.push(await p.addListener(name, fn));
+      };
+      await on("partialResults", (e) => session2.heard(e?.accumulatedText || [e?.accumulated, e?.matches?.[0]].filter(Boolean).join(" ")));
+      await on("listeningState", (e) => {
+        if (e?.state === "stopped" || e?.status === "stopped") session2.ended();
+      });
+      await on("error", (e) => session2.failed(e?.code, e?.message));
+      if (session2.done) return;
+      await p.start({
+        language: LANG,
+        partialResults: true,
+        useOnDeviceRecognition: true,
+        // never anything else (decision 64)
+        maxResults: 1,
+        addPunctuation: false,
+        contextualStrings: [...new Set(hints2.map((h) => String(h).trim()).filter(Boolean))].slice(0, 100)
+      });
+    } catch (e) {
+      session2.failed(e?.code || codeOf(e?.message), e?.message);
+    }
+  }
+  function startBrowser(session2, wire) {
+    const SR = BrowserSR();
+    let r;
+    try {
+      r = new SR();
+      r.lang = LANG;
+      r.processLocally = true;
+      if (r.processLocally !== true) throw Object.assign(new Error("This browser cannot keep speech on the device."), { code: "not_local" });
+      r.interimResults = true;
+      r.continuous = true;
+      r.maxAlternatives = 1;
+    } catch (e) {
+      session2.failed(e?.code || "unavailable", e?.message);
+      return;
+    }
+    r.onresult = (e) => {
+      let t2 = "";
+      for (const res of e.results) t2 += `${res[0]?.transcript || ""} `;
+      session2.heard(t2);
+    };
+    r.onerror = (e) => {
+      if (e.error !== "aborted" && e.error !== "no-speech") session2.failed(e.error, e.message);
+    };
+    r.onend = () => session2.ended();
+    wire(() => r.stop(), () => {
+      r.onresult = r.onerror = r.onend = null;
+      try {
+        r.abort();
+      } catch {
+      }
+    });
+    try {
+      r.start();
+    } catch (e) {
+      session2.failed("start_failed", e?.message);
+    }
+  }
+  var codeOf = (msg = "") => /permission|denied/i.test(msg) ? "denied" : /on-device/i.test(msg) ? "ON_DEVICE_RECOGNITION_UNAVAILABLE" : "start_failed";
+  function messageFor(code) {
+    const c = String(code || "");
+    if (/denied|not-allowed|service-not-allowed|PERMISSION/i.test(c)) return `Speech or the microphone is not allowed for ${appName()}.`;
+    if (/ON_DEVICE|UNSUPPORTED_LOCALE|language-not-supported|unavailable|not_local|none/i.test(c)) return "This device cannot recognise English speech without the internet.";
+    if (/audio-capture|AUDIO/i.test(c)) return "The microphone could not be used. Is another app using it?";
+    if (/network/i.test(c)) return "Speech recognition tried to go online and was stopped.";
+    return "Listening stopped because of an error.";
+  }
+
   // src/voice/match.js
   function norm2(s) {
     return String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/['’`]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
@@ -15279,7 +15080,7 @@ ${xref}
       setListening(true);
       buzz("LIGHT");
       session2 = listen({
-        hints: hints2(),
+        hints: hints(),
         onWords: (t2) => {
           heardText = t2;
           const h = q("[data-heard]");
@@ -15656,7 +15457,7 @@ ${xref}
     const words2 = days >= 0 && days < 7 ? `${label === day.split(" ")[0] ? "" : `${label} · `}${day}` : day;
     return dueTime ? `${words2}, ${dueTime}` : words2;
   }
-  function hints2() {
+  function hints() {
     const c = voiceContext();
     return [...c.lists.map((l) => l.name), ...c.lists.flatMap((l) => l.lanes.map((x) => x.name)), ...c.priorities.map((p) => p.name), ...c.labels];
   }

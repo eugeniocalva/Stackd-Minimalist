@@ -38,7 +38,6 @@ import { confirmDialog, openMenu, focusKey, refocus } from './primitives.js';
 import { PRIVACY_URL } from '../legal.js';
 import { dataSectionHTML, bindDataSection, settingsPageHTML, bindSettingsPage } from './data.js';
 import { accountSectionHTML, bindAccountSection } from './account.js';
-import { voiceTestRowHTML, bindVoiceTestRow } from './voicetest.js';   // phase 9 of 1.7.0 only, removed before the release
 import { sharedSectionHTML, bindSharedSection } from './sharing.js';
 import * as account from '../account.js';
 
@@ -228,8 +227,6 @@ export function settingsHTML() {
           <span class="tag pc pc-green">On</span>
         </div>
       </div>
-
-      ${voiceTestRowHTML()}
     </div>
   </div>`;
 }
@@ -273,7 +270,6 @@ export function bindSettings() {
   bindScrollShadow();
   bindAccountSection(app);
   bindSharedSection(app);
-  bindVoiceTestRow(app);
 
   app.querySelectorAll('[data-theme-opt]').forEach((b) =>
     b.addEventListener('click', () => setTheme(b.dataset.themeOpt)));

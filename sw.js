@@ -63,7 +63,6 @@ const SHELL = [
   'src/ui/detail.js',
   'src/ui/addsheet.js',
   'src/ui/addmenu.js',
-  'src/ui/voicetest.js',
   'src/ui/voice.js',
   'src/ui/agenda.js',
   'src/ui/pinpad.js',
