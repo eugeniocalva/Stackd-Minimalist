@@ -13,8 +13,8 @@ import {
 import { fmtRelative, daysLeft } from '../dates.js';
 import { esc, app } from '../util.js';
 import { icon } from './icons.js';
-import { taskMetaHTML, bindScrollShadow, openDetail, pageTitleHTML, bindPageTitle } from './board.js';
-import { confirmDialog } from './primitives.js';
+import { taskMetaHTML, bindScrollShadow, openDetail, pageTitleHTML } from './board.js';
+import { confirmDialog, openMenu } from './primitives.js';
 import {
   restoreWithToast, deleteWithUndo, restoreNoteWithToast, deleteNoteWithUndo,
   restoreMeetingWithToast, deleteMeetingWithUndo, restoreBoardWithToast, removeBoardWithUndo,
@@ -125,7 +125,7 @@ export function foldersHTML() {
   <div class="screen">
     <header class="page-head">
       <div class="page-title-row">
-        ${pageTitleHTML(tab === 'archived' ? 'Archived' : 'Deleted')}
+        ${pageTitleHTML(tab === 'archived' ? 'Archived' : 'Deleted', `${tab === 'archived' ? 'Archived' : 'Deleted'}. Switch to ${tab === 'archived' ? 'Deleted' : 'Archived'} or the menu`)}
         <span class="kicker">${rows.length} ${rows.length === 1 ? kind.slice(0, -1) : kind}</span>
       </div>
       <div class="segmented solid folder-kind" role="tablist" aria-label="Kind">
@@ -149,7 +149,15 @@ export function foldersHTML() {
 
 export function bindFolders() {
   bindScrollShadow();
-  bindPageTitle();
+  /* the title opens a small menu: Archived, Deleted, Main menu (decision 134) */
+  const title = app.querySelector('[data-lists]');
+  title?.setAttribute('aria-haspopup', 'menu');
+  title?.addEventListener('click', () => openMenu(title, [
+    { label: 'Archived', icon: 'archive', checked: UI.folder === 'archived', onClick: () => openFolder('archived') },
+    { label: 'Deleted', icon: 'trash', checked: UI.folder === 'deleted', onClick: () => openFolder('deleted') },
+    { divider: true },
+    { label: 'Main menu', icon: 'grid', onClick: () => { UI.screen = 'lists'; rerender(); } },
+  ]));
   app.querySelectorAll('[data-kind]').forEach((b) =>
     b.addEventListener('click', () => { UI.folderKind = b.dataset.kind; rerender(); }));
   /* the title is the keyboard target; a tap anywhere else on the row works too */

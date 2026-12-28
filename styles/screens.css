@@ -767,3 +767,13 @@ button.tseg-time:hover, button.tseg-time:focus-visible { color: var(--color-acce
 .sortbtn:active, .seg:active { transform: scale(0.96); }
 .nav-icon { transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275), scale var(--dur-quick) var(--ease-spring); }
 .nav-item:active .nav-icon { scale: 0.9; }
+
+/* Counts that say a card is due today or overdue (decision 131): the
+   pastel amber and red of the Medium and High priorities */
+.lcount.due-today, .side-item .count.due-today { background: var(--color-warning-bg); color: var(--color-warning-text); }
+.lcount.due-overdue, .side-item .count.due-overdue { background: var(--color-danger-bg); color: var(--color-danger-text); }
+.side-item .count.due-today, .side-item .count.due-overdue { border-radius: var(--radius-full); padding: 1px 7px; }
+
+/* New task: "Other tags ›" under the board's own tags (decision 132): text, not a chip */
+.tag-more { display: inline-flex; align-items: center; gap: 2px; min-height: 32px; margin-top: var(--space-1); padding: 0 2px; font-size: var(--text-sm); font-weight: 600; color: var(--color-accent); }
+.tag-more svg { width: 14px; height: 14px; }

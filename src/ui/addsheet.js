@@ -24,6 +24,30 @@ export function openSheet({ lane, initial = null, fixedList = null, submitLabel 
   /* opened away from a board: the board last open, if it is still there */
   if (!fixedList && !activeLists().some((l) => l.id === draft.listId)) draft.listId = activeLists()[0]?.id;
   const allTags = tagPool();
+  /* Tags (decision 132): the selected board's own tags first, then
+     "Other tags ›", plain text, which shows the rest in place. A chosen
+     tag always shows; "+ Add tag" stays last. */
+  let showAllTags = false;
+  const low = (t) => t.toLowerCase();
+  const tagGroups = () => {
+    const own = new Set(S.tasks.filter((t) => t.status === 'active' && t.listId === draft.listId).flatMap((t) => t.tags.map(low)));
+    const chosen = new Set(draft.tags.map(low));
+    const first = allTags.filter((t) => own.has(low(t)) || chosen.has(low(t)));
+    const rest = allTags.filter((t) => !own.has(low(t)) && !chosen.has(low(t)));
+    return { chosen, first, rest };
+  };
+  const tagChipsHTML = () => {
+    const { chosen, first, rest } = tagGroups();
+    const chip = (t) => `<button class="chip ${chosen.has(low(t)) ? 'on' : ''}" data-val="${esc(t)}">#${esc(t)}</button>`;
+    return [...first.map(chip), ...(showAllTags ? rest.map(chip) : []), '<button class="chip" data-addtag>+ Add tag</button>'].join('');
+  };
+  const tagMoreHTML = () => {
+    const { rest } = tagGroups();
+    if (!rest.length && !showAllTags) return '';
+    return showAllTags
+      ? '<button type="button" class="tag-more" data-tags-more aria-expanded="true">Fewer tags</button>'
+      : `<button type="button" class="tag-more" data-tags-more aria-expanded="false">Other tags (${rest.length}) ${icon('chevronRight', 14)}</button>`;
+  };
   const dueOpts = [
     { label: 'Today', value: daysFrom(0) },
     { label: 'Tomorrow', value: daysFrom(1) },
@@ -67,12 +91,10 @@ export function openSheet({ lane, initial = null, fixedList = null, submitLabel 
     </div>
     <div class="chip-group">
       <span class="microlabel">Tags</span>
-      <div class="chip-row" data-tags>
-        ${allTags.map((t) => `<button class="chip ${draft.tags.includes(t) ? 'on' : ''}" data-val="${esc(t)}">#${esc(t)}</button>`).join('')}
-        <button class="chip" data-addtag>+ Add tag</button>
-      </div>
+      <div class="chip-row" data-tags>${tagChipsHTML()}</div>
+      <div data-tags-more-wrap>${tagMoreHTML()}</div>
     </div>
-    <button class="btn btn-primary btn-block" data-submit ${draft.title.trim() ? '' : 'disabled'}>${esc(submitLabel)}</button>
+    <div class="sheet-foot"><button class="btn btn-primary btn-block" data-submit ${draft.title.trim() ? '' : 'disabled'}>${esc(submitLabel)}</button></div>
   </div>`;
   document.body.appendChild(ov);
   const unpin = pinToViewport(ov);
@@ -129,17 +151,20 @@ export function openSheet({ lane, initial = null, fixedList = null, submitLabel 
     draft.priority = chip.dataset.val;
     selectOne('[data-priority]', chip);
   });
+  const renderTags = () => { q('[data-tags]').innerHTML = tagChipsHTML(); q('[data-tags-more-wrap]').innerHTML = tagMoreHTML(); };
+  q('[data-tags-more-wrap]').addEventListener('click', (e) => {
+    if (!e.target.closest('[data-tags-more]')) return;
+    showAllTags = !showAllTags; renderTags();
+    q('[data-tags-more]')?.focus();
+  });
   q('[data-tags]').addEventListener('click', (e) => {
     const chip = e.target.closest('.chip'); if (!chip) return;
     if (chip.dataset.addtag !== undefined) {
       const name = prompt('Tag name')?.trim().replace(/^#/, '');
       if (!name) return;
-      draft.tags.push(name);
-      const nc = document.createElement('button');
-      nc.className = 'chip on';
-      nc.dataset.val = name;
-      nc.textContent = '#' + name;
-      chip.before(nc);
+      if (!draft.tags.some((t) => low(t) === low(name))) draft.tags.push(name);
+      if (!allTags.some((t) => low(t) === low(name))) allTags.push(name);
+      renderTags();
       return;
     }
     chip.classList.toggle('on');
@@ -151,6 +176,7 @@ export function openSheet({ lane, initial = null, fixedList = null, submitLabel 
     const chip = e.target.closest('.chip'); if (!chip || fixedList) return;
     draft.listId = chip.dataset.val;
     selectOne('[data-list]', chip);
+    renderTags();   // the new board's own tags
   });
   const submit = () => {
     draft.title = q('.sheet-title').value.trim();

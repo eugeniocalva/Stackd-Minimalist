@@ -102,7 +102,7 @@ export function openSchedule({ schedule, done = false, onSave, onRemove }) {
       </div>
       <p class="hint" data-hint aria-live="polite"></p>
     </div>
-    <div class="dialog-actions">
+    <div class="dialog-actions sheet-foot">
       <button class="btn btn-secondary" data-sched-remove>Remove</button>
       <button class="btn btn-primary" data-sched-save>Save</button>
     </div>

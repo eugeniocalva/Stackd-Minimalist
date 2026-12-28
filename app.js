@@ -93,6 +93,7 @@ function render() {
      drawn in place of the one that had it, unless the screen set its own */
   if (focused && shownKey && was.key === shownKey && [null, document.body].includes(document.activeElement) && refocus(focused)) putCaret(document.activeElement, caret);
   shownScreen = S.onboarded && !isDesktop.matches && !lock.locked() && !agesignal.waiting() ? UI.screen : null;
+  if (TOP_LEVEL.includes(UI.screen)) UI.lastPage = UI.screen;
   if (shownScreen === 'lists' && TOP_LEVEL.includes(from)) cameFrom = { screen: from, key: was.key, scroll: was };
 }
 

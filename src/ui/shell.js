@@ -4,7 +4,7 @@
 import {
   S, UI, listById, taskById, noteById, meetingById, openCount, folderCount, activeNotes, activeMeetings, activeLists,
   addTask, addList, reorderList, commit, rerender,
-  openAcrossBoards,
+  openAcrossBoards, dueTone, boardDueTone,
 } from '../store.js';
 import { bindHold } from './gestures.js';
 import { openAddMenu } from './addmenu.js';
@@ -185,6 +185,10 @@ function bindBoardRows(rowSel) {
   });
 }
 
+/* Counts that turn amber or red when a card is due today or overdue (decision 131) */
+const toneClass = (tone) => (tone ? ` due-${tone}` : '');
+const toneSaid = (tone) => (tone === 'overdue' ? ', some overdue' : tone === 'today' ? ', some due today' : '');
+
 /* — Archive & Bin entries (shared by the main menu and the sidebar) — */
 
 const folderEntries = () => [
@@ -218,16 +222,16 @@ export function listsMenuHTML() {
       ${invitesHTML()}
       <h2 class="menu-title">Boards</h2>
       <div class="card list-card">
-        <div class="lrow" data-open-agenda role="button" tabindex="0" aria-label="All open tasks, ${openAcrossBoards().length} open">
+        <div class="lrow ${UI.lastPage === 'all' ? 'current' : ''}" data-open-agenda role="button" tabindex="0" aria-label="All open tasks, ${openAcrossBoards().length} open${toneSaid(dueTone(openAcrossBoards()))}">
           <span class="lrow-icon">${icon('tasks', 18)}</span>
           <span class="lname">All open tasks</span>
-          <span class="lcount num">${openAcrossBoards().length}</span>
+          <span class="lcount num${toneClass(dueTone(openAcrossBoards()))}">${openAcrossBoards().length}</span>
         </div>
         ${activeLists().map((l) => `
-        <div class="lrow ${l.id === S.currentList ? 'current' : ''}" data-id="${l.id}" role="button" tabindex="0" aria-label="${esc(l.name)}, ${openCount(l.id)} open" aria-keyshortcuts="Enter Alt+ArrowUp Alt+ArrowDown Delete">
+        <div class="lrow ${l.id === S.currentList && UI.lastPage !== 'all' ? 'current' : ''}" data-id="${l.id}" role="button" tabindex="0" aria-label="${esc(l.name)}, ${openCount(l.id)} open${toneSaid(boardDueTone(l.id))}" aria-keyshortcuts="Enter Alt+ArrowUp Alt+ArrowDown Delete">
           <span class="lrow-icon">${icon('board', 18)}</span>
           <span class="lname">${esc(l.name)}</span>
-          <span class="lcount num">${openCount(l.id)}</span>
+          <span class="lcount num${toneClass(boardDueTone(l.id))}">${openCount(l.id)}</span>
         </div>`).join('')}
         <div class="lrow newlist" data-newlist role="button" tabindex="0">
           <span class="lrow-icon">${icon('plus', 18)}</span>
@@ -366,15 +370,15 @@ export function desktopHTML() {
       <div class="brand">${markSVG({ height: 12, className: 'brand-mark' })}<div class="brand-name">STACK'D</div></div>
       ${invitations().length ? `<div class="side-invites">${invitesHTML()}</div>` : ''}
       <span class="section-title side-label">Boards</span>
-      <div class="side-item side-notes ${onAgenda ? 'active' : ''}" data-open-agenda role="button" tabindex="0" aria-label="All open tasks, ${openAcrossBoards().length} open">
+      <div class="side-item side-notes ${onAgenda ? 'active' : ''}" data-open-agenda role="button" tabindex="0" aria-label="All open tasks, ${openAcrossBoards().length} open${toneSaid(dueTone(openAcrossBoards()))}">
         ${icon('tasks', 16)}
         <span class="name">All open tasks</span>
-        <span class="count num">${openAcrossBoards().length}</span>
+        <span class="count num${toneClass(dueTone(openAcrossBoards()))}">${openAcrossBoards().length}</span>
       </div>
       ${activeLists().map((l) => `
-      <div class="side-item ${onBoard && l.id === S.currentList ? 'active' : ''}" data-id="${l.id}" role="button" tabindex="0" aria-label="${esc(l.name)}, ${openCount(l.id)} open" aria-keyshortcuts="Enter Alt+ArrowUp Alt+ArrowDown Delete">
+      <div class="side-item ${onBoard && l.id === S.currentList ? 'active' : ''}" data-id="${l.id}" role="button" tabindex="0" aria-label="${esc(l.name)}, ${openCount(l.id)} open${toneSaid(boardDueTone(l.id))}" aria-keyshortcuts="Enter Alt+ArrowUp Alt+ArrowDown Delete">
         <span class="name">${esc(l.name)}</span>
-        <span class="count num">${openCount(l.id)}</span>
+        <span class="count num${toneClass(boardDueTone(l.id))}">${openCount(l.id)}</span>
       </div>`).join('')}
       <div class="side-newlist"><button class="btn btn-secondary" data-newlist>${icon('plus', 16)}New board</button></div>
       <div class="side-item side-notes ${onNotes ? 'active' : ''}" data-open-notes role="button" tabindex="0">

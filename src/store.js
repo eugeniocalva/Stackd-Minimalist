@@ -5,7 +5,7 @@
 
 import { uid } from './util.js';
 import {
-  daysFrom, nextOccurrence, addDays, daysBetween, reminderInstant,
+  daysFrom, nextOccurrence, addDays, daysBetween, reminderInstant, isOverdue,
   defaultDateFormat, isDateFormat, setDefaultDateFormat, fmtDate, fmtClock, anchorDayOf } from './dates.js';
 import { reminderKey } from './reminders.js';
 import { sanitize, toText, isEmpty } from './richtext.js';
@@ -64,7 +64,7 @@ export const PRIORITY_COLORS = ['red', 'amber', 'green', 'blue', 'violet', 'gray
 const defaultPriorities = () => [
   { id: 'high', name: 'High', color: 'red' },
   { id: 'medium', name: 'Medium', color: 'amber' },
-  { id: 'low', name: 'Low', color: 'gray' },
+  { id: 'low', name: 'Low', color: 'blue' },   // 1.7.0 (decision 133): grey looked like an unselected chip
 ];
 export const THEMES = ['light', 'dark', 'system'];
 /* Notes (docs/prd-notes.md): list order and the composer draft's own key. */
@@ -123,6 +123,7 @@ export const UI = {
   recorderDenied: false, // the microphone permission was refused on the last attempt
   sortMenu: false,
   detailFrom: null,      // 'all' when a card was opened from All open tasks, so Back returns there
+  lastPage: 'list',      // the last top-level page shown: the menu marks All open tasks when it is 'all' (decision 130)
   refocusAddsub: false,
   composer: { expanded: false, formatOpen: false, focus: null },   // Notes composer; focus = field to refocus after a render
   query: '',             // search text of the current screen; cleared on screen / board change
@@ -179,6 +180,12 @@ function migrate() {
 function withSettings(state) {
   state.theme ??= 'system';
   state.priorities ??= defaultPriorities();
+  /* 1.7.0 (decision 133): the default Low turns from grey to blue, once; a colour chosen after that stays */
+  if (!state.lowBlue) {
+    const low = state.priorities.find((p) => p.id === 'low');
+    if (low?.color === 'gray') low.color = 'blue';
+    state.lowBlue = true;
+  }
   state.labels ??= [];   // labels created in Settings; tags on tasks count too
   /* 1.7.0: when a backup file was last made here. It belongs to this device:
      not in the file, not synced, and a restore leaves it alone. */
@@ -377,6 +384,20 @@ const active = () => {
 };
 export const tasksOf = (listId) => active().filter((t) => t.listId === listId);
 export const openCount = (listId) => tasksOf(listId).filter((t) => !t.done).length;
+/** The colour of a count (decision 131): 'overdue' when one of these open
+    cards is past its day, or past its time today; else 'today' when one is
+    due today; else ''. */
+export function dueTone(tasks, now = new Date()) {
+  const today = daysFrom(0);
+  let tone = '';
+  for (const t of tasks) {
+    if (t.done || !t.due || t.due > today) continue;
+    if (t.due < today || isOverdue(t.due, t.dueTime, now)) return 'overdue';
+    tone = 'today';
+  }
+  return tone;
+}
+export const boardDueTone = (listId) => dueTone(tasksOf(listId));
 /** Deleted itself, or sitting on a deleted board. */
 const isGone = (x) => x.status === 'deleted' || (x.listId !== undefined && listById(x.listId)?.status === 'deleted');
 

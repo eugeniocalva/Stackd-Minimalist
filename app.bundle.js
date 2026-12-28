@@ -464,7 +464,8 @@
   var defaultPriorities = () => [
     { id: "high", name: "High", color: "red" },
     { id: "medium", name: "Medium", color: "amber" },
-    { id: "low", name: "Low", color: "gray" }
+    { id: "low", name: "Low", color: "blue" }
+    // 1.7.0 (decision 133): grey looked like an unselected chip
   ];
   var THEMES = ["light", "dark", "system"];
   var NOTES_SORTS = [
@@ -524,6 +525,8 @@
     sortMenu: false,
     detailFrom: null,
     // 'all' when a card was opened from All open tasks, so Back returns there
+    lastPage: "list",
+    // the last top-level page shown: the menu marks All open tasks when it is 'all' (decision 130)
     refocusAddsub: false,
     composer: { expanded: false, formatOpen: false, focus: null },
     // Notes composer; focus = field to refocus after a render
@@ -594,6 +597,11 @@
   function withSettings(state3) {
     state3.theme ??= "system";
     state3.priorities ??= defaultPriorities();
+    if (!state3.lowBlue) {
+      const low = state3.priorities.find((p) => p.id === "low");
+      if (low?.color === "gray") low.color = "blue";
+      state3.lowBlue = true;
+    }
     state3.labels ??= [];
     state3.lastFileBackupAt ??= null;
     if (!Array.isArray(state3.importLayouts)) state3.importLayouts = [];
@@ -813,6 +821,17 @@
   };
   var tasksOf = (listId) => active().filter((t2) => t2.listId === listId);
   var openCount = (listId) => tasksOf(listId).filter((t2) => !t2.done).length;
+  function dueTone(tasks, now2 = /* @__PURE__ */ new Date()) {
+    const today = daysFrom(0);
+    let tone = "";
+    for (const t2 of tasks) {
+      if (t2.done || !t2.due || t2.due > today) continue;
+      if (t2.due < today || isOverdue(t2.due, t2.dueTime, now2)) return "overdue";
+      tone = "today";
+    }
+    return tone;
+  }
+  var boardDueTone = (listId) => dueTone(tasksOf(listId));
   var isGone = (x) => x.status === "deleted" || x.listId !== void 0 && listById(x.listId)?.status === "deleted";
   function folderTasks(status3) {
     const key = status3 === "archived" ? "archivedAt" : "deletedAt";
@@ -3404,7 +3423,7 @@
       </div>
       <p class="hint" data-hint aria-live="polite"></p>
     </div>
-    <div class="dialog-actions">
+    <div class="dialog-actions sheet-foot">
       <button class="btn btn-secondary" data-sched-remove>Remove</button>
       <button class="btn btn-primary" data-sched-save>Save</button>
     </div>
@@ -3598,6 +3617,25 @@
     if (!S.priorities.some((p) => p.id === draft2.priority)) draft2.priority = "none";
     if (!fixedList && !activeLists().some((l) => l.id === draft2.listId)) draft2.listId = activeLists()[0]?.id;
     const allTags2 = allTags();
+    let showAllTags = false;
+    const low = (t2) => t2.toLowerCase();
+    const tagGroups = () => {
+      const own3 = new Set(S.tasks.filter((t2) => t2.status === "active" && t2.listId === draft2.listId).flatMap((t2) => t2.tags.map(low)));
+      const chosen = new Set(draft2.tags.map(low));
+      const first = allTags2.filter((t2) => own3.has(low(t2)) || chosen.has(low(t2)));
+      const rest = allTags2.filter((t2) => !own3.has(low(t2)) && !chosen.has(low(t2)));
+      return { chosen, first, rest };
+    };
+    const tagChipsHTML = () => {
+      const { chosen, first, rest } = tagGroups();
+      const chip = (t2) => `<button class="chip ${chosen.has(low(t2)) ? "on" : ""}" data-val="${esc(t2)}">#${esc(t2)}</button>`;
+      return [...first.map(chip), ...showAllTags ? rest.map(chip) : [], '<button class="chip" data-addtag>+ Add tag</button>'].join("");
+    };
+    const tagMoreHTML = () => {
+      const { rest } = tagGroups();
+      if (!rest.length && !showAllTags) return "";
+      return showAllTags ? '<button type="button" class="tag-more" data-tags-more aria-expanded="true">Fewer tags</button>' : `<button type="button" class="tag-more" data-tags-more aria-expanded="false">Other tags (${rest.length}) ${icon("chevronRight", 14)}</button>`;
+    };
     const dueOpts = [
       { label: "Today", value: daysFrom(0) },
       { label: "Tomorrow", value: daysFrom(1) },
@@ -3641,12 +3679,10 @@
     </div>
     <div class="chip-group">
       <span class="microlabel">Tags</span>
-      <div class="chip-row" data-tags>
-        ${allTags2.map((t2) => `<button class="chip ${draft2.tags.includes(t2) ? "on" : ""}" data-val="${esc(t2)}">#${esc(t2)}</button>`).join("")}
-        <button class="chip" data-addtag>+ Add tag</button>
-      </div>
+      <div class="chip-row" data-tags>${tagChipsHTML()}</div>
+      <div data-tags-more-wrap>${tagMoreHTML()}</div>
     </div>
-    <button class="btn btn-primary btn-block" data-submit ${draft2.title.trim() ? "" : "disabled"}>${esc(submitLabel)}</button>
+    <div class="sheet-foot"><button class="btn btn-primary btn-block" data-submit ${draft2.title.trim() ? "" : "disabled"}>${esc(submitLabel)}</button></div>
   </div>`;
     document.body.appendChild(ov);
     const unpin = pinToViewport(ov);
@@ -3722,18 +3758,25 @@
       draft2.priority = chip.dataset.val;
       selectOne("[data-priority]", chip);
     });
+    const renderTags = () => {
+      q("[data-tags]").innerHTML = tagChipsHTML();
+      q("[data-tags-more-wrap]").innerHTML = tagMoreHTML();
+    };
+    q("[data-tags-more-wrap]").addEventListener("click", (e) => {
+      if (!e.target.closest("[data-tags-more]")) return;
+      showAllTags = !showAllTags;
+      renderTags();
+      q("[data-tags-more]")?.focus();
+    });
     q("[data-tags]").addEventListener("click", (e) => {
       const chip = e.target.closest(".chip");
       if (!chip) return;
       if (chip.dataset.addtag !== void 0) {
         const name = prompt("Tag name")?.trim().replace(/^#/, "");
         if (!name) return;
-        draft2.tags.push(name);
-        const nc = document.createElement("button");
-        nc.className = "chip on";
-        nc.dataset.val = name;
-        nc.textContent = "#" + name;
-        chip.before(nc);
+        if (!draft2.tags.some((t2) => low(t2) === low(name))) draft2.tags.push(name);
+        if (!allTags2.some((t2) => low(t2) === low(name))) allTags2.push(name);
+        renderTags();
         return;
       }
       chip.classList.toggle("on");
@@ -3745,6 +3788,7 @@
       if (!chip || fixedList) return;
       draft2.listId = chip.dataset.val;
       selectOne("[data-list]", chip);
+      renderTags();
     });
     const submit = () => {
       draft2.title = q(".sheet-title").value.trim();
@@ -15684,7 +15728,7 @@ ${xref}
     }
     if (t2.status !== "active") return readOnlyHTML3(t2);
     const list3 = listById(t2.listId);
-    const dueTone = t2.due ? fmtDue(t2.due, { dueTime: t2.dueTime }).cls : "";
+    const dueTone2 = t2.due ? fmtDue(t2.due, { dueTime: t2.dueTime }).cls : "";
     const note = scheduleNote(t2);
     return `
   <div class="screen detail-screen">
@@ -15706,7 +15750,7 @@ ${xref}
         <div class="kv-row ${note ? "has-note" : ""}">
           <span class="kv-label">${icon("calendar", 16)}Due date</span>
           <span class="kv-right">
-            <button class="kv-val ${t2.due ? dueTone.replace("tag-", "is-") : "placeholder"}" data-due>${t2.due ? esc(fmtDateLong(t2.due, t2.dueTime)) : "Set date"}${icon("chevronDown", 16)}</button>
+            <button class="kv-val ${t2.due ? dueTone2.replace("tag-", "is-") : "placeholder"}" data-due>${t2.due ? esc(fmtDateLong(t2.due, t2.dueTime)) : "Set date"}${icon("chevronDown", 16)}</button>
             ${t2.due ? `<button class="kv-clear" data-due-clear aria-label="Clear dates">${icon("x", 14)}</button>` : ""}
           </span>
         </div>
@@ -16026,7 +16070,7 @@ ${xref}
   <div class="screen">
     <header class="page-head">
       <div class="page-title-row">
-        ${pageTitleHTML(tab === "archived" ? "Archived" : "Deleted")}
+        ${pageTitleHTML(tab === "archived" ? "Archived" : "Deleted", `${tab === "archived" ? "Archived" : "Deleted"}. Switch to ${tab === "archived" ? "Deleted" : "Archived"} or the menu`)}
         <span class="kicker">${rows.length} ${rows.length === 1 ? kind.slice(0, -1) : kind}</span>
       </div>
       <div class="segmented solid folder-kind" role="tablist" aria-label="Kind">
@@ -16049,7 +16093,17 @@ ${xref}
   }
   function bindFolders() {
     bindScrollShadow();
-    bindPageTitle();
+    const title = app.querySelector("[data-lists]");
+    title?.setAttribute("aria-haspopup", "menu");
+    title?.addEventListener("click", () => openMenu(title, [
+      { label: "Archived", icon: "archive", checked: UI.folder === "archived", onClick: () => openFolder("archived") },
+      { label: "Deleted", icon: "trash", checked: UI.folder === "deleted", onClick: () => openFolder("deleted") },
+      { divider: true },
+      { label: "Main menu", icon: "grid", onClick: () => {
+        UI.screen = "lists";
+        rerender();
+      } }
+    ]));
     app.querySelectorAll("[data-kind]").forEach((b) => b.addEventListener("click", () => {
       UI.folderKind = b.dataset.kind;
       rerender();
@@ -16406,6 +16460,8 @@ ${xref}
       });
     });
   }
+  var toneClass = (tone) => tone ? ` due-${tone}` : "";
+  var toneSaid = (tone) => tone === "overdue" ? ", some overdue" : tone === "today" ? ", some due today" : "";
   var folderEntries = () => [
     { tab: "archived", label: "Archived", icon: "archive", count: folderCount("archived") },
     { tab: "deleted", label: "Deleted", icon: "trash", count: folderCount("deleted") }
@@ -16429,16 +16485,16 @@ ${xref}
       ${invitesHTML()}
       <h2 class="menu-title">Boards</h2>
       <div class="card list-card">
-        <div class="lrow" data-open-agenda role="button" tabindex="0" aria-label="All open tasks, ${openAcrossBoards().length} open">
+        <div class="lrow ${UI.lastPage === "all" ? "current" : ""}" data-open-agenda role="button" tabindex="0" aria-label="All open tasks, ${openAcrossBoards().length} open${toneSaid(dueTone(openAcrossBoards()))}">
           <span class="lrow-icon">${icon("tasks", 18)}</span>
           <span class="lname">All open tasks</span>
-          <span class="lcount num">${openAcrossBoards().length}</span>
+          <span class="lcount num${toneClass(dueTone(openAcrossBoards()))}">${openAcrossBoards().length}</span>
         </div>
         ${activeLists().map((l) => `
-        <div class="lrow ${l.id === S.currentList ? "current" : ""}" data-id="${l.id}" role="button" tabindex="0" aria-label="${esc(l.name)}, ${openCount(l.id)} open" aria-keyshortcuts="Enter Alt+ArrowUp Alt+ArrowDown Delete">
+        <div class="lrow ${l.id === S.currentList && UI.lastPage !== "all" ? "current" : ""}" data-id="${l.id}" role="button" tabindex="0" aria-label="${esc(l.name)}, ${openCount(l.id)} open${toneSaid(boardDueTone(l.id))}" aria-keyshortcuts="Enter Alt+ArrowUp Alt+ArrowDown Delete">
           <span class="lrow-icon">${icon("board", 18)}</span>
           <span class="lname">${esc(l.name)}</span>
-          <span class="lcount num">${openCount(l.id)}</span>
+          <span class="lcount num${toneClass(boardDueTone(l.id))}">${openCount(l.id)}</span>
         </div>`).join("")}
         <div class="lrow newlist" data-newlist role="button" tabindex="0">
           <span class="lrow-icon">${icon("plus", 18)}</span>
@@ -16575,15 +16631,15 @@ ${xref}
       <div class="brand">${markSVG({ height: 12, className: "brand-mark" })}<div class="brand-name">STACK'D</div></div>
       ${invitations().length ? `<div class="side-invites">${invitesHTML()}</div>` : ""}
       <span class="section-title side-label">Boards</span>
-      <div class="side-item side-notes ${onAgenda ? "active" : ""}" data-open-agenda role="button" tabindex="0" aria-label="All open tasks, ${openAcrossBoards().length} open">
+      <div class="side-item side-notes ${onAgenda ? "active" : ""}" data-open-agenda role="button" tabindex="0" aria-label="All open tasks, ${openAcrossBoards().length} open${toneSaid(dueTone(openAcrossBoards()))}">
         ${icon("tasks", 16)}
         <span class="name">All open tasks</span>
-        <span class="count num">${openAcrossBoards().length}</span>
+        <span class="count num${toneClass(dueTone(openAcrossBoards()))}">${openAcrossBoards().length}</span>
       </div>
       ${activeLists().map((l) => `
-      <div class="side-item ${onBoard && l.id === S.currentList ? "active" : ""}" data-id="${l.id}" role="button" tabindex="0" aria-label="${esc(l.name)}, ${openCount(l.id)} open" aria-keyshortcuts="Enter Alt+ArrowUp Alt+ArrowDown Delete">
+      <div class="side-item ${onBoard && l.id === S.currentList ? "active" : ""}" data-id="${l.id}" role="button" tabindex="0" aria-label="${esc(l.name)}, ${openCount(l.id)} open${toneSaid(boardDueTone(l.id))}" aria-keyshortcuts="Enter Alt+ArrowUp Alt+ArrowDown Delete">
         <span class="name">${esc(l.name)}</span>
-        <span class="count num">${openCount(l.id)}</span>
+        <span class="count num${toneClass(boardDueTone(l.id))}">${openCount(l.id)}</span>
       </div>`).join("")}
       <div class="side-newlist"><button class="btn btn-secondary" data-newlist>${icon("plus", 16)}New board</button></div>
       <div class="side-item side-notes ${onNotes ? "active" : ""}" data-open-notes role="button" tabindex="0">
@@ -16819,6 +16875,7 @@ ${xref}
     keepScroll(was);
     if (focused && shownKey && was.key === shownKey && [null, document.body].includes(document.activeElement) && refocus(focused)) putCaret(document.activeElement, caret);
     shownScreen = S.onboarded && !isDesktop.matches && !locked() && !waiting() ? UI.screen : null;
+    if (TOP_LEVEL.includes(UI.screen)) UI.lastPage = UI.screen;
     if (shownScreen === "lists" && TOP_LEVEL.includes(from)) cameFrom = { screen: from, key: was.key, scroll: was };
   }
   function screenHTML() {

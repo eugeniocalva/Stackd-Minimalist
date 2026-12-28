@@ -4,7 +4,7 @@ Status: **in progress, 2026-11-29.** Phases 1 to 7 are done and
 agreed; phase 8 (the release) is under way, with the accounts setup on hold
 at the owner's request. On 2026-11-29 the owner added part E, Add by voice
 (§14): a draft, nothing built, phases 9 to 12, done before phase 8 ends.
-One hundred and twenty-eight decisions taken by the owner (§02). On 2026-12-23 the owner
+One hundred and thirty-four decisions taken by the owner (§02). On 2026-12-23 the owner
 added part F, a new logo and a Finance-style opening (§15). The decisions
 still to take are listed by phase in §11 and are
 asked when their phase starts; each answer is recorded in §02. Branch:
@@ -160,6 +160,12 @@ the exported files) are done by the owner on one TestFlight build at the end.
 | 126 | Board rows glitching on hold (owner's review of build 26) | A touch on a board row in the menu no longer builds the page under the menu for the swipe back; that waits for a sideways move. Layers built ahead have no layer of their own while they wait. Holding a row lifted it while that full-screen copy was made and dropped, and the iPhone redrew all its text |
 | 127 | The glitch after tapping away from a held row (owner's review of build 27) | Layers built ahead for a swipe are **out of the drawing** (display: none) until the swipe takes them, wherever the touch lands; the page under the menu gets its scroll back when shown. Even hidden, a full-screen layer over the page made the iPhone redraw all text |
 | 128 | Animations, from a motion guide the owner shared (five rules: ease-out, stagger lists, press feedback, 200–300 ms, menus from their button) | **Only press feedback**: rows get a light tint across their card while pressed (after 70 ms, so a scroll does not flash it); Kanban cards, Sort and List/Kanban shrink to 96 % and spring back; bottom-bar icons to 90 %. The other four were offered and not chosen |
+| 129 | Save out of reach in the Dates sheet (owner's review of build 28) | **B: the action bar is pinned** to the bottom of the sheet, always on screen, while the calendar and fields scroll above it: Remove and Save in Dates, Add task in New task. Mock-ups A (✓ by the X), B and C were shown |
+| 130 | Which entry the menu marks | Opened from **All open tasks**, the menu marks All open tasks and no board |
+| 131 | Coloured counts | The count beside each board and beside All open tasks, in the menu and the sidebar: **red** when one of its open cards is overdue (past its day, or past its time today), else **amber** when one is due today, in the pastel red and amber of the High and Medium priorities. The number stays the number of open cards |
+| 132 | Tags in New task | **The selected board's own tags first** (any tag on a card of that board), then "Other tags ›" as plain text, which shows the rest in place and becomes "Fewer tags". A chosen tag always shows; changing the board changes the list; "+ Add tag" stays last |
+| 133 | Grey Low looked unselected | **Low is blue by default**; on a device where Low still has the default grey it turns blue once; a colour chosen later stays |
+| 134 | Archived and Deleted | **The title opens a small menu**: Archived, Deleted, and Main menu |
 
 ---
 

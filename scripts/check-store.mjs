@@ -795,4 +795,29 @@ assert.equal(S.meetings.length, 0);
   Object.assign(S, { tasks: keep.tasks, lists: keep.lists, agendaSort: keep.sort }); store.commit();
 }
 
+// Coloured counts (decision 131) and the blue Low (decision 133)
+{
+  const d = (n) => daysFrom(n);
+  const at = (h, m = 0) => { const x = new Date(); x.setHours(h, m, 0, 0); return x; };
+  const t = (due, dueTime = null, done = false) => ({ due, dueTime, done });
+  assert.equal(store.dueTone([t(d(1)), t(null)]), '', 'nothing due today: no colour');
+  assert.equal(store.dueTone([t(d(0)), t(d(3))]), 'today', 'due today, no time: amber');
+  assert.equal(store.dueTone([t(d(0), '23:59')], at(9)), 'today', 'later today: amber');
+  assert.equal(store.dueTone([t(d(0), '09:00')], at(11)), 'overdue', 'today, past its time: red');
+  assert.equal(store.dueTone([t(d(0)), t(d(-1))]), 'overdue', 'red wins over amber');
+  assert.equal(store.dueTone([t(d(-2), null, true)]), '', 'a done card does not count');
+  assert.equal(S.lowBlue, true, 'the change from grey happens once');
+  /* a device from before: Low still has the default grey */
+  const saved = JSON.parse(mem.get(store.STORE_KEY));
+  mem.set(store.STORE_KEY, JSON.stringify({ ...saved, lowBlue: undefined, priorities: [{ id: 'high', name: 'High', color: 'red' }, { id: 'low', name: 'Low', color: 'gray' }] }));
+  const fresh = await import('../src/store.js?low-blue');
+  assert.equal(fresh.S.priorities.find((p) => p.id === 'low').color, 'blue', 'the old grey Low turns blue');
+  fresh.setRenderer?.(() => {});
+  fresh.updatePriority('low', { color: 'gray' });   // chosen by hand afterwards, and saved
+  assert.equal(JSON.parse(mem.get(fresh.STORE_KEY)).lowBlue, true);
+  const again = await import('../src/store.js?low-blue-2');
+  assert.equal(again.S.priorities.find((p) => p.id === 'low').color, 'gray', 'grey chosen after the change stays');
+  mem.set(store.STORE_KEY, JSON.stringify(saved));
+}
+
 console.log('check-store: all assertions passed');
