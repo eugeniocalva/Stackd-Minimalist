@@ -17,6 +17,7 @@
    Permission is only ever requested from a tap: the dates dialog's Save. */
 
 import { S, STORE_KEY, markReminderFired } from './store.js';
+import { isDesktop } from './desktop.js';
 import {
   planReminders, dueForWeb, ledgerKey, pruneLedger, summaryText,
   nativePlan, diffNative, nativeNotification, pastUnfired, deliveredSince, heldRequests, isTimely, SUMMARY_AT,
@@ -41,9 +42,11 @@ const isStandalone = () => navigator.standalone === true || matchMedia('(display
 /** Where reminders stand on this device: 'granted', 'default' (not asked
     yet), 'denied', 'install' (an iPhone Safari tab: only Home Screen apps
     may notify), 'file' (index.html opened from disk: no service worker, no
-    lasting permission) or 'unsupported'. */
+    lasting permission), 'phone' (the desktop app: reminders ring on the
+    phone only, PRD 1.7.0 decision 139) or 'unsupported'. */
 export function reminderPermission() {
   if (isNative()) return nativePermission;
+  if (isDesktop()) return 'phone';
   if (location.protocol === 'file:') return 'file';
   if (isIOS() && !isStandalone()) return 'install';
   if (typeof Notification === 'undefined') return 'unsupported';
@@ -127,7 +130,7 @@ async function show({ title, body, tag, taskId }) {
 }
 
 function startWebClock() {
-  if (typeof Notification === 'undefined' || reminderPermission() === 'file') return;
+  if (typeof Notification === 'undefined' || ['file', 'phone'].includes(reminderPermission())) return;
   const run = () => {
     checkNow();
     setInterval(checkNow, CHECK_MS);

@@ -4,8 +4,10 @@ Status: **in progress, 2026-11-29.** Phases 1 to 7 are done and
 agreed; phase 8 (the release) is under way, with the accounts setup on hold
 at the owner's request. On 2026-11-29 the owner added part E, Add by voice
 (§14): a draft, nothing built, phases 9 to 12, done before phase 8 ends.
-One hundred and thirty-four decisions taken by the owner (§02). On 2026-12-23 the owner
-added part F, a new logo and a Finance-style opening (§15). The decisions
+One hundred and forty-eight decisions taken by the owner (§02). On 2026-12-23 the owner
+added part F, a new logo and a Finance-style opening (§15). On 2026-12-28 the
+owner added part G, a Windows app connected to the phone, with the Mac prepared
+(§16): a plan, nothing built. The decisions
 still to take are listed by phase in §11 and are
 asked when their phase starts; each answer is recorded in §02. Branch:
 `release/1.7.0`, cut from `release/1.6.0` at `602b94c`.
@@ -27,6 +29,7 @@ the exported files) are done by the owner on one TestFlight build at the end.
 | D | Settings › Data: Import and export, Backup, Remembered imports | Large |
 | E | Add by voice: say a sentence to add a task, a note or a board, to change a task, or to delete one. On the device, offline (§14) | Large |
 | F | A new logo in Stack'd Finance's style, and Finance's opening: the logo and name held until the app is ready, then a fade (§15) | Medium |
+| G | A Windows app connected to the phone through accounts and sync; the Mac app prepared (§16) | Large |
 
 ## 02. Decisions taken (owner, 2026-11-26)
 
@@ -166,6 +169,20 @@ the exported files) are done by the owner on one TestFlight build at the end.
 | 132 | Tags in New task | **The selected board's own tags first** (any tag on a card of that board), then "Other tags ›" as plain text, which shows the rest in place and becomes "Fewer tags". A chosen tag always shows; changing the board changes the list; "+ Add tag" stays last |
 | 133 | Grey Low looked unselected | **Low is blue by default**; on a device where Low still has the default grey it turns blue once; a colour chosen later stays |
 | 134 | Archived and Deleted | **The title opens a small menu**: Archived, Deleted, and Main menu |
+| 135 | How Windows and the phone connect (2026-12-28) | **Accounts and sync**: the accounts setup paused on 2026-11-29 resumes; sign in with the same email on both |
+| 136 | Kind of Windows app | **A native app built with Tauri**, using the Edge engine already in Windows; the same project builds the Mac app |
+| 137 | Who installs it | **The owner only, for now**: each build is a download from its GitHub run, not signed, so Windows warns once per install (More info → Run anyway). The Microsoft Store can come with the launch |
+| 138 | The Mac | **Prepared, outside the Store**: a .dmg signed with a Developer ID and notarized by Apple, built on GitHub's Mac; it runs once the owner has made a Developer ID certificate |
+| 139 | Reminders | **The phone only**: Windows shows the tasks but never notifies, so nothing rings twice |
+| 140 | Updates on Windows | **Download each build**; running it updates the installed app and keeps its data |
+| 141 | App lock on Windows | **The PIN only**; Windows Hello can come later |
+| 142 | Add by voice on Windows | **Typed commands**: "Say or type" in the sidebar and Ctrl+K open the same sheet; the microphone shows only where the device can listen offline |
+| 143 | The Windows app's name | **"Stack'd Minimalist"** in the Start menu, the taskbar and the window title |
+| 144 | Where the iPhone keeps the session token | **The Keychain, through a small plugin of our own** in this repository; no outside code holds the token |
+| 145 | Where Windows keeps the session token | **Windows Credential Manager**, through a few lines in the app's own Rust code |
+| 146 | The Windows icon (G-1) | **A: the red tile as on the iPhone**, white mark, with Windows' rounder corners |
+| 147 | Uninstalling on Windows (G-3) | **The data is kept**, with Windows' "Delete the application data" box unticked; ticking it wipes the PC's copy |
+| 148 | Claude's choices for the Windows app (G-2) | **All agreed**: installs for the current Windows user, no administrator rights; one window (opening it again brings it forward); it keeps its size and place; closing it quits; links open in the browser; smallest window 400 × 600 (the phone layout below 900 px wide) |
 
 ---
 
@@ -1175,3 +1192,131 @@ included, and the older documents (`docs/prd-*.md`, `docs/architecture.md`)
 stay as the record of what was decided then. Outside the repository, for the
 owner: the four `ANDROID_*` and any `PLAY_SERVICE_ACCOUNT_JSON` secrets in
 GitHub, a Play Console app if one was made, and the Android app in RevenueCat.
+
+## 16. G — A Windows app connected to the phone; the Mac prepared (decisions 135 to 145)
+
+Asked for on 2026-12-28: "the proper app for Windows (only Windows for now,
+but prepare also all the needed stuff for Mac), so that I can run a proper
+app on Windows connected to my phone". A plan; nothing is built.
+
+### 16.1 What has to be true for the phone and Windows to connect
+
+1. **The accounts server is live.** Built in 1.6.0 and switched off: it
+   answers "misconfigured" until the owner's setup (Brevo, the D1 database,
+   three secrets) is done. Paused on 2026-11-29; resumed by decision 135.
+2. **The iPhone app can sign in.** Found on 2026-12-28: it cannot yet. Its
+   sign-in waits for protected storage for the session token
+   (`src/secure.js`), and no Keychain plugin was ever added, so the app
+   offers no sign-in rather than keep the token in plain storage. Decision
+   144: a small plugin of our own.
+3. **The Windows app can sign in.** It keeps the token in Windows Credential
+   Manager (decision 145), and the server lets its origin in.
+
+Once all three hold: sign in with the same email on both, and changes follow
+within seconds. The plan follows the account (RevenueCat logs the account
+in), to be checked in G4.
+
+### 16.2 Phases
+
+| Phase | What | Whose |
+|---|---|---|
+| G1 | **Accounts live.** The owner: Brevo account, domain and sender, API key; D1 database `stackd` in the EU; secrets `BREVO_API_KEY`, `PIN_PEPPER`, `CODE_PEPPER` (and `TESTERS`, pending since build 26). Claude: the D1 id and versions in `proxy/wrangler.toml`, the desktop origins, then the Deploy proxy workflow on the owner's go | Owner, then Claude |
+| G2 | **The iPhone signs in.** `plugins/secure-storage`: Swift, Keychain, this app only, this device only (no iCloud Keychain); `src/secure.js` reaches it; a TestFlight build; the owner signs in on the phone | Claude, then owner |
+| G3 | **The Windows app.** A Tauri project in `desktop/` that loads the same `www/` build; a manual workflow on GitHub's Windows machines that makes the installer; see 16.3. The owner installs it, signs in, and sees the phone's boards | Claude, then owner |
+| G4 | **Windows, finished.** "Say or type" and Ctrl+K (decision 142); the Plans page on Windows; meetings: recording with the PC's microphone, checked; files: import, export and backups saved where Windows asks | Claude, then owner |
+| G5 | **The Mac, prepared.** A Mac job in the same workflow: one .dmg for Apple-chip and Intel Macs, signed with a Developer ID and notarized with the App Store Connect key the iPhone workflow already has; the Mac's own origin and microphone sentence; skipped until the certificate is in GitHub | Claude; the certificate is the owner's |
+
+The security review before the version bump covers all of G.
+
+### 16.3 How the Windows app works (G3)
+
+- **One app, three places.** The same files as the iPhone app and the
+  website; the app tells it is on Windows and behaves as below.
+- **Settled by the owner:** reminders stay on the phone (139); the lock is
+  the PIN (141); no store, no signing, updates by running the next build (137,
+  140); the name is "Stack'd Minimalist" (143).
+- **Chosen by Claude, to be confirmed** (§16.5): an installer for the
+  current Windows user, so no administrator rights are needed; one window
+  (opening the app again brings it forward); the window keeps its size and
+  place; closing it quits the app (nothing has to keep running, decision
+  139); links to the privacy and terms pages open in the default browser;
+  the app's id `com.eugeniocalva.stackd.desktop` (not the iPhone app's);
+  no service worker (the files are inside the app); the server is told the
+  client is `windows` (and `macos`).
+- **The server** lets in the Windows origin (`http://tauri.localhost`, or
+  `https://` if the app is set to it) and the Mac's (`tauri://localhost`);
+  `scripts/check-origins.mjs` is updated with them.
+- **Outside code:** Tauri 2 and its window-state, single-instance, opener
+  and dialog plugins, and `keyring` for Credential Manager, each pinned
+  to one version after reading what it does.
+
+### 16.3a What G2 and G3 put in place (2026-12-28)
+
+- **G2:** `plugins/secure-storage` (Swift, about 100 lines): generic-password
+  items under `com.eugeniocalva.stackd.secure`, after first unlock, this
+  device only, never in iCloud Keychain; keys and sizes checked. A `file:`
+  dependency; the TestFlight workflow stops without it.
+- **Server:** `windows` and `macos` clients (a token in the body, never a
+  cookie); `https://tauri.localhost` and `tauri://localhost` let in; a
+  Windows sign-in in the server tests; `check-origins` requires both.
+- **App:** `src/desktop.js` recognises the desktop app; `src/secure.js`
+  uses the Rust commands; the server is told `windows`/`macos`; Devices
+  shows "Windows PC"/"Mac"; reminders say "on your phone" and never fire on
+  the PC; no service worker inside the app; outside links open in the browser.
+- **`desktop/`:** Tauri 2.13.1 with single-instance, window-state and
+  opener, and keyring 3.6.3 for Credential Manager, all pinned; three
+  commands only; the website's Content-Security-Policy plus Tauri's bridge;
+  installer for the current user; icons from `src/brandmark.js`
+  (`scripts/desktop-icons.mjs`).
+- **Workflow:** `.github/workflows/desktop.yml`, manual, on GitHub's
+  Windows machines: every check, then the installer as a download named with
+  the build number.
+- **Checks:** `scripts/check-secure.mjs` covers the plugin, the Rust
+  commands, the window and installer settings, the CSP against the
+  website's, and the opener's limits.
+
+### 16.4 The owner's steps
+
+- **G1:** the Brevo and Cloudflare steps saved on 2026-11-29 (about 30 to 45
+  minutes), with the screenshots of Brevo's DNS records and the existing TXT
+  records before anything goes into Cloudflare DNS.
+- **G2:** install the TestFlight build and sign in.
+- **G3:** download the installer from the GitHub run page, run it, choose
+  More info → Run anyway once, sign in.
+- **G5, when the Mac is wanted:** a Developer ID Application certificate
+  from the Apple Developer account, exported with its password and added to
+  GitHub as two secrets. Claude gives the steps then.
+
+### 16.5 Still to decide, asked when the phase starts
+
+| # | Question | Phase |
+|---|---|---|
+| G-1 | The Windows icon: the red tile as on the iPhone, or the mark alone (mock-ups first) | G3 · **answered: decision 146** |
+| G-2 | The choices Claude made in 16.3 (installer, one window, closing quits, links, id) | G3 · **answered: decision 148** |
+| G-3 | Uninstalling: keep the app's data for a reinstall, or remove it | G3 · **answered: decision 147** |
+| G-4 | The Plans page on Windows: what it says and where to buy (the iPhone) | G4 |
+| G-5 | Meetings on Windows: offer recording, or only typing and pasting | G4 |
+| G-6 | The privacy page and terms: a paragraph on the Windows app (the lawyer reads it with the others) | G4 |
+
+### 16.6 Risks
+
+- **The Edge engine inside apps** may handle downloads, the microphone and
+  file saving differently from the Edge browser: each is tried in G3 and G4
+  on a real build, and this PC can run the built app.
+- **Signing in from the app** relies on the server taking a token in a
+  header from a new origin; tested with the local server before any deploy.
+- **The plan following the account** across devices is checked in G4.
+- **Windows' warning** on an unsigned app stays until the app is signed or in
+  the Store (decision 137).
+- **The Mac** can only be built, not run, until the certificate exists, and
+  only the owner can try it on a Mac.
+
+### 16.7 Confidence
+
+About 80% overall. G1 and G3 are well understood (the server is built and
+tested; Tauri is the standard way). The least certain parts are G2's
+Keychain plugin, written without an iPhone here (TestFlight shows it), and
+the Edge engine's handling of exports and the microphone (G4). To reach
+100%: the owner's G1 setup, one TestFlight round for G2, and the owner's
+check of each Windows build.
+

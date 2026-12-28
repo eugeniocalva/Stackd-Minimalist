@@ -243,6 +243,8 @@ jobs:
             || { echo "::error::@capacitor/splash-screen is missing from the Podfile - the launch screen would not be held until the app is drawn"; exit 1; }
           grep -q "CapacitorStatusBar" ios/App/Podfile \
             || { echo "::error::@capacitor/status-bar is missing from the Podfile - the clock would stay white after the launch screen"; exit 1; }
+          grep -q "StackdSecureStorage" ios/App/Podfile \
+            || { echo "::error::plugins/secure-storage is missing from the Podfile - it is a file: dependency, run npm ci; without it the app cannot sign in"; exit 1; }
 
       # Apple's Declared Age Range needs the com.apple.developer.declared-age-range
       # entitlement (docs/prd-age-signals.md, D-7). Signing fails if the App ID

@@ -40,7 +40,7 @@ export function normalEmail(v) {
   return e.length <= 254 && EMAIL.test(e) ? e : null;
 }
 
-export const PLATFORMS = ['web', 'ios'];   // iPhone-only (PRD 1.7.0, decision 95)
+export const PLATFORMS = ['web', 'ios', 'windows', 'macos'];   // no Android (PRD 1.7.0, decision 95); the desktop apps (part G)
 /** What a device calls itself in Devices: printable, short. */
 export function cleanLabel(v) {
   const s = typeof v === 'string' ? v.replace(/[^\p{L}\p{N} .,()'+-]/gu, '').trim().slice(0, 40) : '';

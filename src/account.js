@@ -74,6 +74,8 @@ export function checkAge(year, now = new Date()) {
 
 export function deviceLabel(ua = globalThis.navigator?.userAgent || '', platform = client()) {
   if (platform === 'ios') return /iPad/.test(ua) ? 'iPad' : 'iPhone';
+  if (platform === 'windows') return 'Windows PC';   // the desktop app (PRD 1.7.0 part G)
+  if (platform === 'macos') return 'Mac';
   const os = /Windows/.test(ua) ? 'Windows' : /Mac OS X|Macintosh/.test(ua) ? 'macOS' : /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iOS' : /Linux/.test(ua) ? 'Linux' : 'another system';
   return `Browser on ${os}`;
 }

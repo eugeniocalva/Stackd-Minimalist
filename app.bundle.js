@@ -2,8 +2,44 @@
    Loaded only when index.html is opened from disk (file://), where browsers
    block ES modules. Rebuild with: npm run bundle */
 (() => {
+  // src/desktop.js
+  var bridge = () => globalThis.__TAURI__;
+  var isDesktop = () => typeof bridge()?.core?.invoke === "function";
+  var desktopOS = (ua = globalThis.navigator?.userAgent || "") => /Mac OS X|Macintosh/.test(ua) ? "macos" : "windows";
+  var invoke = (cmd, args) => bridge().core.invoke(cmd, args);
+  function initDesktop() {
+    if (!isDesktop()) return;
+    const outside = (href) => {
+      try {
+        const u = new URL(href, location.href);
+        return u.protocol === "https:" && u.origin !== location.origin || u.protocol === "mailto:" ? u.href : null;
+      } catch {
+        return null;
+      }
+    };
+    const open4 = (url) => invoke("plugin:opener|open_url", { url }).catch(() => {
+    });
+    document.addEventListener("click", (e) => {
+      const a = e.target?.closest?.("a[href]");
+      const url = a && outside(a.getAttribute("href"));
+      if (!url) return;
+      e.preventDefault();
+      open4(url);
+    }, true);
+    const own3 = window.open.bind(window);
+    window.open = (href, ...rest) => {
+      const url = outside(String(href ?? ""));
+      if (url) {
+        open4(url);
+        return null;
+      }
+      return own3(href, ...rest);
+    };
+  }
+
   // src/boot.js
   document.documentElement.dataset.stackdBoot = "started";
+  initDesktop();
 
   // src/util.js
   var uid = () => Math.random().toString(36).slice(2, 10);
@@ -543,7 +579,7 @@
     searchCaret: null
     // [start, end] to restore with it
   };
-  var isDesktop = window.matchMedia("(min-width: 900px)");
+  var isDesktop2 = window.matchMedia("(min-width: 900px)");
   function read(key) {
     try {
       return JSON.parse(localStorage.getItem(key));
@@ -2322,6 +2358,7 @@
   var isStandalone = () => navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
   function reminderPermission() {
     if (isNative()) return nativePermission;
+    if (isDesktop()) return "phone";
     if (location.protocol === "file:") return "file";
     if (isIOS() && !isStandalone()) return "install";
     if (typeof Notification === "undefined") return "unsupported";
@@ -2419,7 +2456,7 @@
     }
   }
   function startWebClock() {
-    if (typeof Notification === "undefined" || reminderPermission() === "file") return;
+    if (typeof Notification === "undefined" || ["file", "phone"].includes(reminderPermission())) return;
     const run3 = () => {
       checkNow();
       setInterval(checkNow, CHECK_MS);
@@ -3252,7 +3289,7 @@
         items[+b.dataset.i].onClick();
       }));
     };
-    if (!isDesktop.matches) {
+    if (!isDesktop2.matches) {
       const { ov, close: close2 } = overlay(`
       <div class="sheet menu-sheet" role="menu">
         <div class="sheet-handle"></div>
@@ -3327,7 +3364,7 @@
   var DELETION_URL = `${APP_ORIGIN}/account-deletion.html`;
   var TERMS_VERSION = "2026-12-24";
   var PRIVACY_VERSION = "2026-12-24";
-  var appName = () => globalThis.Capacitor?.isNativePlatform?.() ? "Minimalist" : "Stack'd";
+  var appName = () => globalThis.Capacitor?.isNativePlatform?.() ? "Minimalist" : globalThis.__TAURI__?.core ? "Stack'd Minimalist" : "Stack'd";
   function isLegacyOrigin(host = globalThis.location?.hostname || "") {
     return /(^|\.)github\.io$/i.test(host);
   }
@@ -3359,6 +3396,9 @@
       // 1.7.0 (BUG-53)
       case "install":
         return "Reminders need Stack'd on your Home Screen (iOS 16.4 or later). Tasks in this Safari tab don't move there.";
+      case "phone":
+        return `${when2}, on your phone.`;
+      // the desktop app (decision 139)
       case "file":
         return "Reminders don't work when index.html is opened from disk. Open Stack'd from the website or a local web server instead (tasks made here don't move there).";
       default:
@@ -3917,6 +3957,7 @@
   // src/net.js
   var TIMEOUT_MS = 2e4;
   var client = () => {
+    if (isDesktop()) return desktopOS();
     const p = globalThis.Capacitor?.isNativePlatform?.() ? globalThis.Capacitor.getPlatform?.() : "web";
     return p === "ios" ? p : "web";
   };
@@ -3978,10 +4019,17 @@
   // src/secure.js
   var plugin3 = () => globalThis.Capacitor?.Plugins?.SecureStorage;
   var native = () => !!globalThis.Capacitor?.isNativePlatform?.();
-  var needed = () => native();
-  var available = () => native() && ["get", "set", "remove"].every((f) => typeof plugin3()?.[f] === "function");
+  var needed = () => native() || isDesktop();
+  var available = () => isDesktop() || native() && ["get", "set", "remove"].every((f) => typeof plugin3()?.[f] === "function");
   async function get(key) {
     if (!available()) return null;
+    if (isDesktop()) {
+      try {
+        return await invoke("secure_get", { key }) ?? null;
+      } catch {
+        return null;
+      }
+    }
     try {
       return (await plugin3().get({ key }))?.value ?? null;
     } catch {
@@ -3990,11 +4038,22 @@
   }
   async function set(key, value) {
     if (!available()) return false;
+    if (isDesktop()) {
+      await invoke("secure_set", { key, value: String(value) });
+      return true;
+    }
     await plugin3().set({ key, value: String(value) });
     return true;
   }
   async function remove(key) {
     if (!available()) return;
+    if (isDesktop()) {
+      try {
+        await invoke("secure_remove", { key });
+      } catch {
+      }
+      return;
+    }
     try {
       await plugin3().remove({ key });
     } catch {
@@ -4060,6 +4119,8 @@
   }
   function deviceLabel(ua = globalThis.navigator?.userAgent || "", platform2 = client()) {
     if (platform2 === "ios") return /iPad/.test(ua) ? "iPad" : "iPhone";
+    if (platform2 === "windows") return "Windows PC";
+    if (platform2 === "macos") return "Mac";
     const os = /Windows/.test(ua) ? "Windows" : /Mac OS X|Macintosh/.test(ua) ? "macOS" : /Android/.test(ua) ? "Android" : /iPhone|iPad/.test(ua) ? "iOS" : /Linux/.test(ua) ? "Linux" : "another system";
     return `Browser on ${os}`;
   }
@@ -10813,7 +10874,7 @@ ${xref}
     }
     return UI.query;
   }
-  var searchOpen = () => isDesktop.matches || UI.searchOpen || !!UI.query;
+  var searchOpen = () => isDesktop2.matches || UI.searchOpen || !!UI.query;
   var searchToggleHTML = () => searchOpen() ? "" : `<button class="icon-btn search-toggle" data-search-open aria-label="Search">${icon("search", 20)}</button>`;
   function searchFieldHTML({ placeholder }) {
     if (!searchOpen()) return "";
@@ -10822,7 +10883,7 @@ ${xref}
   <div class="search-field" role="search">
     <span class="search-ico" aria-hidden="true">${icon("search", 16)}</span>
     <input class="input search-input" type="search" data-search value="${esc(v)}" placeholder="${esc(placeholder)}" aria-label="${esc(placeholder)}" autocomplete="off" enterkeyhint="search">
-    <button class="search-clear ${v || !isDesktop.matches ? "" : "hidden"}" data-search-clear aria-label="${v ? "Clear search" : "Close search"}">${icon("x", 16)}</button>
+    <button class="search-clear ${v || !isDesktop2.matches ? "" : "hidden"}" data-search-clear aria-label="${v ? "Clear search" : "Close search"}">${icon("x", 16)}</button>
   </div>`;
   }
   function bindSearch(root) {
@@ -10847,7 +10908,7 @@ ${xref}
     input.addEventListener("input", () => {
       clearTimeout(timer2);
       timer2 = setTimeout(() => apply2(input.value), 150);
-      clearBtn?.classList.toggle("hidden", !input.value && isDesktop.matches);
+      clearBtn?.classList.toggle("hidden", !input.value && isDesktop2.matches);
     });
     input.addEventListener("keydown", (e) => {
       if (e.key !== "Escape") return;
@@ -10857,19 +10918,19 @@ ${xref}
         apply2("");
         return;
       }
-      if (!isDesktop.matches) {
+      if (!isDesktop2.matches) {
         UI.searchOpen = false;
         rerender();
       } else input.blur();
     });
     clearBtn?.addEventListener("click", () => {
-      if (!isDesktop.matches) UI.searchOpen = false;
+      if (!isDesktop2.matches) UI.searchOpen = false;
       input.value = "";
       if (UI.query) {
         UI.query = "";
-        UI.searchFocus = isDesktop.matches;
+        UI.searchFocus = isDesktop2.matches;
         rerender();
-      } else if (!isDesktop.matches) rerender();
+      } else if (!isDesktop2.matches) rerender();
     });
     if (UI.searchFocus) {
       UI.searchFocus = false;
@@ -10909,7 +10970,7 @@ ${xref}
   }
   var moreHTML = (slot2, rest) => rest ? `<button type="button" class="showmore" data-more-rows="${esc(slot2)}">Show ${Math.min(rest, PAGE)} more<span class="hint"> · ${rest} not shown</span></button>` : "";
   function pageTitleHTML(label, aria = `${label}. Open the menu`) {
-    return isDesktop.matches ? `<h1 class="page-title-text">${esc(label)}</h1>` : `<h1 class="page-title-h"><button class="page-title" data-lists aria-label="${esc(aria)}"><span>${esc(label)}</span>${icon("chevronDown")}</button></h1>`;
+    return isDesktop2.matches ? `<h1 class="page-title-text">${esc(label)}</h1>` : `<h1 class="page-title-h"><button class="page-title" data-lists aria-label="${esc(aria)}"><span>${esc(label)}</span>${icon("chevronDown")}</button></h1>`;
   }
   function bindPageTitle() {
     app.querySelector("[data-lists]")?.addEventListener("click", () => {
@@ -13553,7 +13614,7 @@ ${xref}
         ${MEETINGS_SORTS.map(([v, label]) => `<button role="menuitemradio" aria-checked="${S.meetingsSort === v}" data-meetings-sort="${v}" class="${S.meetingsSort === v ? "active" : ""}">${label}</button>`).join("")}
       </div>` : ""}
     </span>
-    ${isDesktop.matches ? `<button class="btn btn-primary btn-sm" data-new-meeting>${icon("plus", 18)}New meeting</button>` : ""}
+    ${isDesktop2.matches ? `<button class="btn btn-primary btn-sm" data-new-meeting>${icon("plus", 18)}New meeting</button>` : ""}
   </div>`;
   }
   function bindSortbar2() {
@@ -16281,7 +16342,7 @@ ${xref}
     rerender();
   }
   function bindAgenda() {
-    if (!isDesktop.matches) {
+    if (!isDesktop2.matches) {
       bindPageTitle();
       bindScrollShadow();
     }
@@ -16832,7 +16893,7 @@ ${xref}
   }
 
   // app.js
-  var screenKey = () => [isDesktop.matches, UI.screen, S.currentList, S.view, UI.folder, UI.folderKind, UI.detailId, UI.settingsPage].join("|");
+  var screenKey = () => [isDesktop2.matches, UI.screen, S.currentList, S.view, UI.folder, UI.folderKind, UI.detailId, UI.settingsPage].join("|");
   var shownKey = null;
   function readScroll() {
     const one = (sel, prop) => app.querySelector(sel)?.[prop] || 0;
@@ -16874,7 +16935,7 @@ ${xref}
     draw2();
     keepScroll(was);
     if (focused && shownKey && was.key === shownKey && [null, document.body].includes(document.activeElement) && refocus(focused)) putCaret(document.activeElement, caret);
-    shownScreen = S.onboarded && !isDesktop.matches && !locked() && !waiting() ? UI.screen : null;
+    shownScreen = S.onboarded && !isDesktop2.matches && !locked() && !waiting() ? UI.screen : null;
     if (TOP_LEVEL.includes(UI.screen)) UI.lastPage = UI.screen;
     if (shownScreen === "lists" && TOP_LEVEL.includes(from)) cameFrom = { screen: from, key: was.key, scroll: was };
   }
@@ -16912,7 +16973,7 @@ ${xref}
       bindLock();
       return;
     }
-    if (isDesktop.matches) {
+    if (isDesktop2.matches) {
       app.innerHTML = banner + desktopHTML();
       bindDesktop();
     } else {
@@ -16978,7 +17039,7 @@ ${xref}
     shownSync = key;
     const a = document.activeElement;
     if (a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.isContentEditable)) return;
-    if (UI.screen === "settings" || UI.screen === "lists" || isDesktop.matches) rerender();
+    if (UI.screen === "settings" || UI.screen === "lists" || isDesktop2.matches) rerender();
   });
   var signedInAs = current()?.userId || null;
   onChange((a) => {
@@ -17223,7 +17284,7 @@ ${xref}
   }
   bindSwipeLeft(app, {
     canStart: (target2) => {
-      if (isDesktop.matches || !S.onboarded || locked() || waiting() || isRecording()) return false;
+      if (isDesktop2.matches || !S.onboarded || locked() || waiting() || isRecording()) return false;
       if (peeking || document.querySelector(".overlay") || target2.closest(`.bottom-nav, .hold-bar, ${FIELDS2}`)) return false;
       return UI.screen === "lists" && !!cameFrom;
     },
@@ -17235,7 +17296,7 @@ ${xref}
   });
   bindSwipeRight(app, {
     canStart: (target2, x, edge) => {
-      if (isDesktop.matches || !S.onboarded || locked() || waiting() || isRecording()) return false;
+      if (isDesktop2.matches || !S.onboarded || locked() || waiting() || isRecording()) return false;
       if (peeking || document.querySelector(".overlay") || target2.closest(`.bottom-nav, ${FIELDS2}`)) return false;
       if (UI.screen === "detail") return edge || !target2.closest(".subrow, .chip-row");
       if (!TOP_LEVEL.includes(UI.screen) || UI.screen === "notes" && UI.composer.expanded) return false;
@@ -17245,7 +17306,7 @@ ${xref}
     discard: dropWaiting,
     start: () => UI.screen === "detail" ? peekBack() : peekMenu()
   });
-  isDesktop.addEventListener("change", render);
+  isDesktop2.addEventListener("change", render);
   systemDark.addEventListener("change", render);
   render();
   launchDone();

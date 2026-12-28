@@ -59,10 +59,12 @@ OWNER_FOOTER = "Stack'd Development Studio · hi@stackdplatform.com"
 # GitHub Pages one, which keeps working for one release (PRD-accounts
 # AC-12.2). The iPhone app sends capacitor://localhost (ionic://localhost
 # before Capacitor 3); there is no Android app (PRD 1.7.0, decision 95), so
-# https://localhost and http://localhost are no longer let in. Comma-separated. No localhost ports: a
+# https://localhost and http://localhost are no longer let in. The Windows app (Tauri, PRD 1.7.0
+# part G) sends https://tauri.localhost and the Mac app tauri://localhost; both
+# hold their session as a token, never a cookie. Comma-separated. No localhost ports: a
 # local server runs the Worker from wrangler.dev.toml, which lists its own
 # (security review of 2026-11-16, docs/qa-report.md).
-ALLOWED_ORIGINS = "https://app.stackdplatform.com,https://eugeniocalva.github.io,capacitor://localhost,ionic://localhost"
+ALLOWED_ORIGINS = "https://app.stackdplatform.com,https://eugeniocalva.github.io,capacitor://localhost,ionic://localhost,https://tauri.localhost,tauri://localhost"
 # Minutes model (PRD-meetings Q15: the Phase 16 benchmark picks between the
 # small and mid tiers; the mid tier is the fallback).
 SUMMARY_MODEL = "claude-sonnet-5-5"

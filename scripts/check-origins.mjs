@@ -134,6 +134,9 @@ const allowedOrigins = ((read('proxy/wrangler.toml').match(/^ALLOWED_ORIGINS = "
 if (!allowedOrigins.includes(APP_ORIGIN)) problems.push(`proxy/wrangler.toml: ALLOWED_ORIGINS does not include ${APP_ORIGIN}`);
 /* the iPhone app sends capacitor://localhost; there is no Android app (PRD 1.7.0, decision 95), so https://localhost and http://localhost stay out */
 if (!allowedOrigins.includes('capacitor://localhost')) problems.push('proxy/wrangler.toml: ALLOWED_ORIGINS does not include capacitor://localhost (the iPhone app)');
+/* the desktop apps (PRD 1.7.0 part G): Windows serves https://tauri.localhost (useHttpsScheme), the Mac tauri://localhost */
+for (const o of ['https://tauri.localhost', 'tauri://localhost']) if (!allowedOrigins.includes(o)) problems.push(`proxy/wrangler.toml: ALLOWED_ORIGINS does not include ${o} (the desktop app)`);
+if (allowedOrigins.includes('http://tauri.localhost')) problems.push('proxy/wrangler.toml: ALLOWED_ORIGINS lets in http://tauri.localhost; the Windows app is served over https (useHttpsScheme)');
 if (/^\s*TESTERS\s*=/m.test(read('proxy/wrangler.toml'))) problems.push('proxy/wrangler.toml: TESTERS is set there; it must be a Worker secret, since the repository is public and a listed id gives anyone the tester plan');
 for (const o of ['https://localhost', 'http://localhost']) if (allowedOrigins.includes(o)) problems.push(`proxy/wrangler.toml: ALLOWED_ORIGINS still lets in ${o}, which only the Android app sent`);
 /* development servers belong in wrangler.dev.toml, never in the deployed list */

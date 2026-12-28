@@ -1,0 +1,94 @@
+# The Windows app (PRD 1.7.0 part G) -> an installer to download from the
+# run's page, on GitHub's hosted Windows machines (free on a public
+# repository; they are plentiful, unlike the Macs).
+#
+# MANUAL ONLY (workflow_dispatch). The repository is public, so there is
+# deliberately no push / pull_request trigger: nothing a fork or a pull request
+# does can start it. Only people with write access can run it
+# (Actions tab > Desktop app > Run workflow).
+#
+# For the owner only, for now (decision 137): the installer is not signed, so
+# Windows warns once per install (More info > Run anyway). Running a newer
+# installer updates the installed app and keeps its data (decision 140).
+#
+# The Mac app (G5) joins this workflow once a Developer ID certificate exists.
+
+name: Desktop app
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_number:
+        description: 'Build number, shown in the installer file name (e.g. 1)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    name: Windows installer
+    runs-on: windows-latest
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check the build number
+        shell: bash
+        env:
+          BUILD: ${{ inputs.build_number }}
+        run: |
+          [[ "$BUILD" =~ ^[0-9]{1,5}$ ]] || { echo "::error::The build number must be a whole number"; exit 1; }
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run every check
+        run: npm run check
+
+      - name: Rust, stable
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustc --version
+
+      - name: Build the app and its installer
+        run: npm run desktop
+
+      - name: Check and name the installer
+        id: installer
+        shell: bash
+        env:
+          BUILD: ${{ inputs.build_number }}
+        run: |
+          shopt -s nullglob
+          found=(desktop/target/release/bundle/nsis/*.exe)
+          [ "${#found[@]}" -eq 1 ] || { echo "::error::Expected one installer, found ${#found[@]}"; exit 1; }
+          version=$(node -p "require('./desktop/tauri.conf.json').version")
+          name="Stackd-Minimalist-${version}-build-${BUILD}-setup.exe"
+          mkdir -p out
+          cp "${found[0]}" "out/$name"
+          size=$(stat -c %s "out/$name")
+          [ "$size" -gt 1000000 ] || { echo "::error::The installer is only $size bytes"; exit 1; }
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "Installer: $name ($((size / 1024 / 1024)) MB)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.installer.outputs.name }}
+          path: out/${{ steps.installer.outputs.name }}
+          if-no-files-found: error
+          retention-days: 30

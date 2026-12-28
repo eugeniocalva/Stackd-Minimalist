@@ -73,6 +73,7 @@ const SHELL = [
   'src/net.js',
   'src/account.js',
   'src/secure.js',
+  'src/desktop.js',
   'src/sync.js',
   'src/lock.js',
   'src/agesignal.js',

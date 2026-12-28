@@ -30,6 +30,6 @@ if (location.protocol === 'file:') {
    update; from file:// there is no origin to register it for. */
 var isNative = location.protocol === 'capacitor:' ||
   !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
-if ('serviceWorker' in navigator && !isNative && /^https?:$/.test(location.protocol)) {
+if ('serviceWorker' in navigator && !isNative && !window.__TAURI__ && /^https?:$/.test(location.protocol)) {   /* not in the desktop app: its files are inside it (PRD 1.7.0 part G) */
   addEventListener('load', function () { navigator.serviceWorker.register('sw.js'); });
 }

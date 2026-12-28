@@ -39,6 +39,7 @@ function reminderHint(d, done) {
     case 'default': return `${when}. Saving asks to allow notifications.`;
     case 'denied': return `Notifications are blocked for ${appName()}. Allow them in settings to get this reminder.`;   // 1.7.0 (BUG-53)
     case 'install': return "Reminders need Stack'd on your Home Screen (iOS 16.4 or later). Tasks in this Safari tab don't move there.";
+    case 'phone': return `${when}, on your phone.`;   // the desktop app (decision 139)
     case 'file': return "Reminders don't work when index.html is opened from disk. Open Stack'd from the website or a local web server instead (tasks made here don't move there).";
     default: return "This browser can't show reminder notifications.";
   }

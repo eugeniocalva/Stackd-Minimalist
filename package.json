@@ -6,11 +6,13 @@
   "license": "UNLICENSED",
   "type": "module",
   "scripts": {
-    "check": "node scripts/check-age.mjs && node scripts/check-dates.mjs && node scripts/check-reminders.mjs && node scripts/check-store.mjs && node scripts/check-text.mjs && node scripts/check-transcript.mjs && node scripts/check-ai.mjs && node scripts/check-backup.mjs && node scripts/check-import.mjs && node scripts/check-export.mjs && node scripts/check-speech.mjs && node scripts/check-voice.mjs && node scripts/check-brand.mjs && node --disable-warning=ExperimentalWarning scripts/check-sync.mjs && node scripts/check-lock.mjs && node scripts/check-origins.mjs && node scripts/check-shell.mjs && node scripts/check-fixes-data.mjs && node scripts/check-fixes-meetings.mjs && node scripts/check-fixes-notes.mjs && node scripts/check-fixes-shell.mjs && node --disable-warning=ExperimentalWarning scripts/check-fixes-sync.mjs && node scripts/check-bundle.mjs",
+    "check": "node scripts/check-age.mjs && node scripts/check-dates.mjs && node scripts/check-reminders.mjs && node scripts/check-store.mjs && node scripts/check-text.mjs && node scripts/check-transcript.mjs && node scripts/check-ai.mjs && node scripts/check-backup.mjs && node scripts/check-import.mjs && node scripts/check-export.mjs && node scripts/check-speech.mjs && node scripts/check-voice.mjs && node scripts/check-brand.mjs && node --disable-warning=ExperimentalWarning scripts/check-sync.mjs && node scripts/check-lock.mjs && node scripts/check-secure.mjs && node scripts/check-origins.mjs && node scripts/check-shell.mjs && node scripts/check-fixes-data.mjs && node scripts/check-fixes-meetings.mjs && node scripts/check-fixes-notes.mjs && node scripts/check-fixes-shell.mjs && node --disable-warning=ExperimentalWarning scripts/check-fixes-sync.mjs && node scripts/check-bundle.mjs",
     "bundle": "node scripts/bundle.mjs",
     "build": "node scripts/build-www.mjs",
     "sync": "npm run build && cap sync",
-    "ios": "npm run build && cap sync ios && cap open ios"
+    "ios": "npm run build && cap sync ios && cap open ios",
+    "desktop": "node scripts/build-www.mjs && tauri build",
+    "desktop:dev": "node scripts/build-www.mjs && tauri build --debug --no-bundle"
   },
   "dependencies": {
     "@capacitor/core": "^8.5.0",
@@ -24,11 +26,13 @@
     "@capacitor/status-bar": "^8.0.5",
     "@capawesome/capacitor-age-signals": "0.5.1",
     "@capgo/capacitor-speech-recognition": "8.6.0",
-    "@revenuecat/purchases-capacitor": "^13.7.4"
+    "@revenuecat/purchases-capacitor": "^13.7.4",
+    "stackd-secure-storage": "file:plugins/secure-storage"
   },
   "devDependencies": {
     "@capacitor/assets": "^3.0.5",
     "@capacitor/cli": "^8.5.0",
+    "@tauri-apps/cli": "2.13.1",
     "esbuild": "^0.28.2"
   }
 }

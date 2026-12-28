@@ -6,11 +6,13 @@
    always identified by its session (PRD-accounts AC-08.3). */
 
 import { APP_TOKEN, proxyUrl } from './store.js';
+import { isDesktop, desktopOS } from './desktop.js';
 
 export const TIMEOUT_MS = 20_000;
 
-/** 'ios' | 'web': what the proxy is told in X-Stackd-Client. */
+/** 'ios' | 'windows' | 'macos' | 'web': what the proxy is told in X-Stackd-Client. */
 export const client = () => {
+  if (isDesktop()) return desktopOS();
   const p = globalThis.Capacitor?.isNativePlatform?.() ? globalThis.Capacitor.getPlatform?.() : 'web';
   return p === 'ios' ? p : 'web';
 };

@@ -27,7 +27,7 @@ const env = {
   PIN_PEPPER: 'p'.repeat(40), CODE_PEPPER: 'c'.repeat(40),
   TERMS_VERSION: '2026-12-01', PRIVACY_VERSION: '2026-12-01',
   MAIL_PROVIDER: 'stub', MAIL_OUTBOX: outbox, OWNER_FOOTER: 'Owner Name, Somewhere 1, Rome',
-  ALLOWED_ORIGINS: 'https://app.stackdplatform.com', NOW: () => t,
+  ALLOWED_ORIGINS: 'https://app.stackdplatform.com,https://tauri.localhost,tauri://localhost', NOW: () => t,
 };
 const WEB = 'https://app.stackdplatform.com';
 
@@ -371,6 +371,22 @@ db.raw.prepare("INSERT INTO records (user_id, kind, id, rev, changed_at, deleted
 const gone = await retention(env, t);
 assert.deepEqual([gone.tombstones, gone.sessions], [1, 1], 'an old tombstone and an idle session go');
 assert.equal(db.raw.prepare("SELECT COUNT(*) AS n FROM records WHERE id = 'recent'").get().n, 1, 'a recent tombstone stays');
+
+/* ── the Windows and Mac apps (PRD 1.7.0 part G): shells, a token in the body ── */
+code = await codeFor(BEN);
+ticket = (await call('/v1/auth/verify', { body: { email: BEN, code } })).body.ticket;
+r = await call('/v1/auth/signin', { body: { email: BEN, ticket, pin: '7531', label: 'Windows PC' }, client: 'windows', origin: 'https://tauri.localhost' });
+assert.equal(r.status, 200, `Windows sign-in ${JSON.stringify(r.body)}`);
+assert.ok(typeof r.body.token === 'string' && r.body.token.length >= 20, 'the Windows app gets its token in the body');
+assert.equal(r.headers.get('Set-Cookie'), null, 'and no cookie');
+const benPc = r.body.token;
+r = await call('/v1/account', { method: 'GET', token: benPc, client: 'windows', origin: 'https://tauri.localhost' });
+assert.equal(r.status, 200);
+assert.ok(r.body.account.devices.some((d) => d.platform === 'windows' && d.label === 'Windows PC' && d.current), 'Devices shows the PC');
+code = await codeFor(BEN);
+ticket = (await call('/v1/auth/verify', { body: { email: BEN, code } })).body.ticket;
+r = await call('/v1/auth/signin', { body: { email: BEN, ticket, pin: '7531', label: 'Linux' }, client: 'linux' });
+assert.equal(r.status, 400, 'an unknown client is refused');
 
 /* ── nothing sensitive in the logs ──────────────────────────────────── */
 const secrets = [ANA, BEN, '2580', '3691', '4826', ...outbox.filter((m) => m.template === 'code').map((m) => /(\d{6})/.exec(m.text)[1])];

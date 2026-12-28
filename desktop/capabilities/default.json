@@ -1,0 +1,14 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "What the page may ask of the app: the window's own state, and opening https and mailto links (the privacy page, the terms, the contact address) in the default browser. The secure_* commands are the app's own and need no permission entry.",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "window-state:default",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [{ "url": "https://*" }, { "url": "mailto:*" }]
+    }
+  ]
+}
