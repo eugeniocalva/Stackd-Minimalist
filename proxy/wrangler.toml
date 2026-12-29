@@ -38,14 +38,17 @@ id = "5db8ec1359f04d0281e126e1d0948147"
 #     Variables and Secrets): add the secret BREVO_API_KEY
 #   [vars] below already hold MAIL_PROVIDER, MAIL_FROM, MAIL_REPLY_TO and OWNER_FOOTER
 # Accounts stay off (503) until the key and a stackdplatform.com sender are there.
-# [[d1_databases]]
-# binding = "DB"
-# database_name = "stackd"
-# database_id = "REPLACE_WITH_D1_DATABASE_ID"
-# migrations_dir = "migrations"
-#
-# [triggers]
-# crons = ["17 3 * * *"]   # the daily clean-up (src/retention.js)
+# On since 2026-12-29 (PRD 1.7.0 part G, phase G1): the database was made by
+# the owner in the dashboard, EU jurisdiction; the peppers and BREVO_API_KEY
+# are Worker secrets, set in the dashboard.
+[[d1_databases]]
+binding = "DB"
+database_name = "stackd"
+database_id = "96f73f8f-f35c-48d8-ad95-d953b8caa193"
+migrations_dir = "migrations"
+
+[triggers]
+crons = ["17 3 * * *"]   # the daily clean-up (src/retention.js)
 
 [vars]
 # Account emails (PRD-accounts US-09; PRD 1.7.0 decision 60 and the sender
@@ -55,6 +58,10 @@ MAIL_PROVIDER = "brevo"
 MAIL_FROM = "Stack'd <account@stackdplatform.com>"
 MAIL_REPLY_TO = "hi@stackdplatform.com"
 OWNER_FOOTER = "Stack'd Development Studio · hi@stackdplatform.com"
+# The Terms and Privacy Policy an account accepts: the same dates as
+# TERMS_VERSION and PRIVACY_VERSION in src/legal.js (check-origins compares).
+TERMS_VERSION = "2026-12-24"
+PRIVACY_VERSION = "2026-12-24"
 # Origins the web app is served from: the new address (1.6.0) and the old
 # GitHub Pages one, which keeps working for one release (PRD-accounts
 # AC-12.2). The iPhone app sends capacitor://localhost (ionic://localhost

@@ -137,6 +137,11 @@ if (!allowedOrigins.includes('capacitor://localhost')) problems.push('proxy/wran
 /* the desktop apps (PRD 1.7.0 part G): Windows serves https://tauri.localhost (useHttpsScheme), the Mac tauri://localhost */
 for (const o of ['https://tauri.localhost', 'tauri://localhost']) if (!allowedOrigins.includes(o)) problems.push(`proxy/wrangler.toml: ALLOWED_ORIGINS does not include ${o} (the desktop app)`);
 if (allowedOrigins.includes('http://tauri.localhost')) problems.push('proxy/wrangler.toml: ALLOWED_ORIGINS lets in http://tauri.localhost; the Windows app is served over https (useHttpsScheme)');
+/* the documents an account accepts (PRD 1.7.0 G1): the server asks for the versions the app shows */
+for (const [name, version] of [['TERMS_VERSION', TERMS_VERSION], ['PRIVACY_VERSION', PRIVACY_VERSION]]) {
+  const m = new RegExp(`^${name} = "([^"]*)"`, 'm').exec(read('proxy/wrangler.toml'));
+  if (m && m[1] !== version) problems.push(`proxy/wrangler.toml: ${name} is ${m[1]} but src/legal.js shows ${version}; registering would refuse every account`);
+}
 if (/^\s*TESTERS\s*=/m.test(read('proxy/wrangler.toml'))) problems.push('proxy/wrangler.toml: TESTERS is set there; it must be a Worker secret, since the repository is public and a listed id gives anyone the tester plan');
 for (const o of ['https://localhost', 'http://localhost']) if (allowedOrigins.includes(o)) problems.push(`proxy/wrangler.toml: ALLOWED_ORIGINS still lets in ${o}, which only the Android app sent`);
 /* development servers belong in wrangler.dev.toml, never in the deployed list */
