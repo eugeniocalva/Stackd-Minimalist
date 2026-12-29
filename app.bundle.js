@@ -4242,6 +4242,22 @@
 
   // src/agesignal.js
   var ADULT = 18;
+  var ASK_TIMEOUT_MS = 1e4;
+  var LATE = /* @__PURE__ */ Symbol("late");
+  var within = (promise, ms) => new Promise((resolve2, reject) => {
+    const t2 = setTimeout(() => resolve2(LATE), ms);
+    Promise.resolve(promise).then((v) => {
+      clearTimeout(t2);
+      resolve2(v);
+    }, (e) => {
+      clearTimeout(t2);
+      reject(e);
+    });
+  });
+  var applies = async (p, ms) => {
+    const req = await within(p.getRegulatoryRequirements(), ms).catch(() => null);
+    return req !== LATE && !!req?.ageAssuranceRequired;
+  };
   var plugin4 = () => {
     const cap2 = globalThis.Capacitor;
     return cap2?.isNativePlatform?.() ? cap2.Plugins?.AgeSignals || null : null;
@@ -4268,25 +4284,27 @@
     listeners2.add(fn);
     return () => listeners2.delete(fn);
   }
-  async function check() {
+  async function check({ timeoutMs = ASK_TIMEOUT_MS } = {}) {
     if (fake !== void 0) return set2(fake);
     const p = plugin4();
     if (!p) return set2(null);
     try {
-      const req = await p.getRegulatoryRequirements().catch(() => null);
-      if (!req?.ageAssuranceRequired) return set2(answer ?? null);
-      return set2(read3(await p.requestAgeRange({ ageGates: [ADULT] })));
+      if (!await applies(p, timeoutMs)) return set2(answer ?? null);
+      const r = await within(p.requestAgeRange({ ageGates: [ADULT] }), timeoutMs);
+      return set2(r === LATE ? answer ?? null : read3(r));
     } catch {
       return set2(answer ?? null);
     }
   }
-  async function ask() {
+  async function ask({ timeoutMs = ASK_TIMEOUT_MS } = {}) {
     if (fake !== void 0) return set2(fake);
     if (answer) return answer;
     const p = plugin4();
     if (!p) return set2(null);
     try {
-      return set2(read3(await p.requestAgeRange({ ageGates: [ADULT] })));
+      if (!await applies(p, timeoutMs)) return set2(null);
+      const r = await within(p.requestAgeRange({ ageGates: [ADULT] }), timeoutMs);
+      return set2(r === LATE ? null : read3(r));
     } catch {
       return set2(null);
     }
@@ -14832,14 +14850,14 @@ ${xref}
     if (r.best || r.candidates.length) return r;
     const said2 = norm2(spoken).split(" ").filter((w) => !LEAD.has(w));
     if (!said2.length || said2.join("").length < 4) return r;
-    const within = items.filter((it) => {
+    const within2 = items.filter((it) => {
       const t2 = norm2(it.name).split(" ");
       let k = 0;
       for (const w of t2) if (k < said2.length && (w === said2[k] || said2[k].length > 3 && score(said2[k], w) >= GOOD)) k += 1;
       return k === said2.length;
     });
-    if (within.length === 1) return { best: within[0], candidates: [] };
-    return { best: null, candidates: within };
+    if (within2.length === 1) return { best: within2[0], candidates: [] };
+    return { best: null, candidates: within2 };
   }
   function closest(spoken, items, n = 8) {
     return items.map((it) => ({ it, s: Math.max(score(spoken, it.name), norm2(it.name).includes(norm2(spoken)) ? 0.7 : 0) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s).slice(0, n).map((x) => x.it);

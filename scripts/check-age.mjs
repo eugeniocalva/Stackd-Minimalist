@@ -45,7 +45,7 @@ assert.deepEqual(calls, ['getRegulatoryRequirements'], 'no sheet outside the reg
 fresh(); next = { req: { ageAssuranceRequired: true, regulatoryFeatures: ['DECLARED_AGE_RANGE_REQUIRED'] }, request: { status: 'SHARED', ageRange: { upperBound: 17 } } };
 assert.deepEqual(await age.check(), { age: 'minor', waiting: false });
 assert.deepEqual(calls, ['getRegulatoryRequirements', 'requestAgeRange {"ageGates":[18]}']);
-fresh(); next = { request: { status: 'NOT_SHARED' } };
+fresh(); next = { req: { ageAssuranceRequired: true, regulatoryFeatures: ['DECLARED_AGE_RANGE_REQUIRED'] }, request: { status: 'NOT_SHARED' } };
 assert.equal(await age.ask(), null, 'a declined sheet is no answer');
 
 /* a minor whose parent has not approved yet waits; the next check (the app comes back) lets the app open, and says so */
@@ -60,14 +60,33 @@ await age.check();
 assert.equal(age.waiting(), false); assert.deepEqual(told, { age: 'minor', waiting: false });
 off();
 
-/* when needed: may prompt, with the 18 gate; an answer is not asked again */
-fresh(); next = { request: { status: 'SHARED', ageRange: { lowerBound: 18 } } };
+/* when needed, where Apple's age rules apply: may prompt, with the 18 gate; an answer is not asked again */
+fresh(); next = { req: REGULATED, request: { status: 'SHARED', ageRange: { lowerBound: 18 } } };
 assert.deepEqual(await age.ask(), { age: 'adult', waiting: false });
 await age.ask();
-assert.deepEqual(calls, ['requestAgeRange {"ageGates":[18]}']);
+assert.deepEqual(calls, ['getRegulatoryRequirements', 'requestAgeRange {"ageGates":[18]}']);
+
+/* elsewhere, no sheet and no answer: the birth year (owner's test of build 30, where the request never answered) */
+fresh(); next = { req: { ageAssuranceRequired: false, regulatoryFeatures: [] }, request: { status: 'SHARED', ageRange: { lowerBound: 18 } } };
+assert.equal(await age.ask(), null);
+assert.deepEqual(calls, ['getRegulatoryRequirements'], 'no sheet outside the regulated regions');
+
+/* a store that never answers is no answer, within the time limit */
+const realReq = plugin.requestAgeRange, realRegs = plugin.getRegulatoryRequirements;
+plugin.requestAgeRange = () => new Promise(() => {});
+fresh(); next = { req: REGULATED };
+let t0 = Date.now();
+assert.equal(await age.ask({ timeoutMs: 40 }), null, 'a request that never answers');
+assert.ok(Date.now() - t0 < 1000, 'and it does not wait long');
+plugin.getRegulatoryRequirements = () => new Promise(() => {});
+fresh(); t0 = Date.now();
+assert.equal(await age.ask({ timeoutMs: 40 }), null, 'a region question that never answers');
+assert.equal(await age.check({ timeoutMs: 40 }), null);
+assert.ok(Date.now() - t0 < 1000);
+plugin.requestAgeRange = realReq; plugin.getRegulatoryRequirements = realRegs;
 
 /* a failing store is no answer, never an error */
-fresh(); next = { err: new Error('API_NOT_AVAILABLE') };
+fresh(); next = { req: REGULATED, err: new Error('API_NOT_AVAILABLE') };
 assert.equal(await age.ask(), null);
 fresh(); next = { req: REGULATED, err: new Error('API_NOT_AVAILABLE') };
 assert.equal(await age.check(), null);

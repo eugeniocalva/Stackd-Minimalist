@@ -17,6 +17,24 @@
 
 export const ADULT = 18;
 
+/** The longest the app waits for the store (1.7.0, owner's test of build 30:
+    without the Declared Age Range capability on the App ID, Apple's request
+    never answered, and Create an account waited for ever). After this, no
+    answer: the birth year, as everywhere the store says nothing. */
+export const ASK_TIMEOUT_MS = 10_000;
+const LATE = Symbol('late');
+/** The plugin's promise, or LATE when it takes longer than `ms`. */
+const within = (promise, ms) => new Promise((resolve, reject) => {
+  const t = setTimeout(() => resolve(LATE), ms);
+  Promise.resolve(promise).then((v) => { clearTimeout(t); resolve(v); }, (e) => { clearTimeout(t); reject(e); });
+});
+/** Apple says its age rules apply here (the regulated regions). Only there is
+    the system sheet asked for, at launch and when the app needs the answer. */
+const applies = async (p, ms) => {
+  const req = await within(p.getRegulatoryRequirements(), ms).catch(() => null);
+  return req !== LATE && !!req?.ageAssuranceRequired;
+};
+
 const plugin = () => {
   const cap = globalThis.Capacitor;
   return cap?.isNativePlatform?.() ? cap.Plugins?.AgeSignals || null : null;
@@ -54,26 +72,30 @@ export function onChange(fn) { listeners.add(fn); return () => listeners.delete(
 /** At launch and when the app comes back (California AB 1043: on download
     and launch). The sheet only where Apple says the law applies, where the
     system shares without a prompt. */
-export async function check() {
+export async function check({ timeoutMs = ASK_TIMEOUT_MS } = {}) {
   if (fake !== undefined) return set(fake);
   const p = plugin();
   if (!p) return set(null);
   try {
-    const req = await p.getRegulatoryRequirements().catch(() => null);
-    if (!req?.ageAssuranceRequired) return set(answer ?? null);
-    return set(read(await p.requestAgeRange({ ageGates: [ADULT] })));
+    if (!(await applies(p, timeoutMs))) return set(answer ?? null);
+    const r = await within(p.requestAgeRange({ ageGates: [ADULT] }), timeoutMs);
+    return set(r === LATE ? answer ?? null : read(r));
   } catch { return set(answer ?? null); }
 }
 
-/** When the app needs the answer (creating an account, buying a plan): may
-    show the store's prompt once; the store remembers the user's choice. */
-export async function ask() {
+/** When the app needs the answer (creating an account, buying a plan): where
+    Apple says its age rules apply, may show the store's prompt once (the
+    store remembers the user's choice); elsewhere, no answer, so the birth
+    year as before (PRD age signals §04, 2). Never longer than timeoutMs. */
+export async function ask({ timeoutMs = ASK_TIMEOUT_MS } = {}) {
   if (fake !== undefined) return set(fake);
   if (answer) return answer;
   const p = plugin();
   if (!p) return set(null);
   try {
-    return set(read(await p.requestAgeRange({ ageGates: [ADULT] })));
+    if (!(await applies(p, timeoutMs))) return set(null);
+    const r = await within(p.requestAgeRange({ ageGates: [ADULT] }), timeoutMs);
+    return set(r === LATE ? null : read(r));
   } catch { return set(null); }
 }
 

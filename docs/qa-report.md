@@ -1101,3 +1101,18 @@ BUG-18 (redraw speed with thousands of tasks, left for later).
     browser.
   - The iPhone web view has no Content-Security-Policy; only the website
     gets `_headers`. Nothing found relies on one.
+
+### Owner's test of build 30 (2026-12-29): Create an account froze
+
+- **Found:** on the iPhone, Create an account greyed the sheet and the app
+  stopped answering; back and close did nothing. Create an account first
+  asks Apple's Declared Age Range (`agesignal.ask()`), and the TestFlight
+  builds do not carry its capability yet (PRD age signals D-7: the
+  capability on the App ID and `IOS_DECLARED_AGE_RANGE`, still the
+  owner's). Apple's request never answered.
+- **Fixed:** `ask()` now asks Apple only where Apple says its age rules
+  apply (`getRegulatoryRequirements`), as `check()` already did at launch;
+  elsewhere there is no answer and the birth year is asked, as §04, 2 of the
+  age PRD says. Both calls give up after 10 seconds (`ASK_TIMEOUT_MS`).
+  `check-age` covers the region gate and a store that never answers.
+- **Seen here:** the checks. **On the phone only:** build 31.
