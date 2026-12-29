@@ -39,12 +39,13 @@ id = "5db8ec1359f04d0281e126e1d0948147"
 #   [vars] below already hold MAIL_PROVIDER, MAIL_FROM, MAIL_REPLY_TO and OWNER_FOOTER
 # Accounts stay off (503) until the key and a stackdplatform.com sender are there.
 # On since 2026-12-29 (PRD 1.7.0 part G, phase G1): the database was made by
-# the owner in the dashboard, EU jurisdiction; the peppers and BREVO_API_KEY
+# Claude from the owner's PC, EU jurisdiction (the first one, made in the
+# dashboard, had only a Western Europe hint and was deleted empty); the peppers and BREVO_API_KEY
 # are Worker secrets, set in the dashboard.
 [[d1_databases]]
 binding = "DB"
 database_name = "stackd"
-database_id = "96f73f8f-f35c-48d8-ad95-d953b8caa193"
+database_id = "5b197f13-d972-490c-a141-e951080ecb74"
 migrations_dir = "migrations"
 
 [triggers]
