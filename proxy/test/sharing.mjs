@@ -30,7 +30,7 @@ async function call(path, { method = 'POST', body, token } = {}) {
 async function account(email, pin = '2580') {
   t += 61_000;
   await call('/v1/auth/start', { body: { email } });
-  const code = /code is (\d{6})/.exec([...outbox].reverse().find((m) => m.to === email).text)[1];
+  const code = /code is:\n(\d{6})\n/.exec([...outbox].reverse().find((m) => m.to === email).text)[1];
   const v = await call('/v1/auth/verify', { body: { email, code } });
   const path = v.body.account === 'new' ? '/v1/auth/register' : '/v1/auth/signin';
   const r = await call(path, { body: { email, ticket: v.body.ticket, pin, adult: true, termsVersion: 'v1', privacyVersion: 'v1', label: 'iPhone' } });

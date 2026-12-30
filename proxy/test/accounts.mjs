@@ -42,7 +42,7 @@ async function call(path, { method = 'POST', body, client = 'ios', token, cookie
   const text = await res.text();
   return { status: res.status, headers: res.headers, body: text ? JSON.parse(text) : null };
 }
-const lastCode = (to) => { const m = [...outbox].reverse().find((x) => x.to === to && x.template === 'code'); return /code is (\d{6})/.exec(m.text)[1]; };
+const lastCode = (to) => { const m = [...outbox].reverse().find((x) => x.to === to && x.template === 'code'); return /code is:\n(\d{6})\n/.exec(m.text)[1]; };
 const tick = (ms) => { t += ms; };
 async function codeFor(email, opts) {
   tick(61_000);

@@ -6,9 +6,12 @@ const LINE = 'You receive this because of activity on your Stack\'d account.';
 const when = (at) => new Date(at).toUTCString().replace(' GMT', ' UTC');
 
 export const TEMPLATES = {
+  /* "verification code" and the code alone on its line: what phones look for
+     to offer it above the keyboard (PRD 1.7.0 decision 153). The subject
+     carries it too, so it can be read in the notification. */
   code: ({ code }) => ({
-    subject: `Your Stack'd code: ${code}`,
-    text: `Your Stack'd sign-in code is ${code}.\n\nIt is valid for 10 minutes.\n\nIf you did not ask for this, ignore this message.`,
+    subject: `Your Stack'd verification code: ${code}`,
+    text: `Your verification code is:\n${code}\n\nIt is valid for 10 minutes. If you did not ask for this, ignore this message.`,
   }),
   new_signin: ({ label, at }) => ({
     subject: 'New sign-in to your Stack\'d account',

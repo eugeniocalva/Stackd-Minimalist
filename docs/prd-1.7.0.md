@@ -4,7 +4,7 @@ Status: **in progress, 2026-11-29.** Phases 1 to 7 are done and
 agreed; phase 8 (the release) is under way, with the accounts setup on hold
 at the owner's request. On 2026-11-29 the owner added part E, Add by voice
 (§14): a draft, nothing built, phases 9 to 12, done before phase 8 ends.
-One hundred and fifty-two decisions taken by the owner (§02). On 2026-12-23 the owner
+One hundred and fifty-three decisions taken by the owner (§02). On 2026-12-23 the owner
 added part F, a new logo and a Finance-style opening (§15). On 2026-12-28 the
 owner added part G, a Windows app connected to the phone, with the Mac prepared
 (§16): a plan, nothing built. The decisions
@@ -187,6 +187,7 @@ the exported files) are done by the owner on one TestFlight build at the end.
 | 150 | The bottom bar with that page | **A: Tasks is All open tasks**, lit there and one tap away from anywhere; a board is opened from Boards, which is lit while one is open. Chosen from a mock-up; the other option kept Tasks on the last board |
 | 151 | Coming back to an app the iPhone kept alive | **All open tasks after 30 minutes or more away**; sooner, the page you left. Not while a sheet or a dialog is open, a recording runs, something is being typed, or an import or export is under way. A wide window (Windows, the website) stays as it was left |
 | 152 | The PIN's hash on the server | **10 000 rounds instead of 100 000**: Cloudflare's free plan stops a request after 10 ms of computing, and the old number took 16 to 28 ms, so creating an account could be refused at the PIN. Changed while there was no account; deployed on 2026-12-30 |
+| 153 | The wording of the code email (first sign-in on build 32) | **"Your Stack'd verification code: 123456"**, and in the text the code alone on its line. The iPhone did not offer the code above the keyboard: it had arrived in Gmail, whose codes iOS takes from the notification since iOS 26, by rules Apple does not publish. The app's field is marked as it should be. A button in the email that opens the app signed in would not depend on that; left for after 1.7.0 |
 
 ---
 

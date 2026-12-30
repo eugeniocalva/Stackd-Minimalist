@@ -38,7 +38,10 @@ assert.deepEqual(Object.keys(body).sort(), ['replyTo', 'sender', 'subject', 'tag
 assert.deepEqual(body.replyTo, { email: 'hi@stackdplatform.com' }, 'a reply reaches a mailbox that is read');
 assert.deepEqual(body.sender, { name: "Stack'd", email: 'code@stackdplatform.com' });
 assert.deepEqual(body.to, [{ email: 'ana@example.com' }]);
-assert.equal(body.subject, "Your Stack'd code: 482913");
+assert.equal(body.subject, "Your Stack'd verification code: 482913");
+/* phones offer a code above the keyboard when it stands by itself next to "verification code" (PRD 1.7.0 decision 153) */
+assert.ok(body.textContent.startsWith('Your verification code is:\n482913\n\n'), 'the code is alone on its line, at the start');
+assert.equal(body.textContent.match(/\d{4,}/g).length, 1, 'and no other number could be taken for it');
 assert.ok(body.textContent.includes('valid for 10 minutes') && body.textContent.includes('If you did not ask for this, ignore this message.'));
 assert.ok(body.textContent.endsWith("Stack'd Development Studio · hi@stackdplatform.com\nYou receive this because of activity on your Stack'd account.\n"), 'the footer and the closing line (AC-09.2)');
 assert.ok(!/https?:\/\//.test(body.textContent), 'no link in the message (AC-09.3)');
