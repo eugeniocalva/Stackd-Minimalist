@@ -479,7 +479,15 @@ assert.equal(S.plan.tier, 'free');
 assert.ok(S.plan.subscriberId.length >= 16, 'a subscriber id is generated once');
 store.save();   // the v1 test above left another instance's document in storage
 assert.equal(JSON.parse(mem.get(store.STORE_KEY)).plan?.subscriberId, S.plan.subscriberId, 'and persisted with the main document');
-assert.deepEqual(S.ai, { proxyUrl: null, disclosed: false, consented: false });
+assert.deepEqual(S.ai, { proxyUrl: null, disclosed: false, disclosedAudio: false, consented: false, notices: 2 });
+{ // 1.7.0 review: the notices changed, so one that was seen before the update is shown again, once; the recording consent stays
+  const kept = mem.get(store.STORE_KEY), old = JSON.parse(kept);
+  old.ai = { proxyUrl: null, disclosed: true, disclosedAudio: true, consented: true }; mem.set(store.STORE_KEY, JSON.stringify(old));
+  const updated = await import('../src/store.js?notices'); assert.deepEqual(updated.S.ai, { proxyUrl: null, disclosed: false, disclosedAudio: false, consented: true, notices: 2 });
+  updated.markDisclosed('summarise');
+  assert.equal((await import('../src/store.js?notices2')).S.ai.disclosed, true, 'and not at every start');
+  mem.set(store.STORE_KEY, kept);
+}
 const m1 = store.newMeeting();
 assert.equal(store.UI.screen, 'meeting');
 assert.equal(store.UI.detailId, m1.id);

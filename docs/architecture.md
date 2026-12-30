@@ -989,7 +989,8 @@ state so the app can refresh its cache from any response.
 | `POST /v1/transcribe` | multipart: `audio` (≤ 40 MB, `audio/mp4` or `audio/webm`), `durationMs` | `{ jobId }` after the provider accepted the upload | reserves `ceil(durationMs / 60000)` minutes; refunded on provider failure |
 | `GET /v1/transcribe/:jobId` | — | `{ state: 'queued'|'processing'|'done'|'error', transcript?: { segments, speakers }, code? }` | — |
 | `POST /v1/summarise` | `{ transcript: { segments, speakers }, meetingDate, priorities: ['High','Medium','Low'], dateFormat }` | `{ minutes: { summary, decisions, openQuestions }, actions: [ { title, due, priority, excerpt } ] }` | 1 summary on success |
-| `GET /v1/allowance` | — | `{ tier, renewsAt, audioSecondsLeft, audioSecondsTotal, summariesLeft, summariesTotal }` | — |
+| `DELETE /v1/transcribe/:id` | — | `{ ok }`; the app has the transcript: the job row goes, and the recording and text at the provider (1.7.0 decision 168) | `bad_request` (404 unknown, 409 not finished) |
+| `GET /v1/allowance` | — | `{ tier, renewsAt, audioSecondsLeft, audioSecondsTotal, summariesLeft, summariesTotal, onSale }`; `onSale` is `PLANS_ON_SALE` (1.7.0 §17) | — |
 | `POST /v1/rc-webhook` | RevenueCat event (signed) | 204 | invalidates `rccache:{id}` |
 
 **Error codes** (`ErrorCode`): `offline` (client-side), `unauthorized`
@@ -1605,7 +1606,7 @@ says so and the two documents were updated to match.
   GitHub Pages redirects the old `github.io` address, which would strand
   the browser data stored there and make AC-12.2 impossible; and GitHub
   Pages cannot send response headers, so `frame-ancestors` and a real
-  Content-Security-Policy are out of reach. `app.stackdplatform.com` is
+  Content-Security-Policy are out of reach. `minimalist.stackdplatform.com` is
   served by Cloudflare from the same repository with a `_headers` file;
   GitHub Pages keeps serving the old address, where the same code shows
   the move banner and offers no account.
@@ -1798,7 +1799,7 @@ deletes the user row and everything cascades. KV keeps what it has today
 
 ```
 ┌──────────────── device ────────────────┐        ┌────────────── Cloudflare ──────────────┐
-│ web:   app.stackdplatform.com          │        │ proxy/ (Worker)                        │
+│ web:   minimalist.stackdplatform.com          │        │ proxy/ (Worker)                        │
 │        (static, _headers: CSP)         │  HTTPS │  /v1/auth/*   codes · PIN · sessions   │
 │ shells: capacitor://localhost          ├───────▶│  /v1/account  profile · devices ·      │
 │                                        │ cookie │               export · delete          │
@@ -1814,13 +1815,14 @@ deletes the user row and everything cascades. KV keeps what it has today
 ### Identity on every request
 
 `identify(request, env)` in `proxy/src/auth/sessions.js` runs before any
-route and returns one of:
+route except `/v1/auth/*` (a browser with a dead cookie must be able to sign
+in again) and returns one of:
 
 | Result | When | Used as |
 |---|---|---|
 | `{ kind: 'account', userId, sessionId }` | a valid cookie or `Authorization: Bearer` | pool id and RevenueCat id = `userId` |
 | `{ kind: 'anon', subscriberId }` | no session; `X-Stackd-Subscriber` as today | the 1.5.0 behaviour, unchanged |
-| error `signed_out` (401) | a cookie or bearer was sent and is unknown or expired | the device signs itself out |
+| error `signed_out` (401) | a cookie or bearer was sent and is unknown or expired | the device signs itself out; to a cookie the answer also clears it |
 
 The 1.5.0 handlers keep their signatures: where they took `sub`, they
 take the pool id. A request that carries a session ignores
@@ -1846,7 +1848,7 @@ headers `Authorization` and `X-Stackd-Client`.
 | `GET /v1/account` | session | — | `{ id, email, createdAt, pinVersion, accepted, current: { terms, privacy }, devices[] }` |
 | `POST /v1/account/accept` | session | `{ termsVersion, privacyVersion }` | 204 |
 | `POST /v1/account/signout` | session | `{ sessionId? , all? }` | 204 |
-| `GET /v1/account/export` | session | — | the AC-10.1 file |
+| `GET /v1/account/export` | session | — | the AC-10.1 file; from 1.7.0 also the linked device ids, shared boards and invitations |
 | `POST /v1/account/delete` | session | `{ pin }` or `{ ticket }` | 204; mail |
 | `GET /v1/sync/summary` | session | — | `{ counts: { list, task, note, meeting } }` |
 | `POST /v1/sync` | session | `{ cursor, changes[] }` | `{ cursor, changes[], rejected[], more, serverTime }` |
@@ -1994,7 +1996,7 @@ templates in `mail/templates.js`, plain text only, each ending with
 
 ### Hosting, headers, the old address
 
-- `app.stackdplatform.com`: Cloudflare static hosting of the output of
+- `minimalist.stackdplatform.com`: Cloudflare static hosting of the output of
   `npm run build -- --site` (the `www/` tree plus `privacy.html`,
   `terms.html`, `account-deletion.html` and `_headers`), deployed on push
   to `main`.
@@ -2067,7 +2069,7 @@ Stackd Minimalist/
 │  └─ screens.css              + account section (≤ 60 lines)
 ├─ proxy/
 │  ├─ wrangler.toml            ~ [[d1_databases]] DB · mail binding · [triggers] crons · new vars ·
-│  │                             ALLOWED_ORIGINS += https://app.stackdplatform.com · invocation logs off
+│  │                             ALLOWED_ORIGINS += https://minimalist.stackdplatform.com · invocation logs off
 │  ├─ migrations/0001_accounts.sql   NEW  §29
 │  ├─ src/index.js             ~ identify() first; routes for auth, account, sync; credentials in CORS; scheduled()
 │  ├─ src/db.js                NEW  the D1 statements, each bound to a user id; batch helper
@@ -2116,7 +2118,7 @@ Stackd Minimalist/
 //                 |'accept_required'|'pin_required'|'signed_out'|'quota'|'conflict'
 
 // src/legal.js
-export const APP_ORIGIN = 'https://app.stackdplatform.com';
+export const APP_ORIGIN = 'https://minimalist.stackdplatform.com';
 export const TERMS_URL, PRIVACY_URL, DELETION_URL;        // under APP_ORIGIN
 export const TERMS_VERSION, PRIVACY_VERSION;              // the effective dates of the two pages
 export function isLegacyOrigin(host = location.hostname): boolean;
@@ -2274,7 +2276,7 @@ release: phases are committed on the branch `release/1.6.0`, not on
 Estimates are focused build time.
 
 ### Phase 23 — Branch, new address, headers, export and import · M (~6 h + owner tasks) — US-12, AC-11.6, AC-13.6
-- Owner: Cloudflare site for `app.stackdplatform.com`; D1 database
+- Owner: Cloudflare site for `minimalist.stackdplatform.com`; D1 database
   created with `--jurisdiction=eu`; mail provider decision and DNS; legal
   name and contact address.
 - `release/1.6.0` branch. `src/legal.js`; URL constants move out of

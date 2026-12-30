@@ -143,6 +143,14 @@ for (const [name, version] of [['TERMS_VERSION', TERMS_VERSION], ['PRIVACY_VERSI
   if (m && m[1] !== version) problems.push(`proxy/wrangler.toml: ${name} is ${m[1]} but src/legal.js shows ${version}; registering would refuse every account`);
 }
 if (/^\s*TESTERS\s*=/m.test(read('proxy/wrangler.toml'))) problems.push('proxy/wrangler.toml: TESTERS is set there; it must be a Worker secret, since the repository is public and a listed id gives anyone the tester plan');
+/* the launch (PRD 1.7.0 §17): what the privacy page promises about the server */
+{
+  const toml = read('proxy/wrangler.toml');
+  if (/^\s*REVIEW_(EMAIL|CODE)\s*=/m.test(toml)) problems.push('proxy/wrangler.toml: REVIEW_EMAIL and REVIEW_CODE must be Worker secrets, never in this public repository');
+  if (!/^PLANS_ON_SALE = "[01]"$/m.test(toml)) problems.push('proxy/wrangler.toml: PLANS_ON_SALE must be "0" or "1"');
+  if (!/^invocation_logs = false$/m.test(toml)) problems.push('proxy/wrangler.toml: invocation_logs must be false; the request log keeps network addresses');
+  if (!read('proxy/src/stt/assemblyai.js').includes("const API = 'https://api.eu.assemblyai.com/v2'")) problems.push('proxy/src/stt/assemblyai.js: the privacy page says recordings go to AssemblyAI in the European Union');
+}
 for (const o of ['https://localhost', 'http://localhost']) if (allowedOrigins.includes(o)) problems.push(`proxy/wrangler.toml: ALLOWED_ORIGINS still lets in ${o}, which only the Android app sent`);
 /* development servers belong in wrangler.dev.toml, never in the deployed list */
 for (const o of allowedOrigins) if (/^https?:\/\/(localhost|127\.0\.0\.1):\d+$/.test(o.trim())) problems.push(`proxy/wrangler.toml: ALLOWED_ORIGINS lists the development origin ${o.trim()}`);

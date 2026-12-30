@@ -151,4 +151,18 @@ assert.deepEqual(filterMeetings(meetings, 'travel', titleOf).map((m) => m.title)
 assert.deepEqual(filterMeetings(meetings, 'forecast', titleOf).map((m) => m.title), ['Budget review'], 'action titles');
 assert.deepEqual(filterMeetings(meetings, 'nothing here', titleOf), []);
 
+/* 1.7.0 review: a tag named like a property of every object is just an unknown tag */
+for (const t of ['constructor', 'toString', 'hasOwnProperty', '__proto__']) {
+  assert.equal(sanitize(`<${t}>a</${t}>`), 'a'); assert.equal(sanitize(`<ul><li><${t}>a</${t}></li></ul>`), '<ul><li>a</li></ul>');
+}
+/* cleaned text stays as it is when cleaned again, whatever was typed or pasted */
+{
+  const T = ['<b>', '</b>', '<i>', '</i>', '<u>', '<s>', '</s>', '<ul>', '</ul>', '<ol>', '</ol>', '<li>', '</li>', '<br>', '<p>', '</p>', '<div>', '</div>', '<td>', 'a', ' ', 'b c', '&amp;', '\n', '  x'];
+  let seed = 7; const rnd = (n) => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) % n;
+  for (let i = 0; i < 20000; i++) {
+    const s = Array.from({ length: 1 + rnd(9) }, () => T[rnd(T.length)]).join(''), once = sanitize(s);
+    assert.equal(sanitize(once), once, JSON.stringify(s));
+  }
+}
+
 console.log('check-text: ok');

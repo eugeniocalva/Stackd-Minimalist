@@ -26,9 +26,8 @@ function newSubRowHTML() {
           </div>
         </div>`;
 }
-import { DISCLOSURE } from './minutesview.js';
 import { toast } from './primitives.js';
-import { planSectionHTML, bindPlanSection } from './paywall.js';
+import { planSectionHTML, bindPlanSection, plansShown } from './paywall.js';
 import { DATE_FORMATS, fmtDate, todayISO } from '../dates.js';
 import { resolvedTheme } from '../theme.js';
 import { esc, app } from '../util.js';
@@ -49,6 +48,13 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 /** "2 tasks and 3 notes", "1 note": where a label is used (1.7.0, BUG-70). */
 export const labelUseText = ({ tasks, notes }) =>
   [tasks ? plural(tasks, 'task') : '', notes ? plural(notes, 'note') : ''].filter(Boolean).join(' and ');
+
+/** Meetings: what leaves the device, and to whom. */
+const leavesDevice = () => [
+  plansShown() ? 'Transcribe sends the recording to AssemblyAI, in the European Union. Summarise sends the transcript to Anthropic, in the United States. Both go through our server, only when you press the button, and neither company trains its models on them.' : '',
+  account.signedIn() ? 'Your meetings, with their transcripts, minutes and actions, are kept in your account by sync. Recordings stay on this device.'
+    : plansShown() ? 'Everything else stays on this device.' : 'Nothing: recordings, transcripts and meetings stay on this device.',
+].filter(Boolean).join(' ');
 
 /** section: 'account' | 'appearance' | 'dates' | 'priorities' | 'labels' | 'plan' | 'ai' | 'data' | 'automations' */
 export function openSettings(section) {
@@ -168,18 +174,16 @@ export function settingsHTML() {
 
       ${planSectionHTML()}
 
-      <span class="section-title list-label" id="settings-ai">Meetings &amp; AI</span>
+      <span class="section-title list-label" id="settings-ai">${plansShown() ? 'Meetings &amp; AI' : 'Meetings'}</span>
       <div class="card list-card">
         <div class="set-row">
           <span class="lrow-icon">${icon('lock', 18)}</span>
           <div class="set-text">
             <span class="set-title">What leaves your device</span>
-            <span class="set-sub set-long">${esc(DISCLOSURE)} ${account.signedIn()
-              ? 'Signed in, transcripts, minutes and actions are also kept in your account by sync; recordings stay on this device.'
-              : 'Recordings, transcripts, minutes and actions stay on this device otherwise.'} <a href="${PRIVACY_URL}" target="_blank" rel="noopener">Privacy Policy</a></span>
+            <span class="set-sub set-long">${esc(leavesDevice())} <a href="${PRIVACY_URL}" target="_blank" rel="noopener">Privacy Policy</a></span>
           </div>
         </div>
-        ${account.signedIn() ? `
+        ${!plansShown() ? '' : account.signedIn() ? `
         <div class="set-row">
           <span class="lrow-icon">${icon('document', 18)}</span>
           <div class="set-text">
@@ -199,9 +203,9 @@ export function settingsHTML() {
           <span class="lrow-icon">${icon('undo', 18)}</span>
           <div class="set-text">
             <span class="set-title">One-time notices</span>
-            <span class="set-sub">${S.ai.disclosed || S.ai.consented ? 'Shown · tap to see them again' : 'Not shown yet'}</span>
+            <span class="set-sub">${S.ai.disclosed || S.ai.disclosedAudio || S.ai.consented ? 'Shown · tap to see them again' : 'Not shown yet'}</span>
           </div>
-          <button class="btn btn-sm btn-secondary" data-reset-notices ${S.ai.disclosed || S.ai.consented ? '' : 'disabled'}>Show again</button>
+          <button class="btn btn-sm btn-secondary" data-reset-notices ${S.ai.disclosed || S.ai.disclosedAudio || S.ai.consented ? '' : 'disabled'}>Show again</button>
         </div>
       </div>
       <details class="set-dev">

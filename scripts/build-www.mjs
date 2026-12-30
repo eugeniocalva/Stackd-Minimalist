@@ -3,7 +3,7 @@
    directly; www/ is generated and git-ignored.
 
    `npm run build -- --site` builds the same tree for the web host
-   (https://app.stackdplatform.com, architecture §30): it adds the legal
+   (https://minimalist.stackdplatform.com, architecture §30): it adds the legal
    pages and _headers, which the phone apps do not ship. */
 import { rmSync, mkdirSync, cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 

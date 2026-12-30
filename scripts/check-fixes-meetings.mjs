@@ -167,7 +167,7 @@ async function test(name, fn) {
   try { await fn(); console.log(`  ok   ${name}`); }
   catch (e) { failures.push(name); console.log(`  FAIL ${name}\n       ${String(e?.message || e).split("\n").slice(0, 6).join("\n       ")}`); }
 }
-S.ai.disclosed = true; S.ai.consented = true;
+S.ai.disclosed = true; S.ai.disclosedAudio = true; S.ai.consented = true;
 store.setPlanCache(TESTER);
 
 /* ── BUG-29: archive or delete while transcribing keeps the paid transcript ── */
@@ -205,7 +205,8 @@ await test('BUG-30 a job that finished while the app was closed for 3 h is colle
   routes = { '/v1/transcribe/': () => reply(200, { ok: true, state: 'done', transcript: segs('ready on the server') }) };
   ai.resumeJobs();
   await until(() => !m.jobs.transcribe);
-  assert.equal(asked('/v1/transcribe/job_finishedlongago'), n + 1, 'the server was asked');
+  const sent = requests.filter((r) => r.path.startsWith('/v1/transcribe/job_finishedlongago')).slice(n).map((r) => r.init?.method || 'GET');
+  assert.deepEqual(sent, ['GET', 'DELETE'], 'the server was asked once, then told to drop the text');
   assert.equal(m.transcript?.segments[0]?.text, 'ready on the server');
   assert.equal(m.lastError, null);
 });
@@ -459,6 +460,23 @@ await test('BUG-50 Delete recording is refused while transcribing', async () => 
   assert.ok(m.recording, 'the recording stays');
   assert.ok(toastTexts().some((t) => /Wait for the transcription to finish/.test(t)), 'and the user is told why');
   m.jobs.transcribe = null;
+});
+
+/* ── plans hidden until they are on sale (PRD 1.7.0 decision 162) ── */
+await test('decision 162 the web and Windows show no plans and no AI buttons before the launch; the iPhone always does', () => {
+  const m = store.newMeeting(); store.setRecording(m.id, recOf(m.id)); store.setTranscript(m.id, { source: 'pasted', ...segs('We cut travel.') });
+  const seen = () => [!!paywall.planSectionHTML(), /data-transcribe/.test(recorder.recorderHTML(m)), /data-summarise/.test(minutesview.summariseCtaHTML(m))];
+  const free = { tier: 'free', renewsAt: null, audioSecondsLeft: 0, audioSecondsTotal: 0, summariesLeft: 0, summariesTotal: 0 };
+  store.setPlanCache({ ...free, onSale: false }); assert.deepEqual(seen(), [false, false, false]);
+  assert.match(recorder.recorderHTML(m), /data-play/, 'a recording still plays');
+  store.setPlanCache({ ...free, onSale: true }); assert.deepEqual(seen(), [true, true, true]);
+  store.setPlanCache(TESTER); store.forgetPlan(); assert.equal(S.plan.tier, 'free'); assert.equal(S.plan.checkedAt, 0);
+  store.setPlanCache({ ...free, onSale: false });
+  store.setPlanCache(TESTER); assert.deepEqual(seen(), [true, true, true], 'somebody with a plan');
+  store.setPlanCache(free); assert.deepEqual(seen(), [false, false, false], 'an answer that does not say keeps the last word');
+  globalThis.Capacitor = { isNativePlatform: () => true };
+  try { assert.deepEqual(seen(), [true, true, true]); } finally { delete globalThis.Capacitor; }
+  store.setPlanCache(TESTER);
 });
 
 /* ── BUG-76: limit hints and messages ── */

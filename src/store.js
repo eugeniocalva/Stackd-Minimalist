@@ -89,6 +89,8 @@ export const PLAN_POOLS = { plus: { hours: 8, summaries: 20 }, pro: { hours: 16,
 export const PLAN_PRICES = { plus: '€9.99', pro: '€19.99', max: '€29.99' };
 export const planName = (tier) => ({ free: 'Free', plus: 'Plus', pro: 'Pro', max: 'Max', tester: 'Tester' }[tier] || 'Free');
 export const PROXY_URL = 'https://minimalist-api.stackdplatform.com';
+/** Which version of the two notices about where a meeting's data is sent a device has shown. */
+const NOTICES = 2;
 /* A low-value constant that stops drive-by use of the proxy; the subscriber
    entitlement is the real gate (architecture §20). Must equal the Worker's
    APP_TOKEN secret. */
@@ -153,14 +155,17 @@ let saidAt = 0;
 const SAY_AGAIN_MS = 5 * 60000;
 export function setSaveFailed(fn) { saveFailed = fn; }
 const write = () => localStorage.setItem(STORE_KEY, JSON.stringify(S));   // throws when storage refuses
+/** → true when it is on the device. */
 export function save() {
-  try { write(); }
+  try { write(); return true; }
   catch (e) {
     /* review: at most every 5 minutes, even when a save worked in between (near the limit some do) */
-    if (Date.now() - saidAt < SAY_AGAIN_MS) return;
-    saidAt = Date.now(); saveFailed(e);
+    if (Date.now() - saidAt >= SAY_AGAIN_MS) { saidAt = Date.now(); saveFailed(e); }
+    return false;
   }
 }
+/** A meeting as it is on the device now: another tab of the website may have written it. */
+export const storedMeeting = (id) => read(STORE_KEY)?.meetings?.find((m) => m.id === id) || null;
 
 let renderer = () => {};
 let afterCommit = () => {};
@@ -169,7 +174,7 @@ export function setRenderer(fn) { renderer = fn; }
     hook must never commit or re-render itself. */
 export function setAfterCommit(fn) { afterCommit = fn; }
 export function rerender() { renderer(); }
-export function commit() { save(); renderer(); afterCommit(); }
+export function commit() { const kept = save(); renderer(); afterCommit(); return kept; }
 
 /* ── Migration ───────────────────────────────────────────────────────── */
 
@@ -231,10 +236,14 @@ function withSettings(state) {
      across loads; everything else in it is overwritten by the proxy. */
   state.meetings ??= [];
   if (!MEETINGS_SORTS.some(([v]) => v === state.meetingsSort)) state.meetingsSort = 'created-desc';
-  state.ai = { proxyUrl: null, disclosed: false, consented: false, ...(state.ai || {}) };
+  state.ai = { proxyUrl: null, disclosed: false, disclosedAudio: false, consented: false, notices: 0, ...(state.ai || {}) };
+  /* the notices before the first Transcribe and Summarise changed (PRD 1.7.0
+     decision 168): whoever saw the old ones sees each of the new ones once */
+  if (state.ai.notices !== NOTICES) Object.assign(state.ai, { disclosed: false, disclosedAudio: false, notices: NOTICES });
   state.plan = {
     tier: 'free', subscriberId: randomSubscriberId(), renewsAt: null,
     audioSecondsLeft: 0, audioSecondsTotal: 0, summariesLeft: 0, summariesTotal: 0, checkedAt: 0,
+    onSale: false,                       // are plans on sale, as the server last said (PRD 1.7.0 decision 162)
     ...(state.plan || {}),
   };
   if (!PLAN_TIERS.includes(state.plan.tier) && state.plan.tier !== 'tester') state.plan.tier = 'free';   // 1.7.0 (BUG-46): a tester stays one across launches
@@ -864,8 +873,9 @@ export function finalizeMeeting(id) {
 
 /** A transcript from any source replaces the old one; the minutes and the
     proposed actions go with it, added actions keep their tasks (AC-04.9). */
+/** → true when it is on the device too. */
 export function setTranscript(id, { source, fileName = null, segments, speakers }) {
-  const m = meetingById(id); if (!m) return;   // 1.7.0 (BUG-29): any status: a transcription that lands after Archive or Delete is kept
+  const m = meetingById(id); if (!m) return false;   // 1.7.0 (BUG-29): any status: a transcription that lands after Archive or Delete is kept
   const now = Date.now();
   m.transcript = {
     source, fileName,
@@ -878,7 +888,7 @@ export function setTranscript(id, { source, fileName = null, segments, speakers 
   m.minutes = null;
   m.actions = m.actions.filter((a) => a.status === 'added');
   m.lastError = null;
-  touchMeeting(m); commit();
+  touchMeeting(m); return commit();
 }
 
 /** A name for a speaker label, for every segment of this meeting; null or
@@ -955,12 +965,19 @@ export function setJobState(id, patch) {
 
 /* — plan cache and AI settings (PRD-meetings US-09, US-11) — */
 
+/** Somebody signed in or out: the plan shown was the other one's. Unknown until asked again. */
+export function forgetPlan() {
+  Object.assign(S.plan, { tier: 'free', renewsAt: null, audioSecondsLeft: 0, audioSecondsTotal: 0, summariesLeft: 0, summariesTotal: 0, checkedAt: 0 });
+  persistQuiet();
+}
+
 /** The proxy's allowance answer → S.plan (the proxy is the truth; the app only copies). */
 export function setPlanCache(a) {
   const tier = PLAN_TIERS.includes(a?.tier) || a?.tier === 'tester' ? a.tier : S.plan.tier;
-  const changed = tier !== S.plan.tier;
+  const onSale = typeof a?.onSale === 'boolean' ? a.onSale : !!S.plan.onSale;
+  const changed = tier !== S.plan.tier || onSale !== !!S.plan.onSale;
   Object.assign(S.plan, {
-    tier, renewsAt: a?.renewsAt ?? null,
+    tier, onSale, renewsAt: a?.renewsAt ?? null,
     audioSecondsLeft: a?.audioSecondsLeft ?? 0, audioSecondsTotal: a?.audioSecondsTotal ?? 0,
     summariesLeft: a?.summariesLeft ?? 0, summariesTotal: a?.summariesTotal ?? 0,
     checkedAt: Date.now(),
@@ -976,7 +993,8 @@ export function setProxyUrl(url) {
   commit();
   return true;
 }
-export function markDisclosed() { S.ai.disclosed = true; persistQuiet(); }
+/** The notice before the first Transcribe and the one before the first Summarise: two companies, so each is shown (PRD 1.7.0 decision 168). */
+export function markDisclosed(step) { S.ai[step === 'transcribe' ? 'disclosedAudio' : 'disclosed'] = true; persistQuiet(); }
 export function markConsented() { S.ai.consented = true; persistQuiet(); }
 /* — the subscriber id (security review of 1.7.0, decisions 112 to 114) —
    The id is what the server knows a signed-out phone by, and a tester's id
@@ -1012,7 +1030,7 @@ export function newSubscriberId() {
   return S.plan.subscriberId;
 }
 
-export function resetNotices() { S.ai.disclosed = false; S.ai.consented = false; commit(); }
+export function resetNotices() { S.ai.disclosed = false; S.ai.disclosedAudio = false; S.ai.consented = false; commit(); }
 
 /* — action cards (PRD-meetings US-08) — */
 

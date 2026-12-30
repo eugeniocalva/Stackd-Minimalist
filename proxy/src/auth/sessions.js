@@ -5,6 +5,7 @@
 
 import { sha256, token, newId } from './crypto.js';
 import { AuthError, json } from './http.js';
+import { reviewOff } from './review.js';
 
 export const SESSION_DAYS = 90;
 export const IDLE_MS = SESSION_DAYS * 86400_000;
@@ -37,9 +38,9 @@ export async function identify(request, env, now) {
   if (!t) return { kind: 'anon' };
   if (!env.DB) throw new AuthError('misconfigured', 'Accounts are not set up on this server.', 503);
   const row = await env.DB.prepare(`
-    SELECT s.id AS session_id, s.user_id, s.last_seen_at, u.tester
+    SELECT s.id AS session_id, s.user_id, s.last_seen_at, u.tester, u.email
     FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`).bind(await sha256(t.token)).first();
-  if (!row || now - row.last_seen_at > IDLE_MS) {
+  if (!row || now - row.last_seen_at > IDLE_MS || reviewOff(env, row.email)) {
     if (row) await env.DB.prepare('DELETE FROM sessions WHERE id = ?').bind(row.session_id).run();
     throw new AuthError('signed_out', 'This device was signed out.', 401);
   }

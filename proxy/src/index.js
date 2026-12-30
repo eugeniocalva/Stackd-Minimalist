@@ -8,9 +8,9 @@ import { resolve, webhook } from './entitlement.js';
 import { summarise, SummariseError } from './summarise.js';
 import { toModelText, isTranscript } from './transcript.js';
 import { provider } from './stt/index.js';
-import { createJob, getJob, updateJob } from './jobs.js';
+import { createJob, getJob, updateJob, deleteJob } from './jobs.js';
 import { AuthError, clock, later } from './auth/http.js';
-import { identify } from './auth/sessions.js';
+import { identify, carried, clearCookie } from './auth/sessions.js';
 import { secretsReady } from './auth/crypto.js';
 import { mailReady, devLastMessage } from './mail/index.js';
 import { authRoute } from './auth/routes.js';
@@ -82,6 +82,10 @@ export default {
     let ident;
     try {
       if (isAccountRoute && !accountsReady(env)) throw new AuthError('misconfigured', 'Accounts are not set up on this server.', 503);
+      /* asking for a code and signing in need no session: a browser that still
+         carries a dead one must be able to start again (1.7.0 review) */
+      const c = { later: (p) => later(ctx, p) };
+      if (url.pathname.startsWith('/v1/auth/')) return await authRoute(request, env, c, { path: url.pathname, method: request.method, now, cors });
       ident = await identify(request, env, now);
       /* a cookie travels by itself, so a request carrying one must say where it comes from */
       if (ident.kind === 'account' && ident.via === 'cookie' && !cors['Access-Control-Allow-Origin']) {
@@ -89,14 +93,16 @@ export default {
       }
       if (isAccountRoute) {
         const route = { path: url.pathname, method: request.method, ident, now, cors };
-        const c = { later: (p) => later(ctx, p) };
-        if (url.pathname.startsWith('/v1/auth/')) return await authRoute(request, env, c, route);
         if (url.pathname.startsWith('/v1/account')) return await accountRoute(request, env, c, route);
         if (url.pathname.startsWith('/v1/spaces') || url.pathname.startsWith('/v1/invites/')) return await spacesRoute(request, env, c, route);
         return await syncRoute(request, env, c, route);
       }
     } catch (e) {
-      if (e instanceof AuthError) return fail(e.code, e.message, e.status, cors, e.extra);
+      if (e instanceof AuthError) {
+        /* a browser cannot drop its cookie itself (HttpOnly): a session that is over takes it along */
+        const over = e.code === 'signed_out' && carried(request)?.via === 'cookie';
+        return fail(e.code, e.message, e.status, over ? { ...cors, 'Set-Cookie': clearCookie() } : cors, e.extra);
+      }
       console.error('unhandled', e?.stack || e);
       return fail('provider_unavailable', 'Something went wrong. Try again.', 500, cors);
     }
@@ -125,9 +131,10 @@ export default {
     try {
       if (request.method === 'GET' && url.pathname === '/v1/allowance') return await handleAllowance(env, sub, cors);
       if (request.method === 'POST' && url.pathname === '/v1/summarise') return await handleSummarise(request, env, sub, cors);
-      if (request.method === 'POST' && url.pathname === '/v1/transcribe') return await handleTranscribe(request, env, sub, cors);
+      if (request.method === 'POST' && url.pathname === '/v1/transcribe') return await handleTranscribe(request, env, sub, cors, ctx);
       const poll = /^\/v1\/transcribe\/([^/]+)$/.exec(url.pathname);
       if (request.method === 'GET' && poll) return await handlePoll(decodeURIComponent(poll[1]), env, sub, cors);
+      if (request.method === 'DELETE' && poll) return await handleForget(decodeURIComponent(poll[1]), env, sub, cors, ctx);
       return fail('bad_request', 'No such route.', 404, cors);
     } catch (e) {
       if (e instanceof SummariseError) return fail(e.code, e.message, e.status, cors);
@@ -152,7 +159,9 @@ async function currentAllowance(env, sub) {
 
 async function handleAllowance(env, sub, cors) {
   const { allowance: a } = await currentAllowance(env, sub);
-  return json({ ok: true, allowance: a }, 200, cors);
+  /* are plans on sale yet (PRD 1.7.0 decision 162)? Until then the web and the
+     Windows app show no plans and no AI buttons to somebody without one. */
+  return json({ ok: true, allowance: { ...a, onSale: env.PLANS_ON_SALE === '1' } }, 200, cors);
 }
 
 async function handleSummarise(request, env, sub, cors) {
@@ -182,7 +191,7 @@ async function handleSummarise(request, env, sub, cors) {
 
 /* ── Transcription (PRD-meetings US-05, AC-09.3) ─────────────────────── */
 
-async function handleTranscribe(request, env, sub, cors) {
+async function handleTranscribe(request, env, sub, cors, ctx) {
   let form;
   try { form = await request.formData(); } catch { return fail('bad_request', 'Send the recording as multipart form data.', 400, cors); }
   const audio = form.get('audio');
@@ -210,9 +219,25 @@ async function handleTranscribe(request, env, sub, cors) {
     return fail(/not set/.test(String(e?.message)) ? 'misconfigured' : 'provider_unavailable', 'The transcription service is unavailable. Try again in a minute.', 503, cors);
   }
   const r = await reserve(env.POOL, sub, key, ent.tier, { audioSeconds: reservedSeconds }, env.LEGACY_IDS);
-  if (!r.ok) return exhausted();                              // used up meanwhile, by another request
+  if (!r.ok) {                                                // used up meanwhile, by another request: nobody will ask for this recording
+    later(ctx, (async () => p.remove(providerId))());
+    return exhausted();
+  }
   const job = await createJob(env.POOL, { subscriberId: sub, tier: ent.tier, periodKey: key, reservedSeconds, providerName: p.name, providerId });
   return json({ ok: true, jobId: job.id, allowance: allowance(ent.tier, r.used, ent.renewsAt) }, 200, cors);
+}
+
+/** The app has the answer: the transcript goes here, and the recording and the
+    text at the provider (PRD 1.7.0 decision 168). Not sooner: a poll that
+    reads a stale row would ask the provider for something it has deleted. */
+async function handleForget(jobId, env, sub, cors, ctx) {
+  if (!JOB_ID.test(jobId)) return fail('bad_request', 'No such job.', 404, cors);
+  const job = await getJob(env.POOL, jobId);
+  if (!job || job.subscriberId !== sub) return fail('bad_request', 'No such job.', 404, cors);
+  if (job.state !== 'done' && job.state !== 'error') return fail('bad_request', 'This job is not finished.', 409, cors);
+  await deleteJob(env.POOL, jobId);
+  later(ctx, (async () => provider(env).remove(job.providerId))());   // a failure is logged, by status only
+  return json({ ok: true }, 200, cors);
 }
 
 async function handlePoll(jobId, env, sub, cors) {

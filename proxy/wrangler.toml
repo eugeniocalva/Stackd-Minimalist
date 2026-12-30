@@ -60,8 +60,8 @@ MAIL_REPLY_TO = "hi@stackdplatform.com"
 OWNER_FOOTER = "Stack'd Development Studio · hi@stackdplatform.com"
 # The Terms and Privacy Policy an account accepts: the same dates as
 # TERMS_VERSION and PRIVACY_VERSION in src/legal.js (check-origins compares).
-TERMS_VERSION = "2026-12-24"
-PRIVACY_VERSION = "2026-12-24"
+TERMS_VERSION = "2026-12-30"
+PRIVACY_VERSION = "2026-12-30"
 # Origins the web app is served from: the new address (1.6.0) and the old
 # GitHub Pages one, which keeps working for one release (PRD-accounts
 # AC-12.2). The iPhone app sends capacitor://localhost (ionic://localhost
@@ -71,18 +71,29 @@ PRIVACY_VERSION = "2026-12-24"
 # hold their session as a token, never a cookie. Comma-separated. No localhost ports: a
 # local server runs the Worker from wrangler.dev.toml, which lists its own
 # (security review of 2026-11-16, docs/qa-report.md).
-ALLOWED_ORIGINS = "https://app.stackdplatform.com,https://eugeniocalva.github.io,capacitor://localhost,ionic://localhost,https://tauri.localhost,tauri://localhost"
+ALLOWED_ORIGINS = "https://minimalist.stackdplatform.com,https://eugeniocalva.github.io,capacitor://localhost,ionic://localhost,https://tauri.localhost,tauri://localhost"
 # Minutes model (PRD-meetings Q15: the Phase 16 benchmark picks between the
 # small and mid tiers; the mid tier is the fallback).
 SUMMARY_MODEL = "claude-sonnet-5-5"
 # Speech-to-text provider for Transcribe (PRD-meetings Q13: the benchmark in
 # benchmark/stt.mjs picks; 'assemblyai' needs the ASSEMBLYAI_API_KEY secret).
 STT_PROVIDER = "assemblyai"
+# Are the plans on sale (PRD 1.7.0 decision 162)? "0" until the iPhone app is on
+# the App Store: the web and the Windows app then show no plans and no AI
+# buttons, except to testers and subscribers. The iPhone app always shows them.
+PLANS_ON_SALE = "0"
+# REVIEW_EMAIL and REVIEW_CODE (src/auth/review.js): the store reviewers' way
+# in. Worker SECRETS, never here; remove REVIEW_CODE after each review.
 # TESTERS (subscriber ids that get the tester allowance, 60 audio minutes +
 # 10 summaries a day, without a purchase) is a Worker SECRET, set in the
 # Cloudflare dashboard, never here: this repository is public, and anyone who
 # read an id here could claim the tester plan with it (security review of
 # 1.7.0). scripts/check-origins.mjs and proxy.yml fail if it comes back.
 
+# Our own messages only. Cloudflare's request log would keep each visitor's
+# network address for up to a week, and the privacy page says we don't.
 [observability]
 enabled = true
+[observability.logs]
+enabled = true
+invocation_logs = false

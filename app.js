@@ -6,6 +6,7 @@ import './src/boot.js'; // first: tells index.html's file:// fallback the module
 import {
   S, UI, HOME, AWAY_MS, isDesktop, setRenderer, setAfterCommit, setSaveFailed, rerender, commit, taskById,
   setMediaRemover, meetingById, setRecording, recoverTake,
+  forgetPlan,
 } from './src/store.js';
 import { initReminders, syncReminders } from './src/notify.js';
 import { applyTheme, systemDark } from './src/theme.js';
@@ -24,7 +25,7 @@ import { noteDetailHTML, bindNoteDetail, noteLeft } from './src/ui/notedetail.js
 import { meetingsHTML, bindMeetings } from './src/ui/meetings.js';
 import { agendaHTML, bindAgenda } from './src/ui/agenda.js';
 import { meetingHTML, bindMeeting, meetingLeft } from './src/ui/meeting.js';
-import { resumeJobs, setPlanErrorHandler, setTranscribedHandler } from './src/ai.js';
+import { resumeJobs, setPlanErrorHandler, setTranscribedHandler, allowance } from './src/ai.js';
 import { fmtBytes } from './src/media.js';
 import { configure as configurePurchases, identify as identifyPurchases, anonymous as anonymousPurchases } from './src/purchases.js';
 import * as account from './src/account.js';
@@ -182,7 +183,10 @@ sync.setBlocked(() => lock.locked());
 purgeOldBackup();
 let wasLocked = lock.locked();
 lock.onLockChange((on) => {
-  document.querySelectorAll('.overlay').forEach((o) => { if (on) o.remove(); });   // open sheets close on lock
+  if (on) {   // open sheets, menus and messages close on lock: they lie above the lock screen
+    document.querySelectorAll('.overlay, .menu-popover, .menu-backdrop').forEach((o) => o.remove());
+    dismissToast({ now: true });
+  }
   syncInert();   // 1.7.0 (BUG-55): and the lock screen is not left inert behind them
   render();
   if (wasLocked && !on) sync.request('unlock');
@@ -209,11 +213,17 @@ sync.onState((s) => {
   if (UI.screen === 'settings' || UI.screen === 'lists' || isDesktop.matches) rerender();
 });
 let signedInAs = account.current()?.userId || null;
+/* The web and the Windows app learn from the server whether to show plans
+   (paywall.js plansShown); only when signed in, so nothing is sent for
+   somebody who is not. The iPhone always shows them, and asks when needed. */
+const askPlan = (force = false) => { if ((force || !globalThis.Capacitor?.isNativePlatform?.()) && account.signedIn()) allowance({ force }).catch(() => {}); };
 account.onChange((a) => {
   const id = a?.userId || null;
   if (id !== signedInAs) {
     if (id) identifyPurchases(id); else anonymousPurchases(S.plan.subscriberId);
     signedInAs = id;
+    forgetPlan();
+    askPlan(true);
   }
   rerender();
 });
@@ -222,7 +232,7 @@ function syncSoon(reason) {
   if (!sync.started()) { if (!lock.locked()) startSync(); return; }   // a first sync that never finished
   sync.request(reason);
 }
-account.ready.then(() => syncSoon('boot'));
+account.ready.then(() => { syncSoon('boot'); askPlan(); });
 /* the store's age signal: at launch and whenever the app comes back
    (California AB 1043); a change redraws (docs/prd-age-signals.md §04, 1) */
 agesignal.onChange(() => render());

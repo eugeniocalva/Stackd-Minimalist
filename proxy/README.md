@@ -18,6 +18,7 @@ Every request carries `X-Stackd-App: <app token>` and
 | `POST /v1/summarise` | `{ transcript: { segments, speakers }, meetingDate: 'YYYY-MM-DD', priorities: ['High', …] }` | `{ minutes: { summary, decisions, openQuestions }, actions: [{ title, due, priority, excerpt }] }` |
 | `POST /v1/transcribe` | multipart: `audio` (≤ 40 MB, the recording), `durationMs` | `{ jobId }` once the provider accepted the upload; audio minutes (rounded up) are reserved |
 | `GET /v1/transcribe/:id` | — | `{ state: 'queued' \| 'processing' }`, or `{ state: 'done', transcript: { segments, speakers } }`; on failure the error code with `state: 'error'` and the reservation released; `too_quiet` when no speech was found |
+| `DELETE /v1/transcribe/:id` | — | the app has the transcript: our copy goes, and the recording and the text at the provider; 409 while the job runs |
 | `POST /v1/rc-webhook` | RevenueCat event (its own `Authorization` value) | drops that subscriber's cached entitlement; 204 |
 
 Error codes (`code`): `unauthorized`, `bad_request`, `plan_required`,
@@ -69,6 +70,28 @@ The GitHub workflow (`.github/workflows/proxy.yml`, manual) runs the tests
 and `wrangler deploy` with `CLOUDFLARE_API_TOKEN` and
 `CLOUDFLARE_ACCOUNT_ID` from the repository secrets; it never touches the
 Worker secrets above.
+
+### The store reviewers' account
+
+Apple's and Microsoft's reviewers cannot receive an emailed code, so one
+address signs in with a fixed one (`src/auth/review.js`). In the dashboard,
+Settings › Variables and Secrets, add two **secrets**:
+
+- `REVIEW_EMAIL`: an address at our own domain with no mailbox. No email is
+  ever sent to it.
+- `REVIEW_CODE`: six digits, a new one for each review.
+
+Put both only in the stores' review notes, never in this repository. When the
+review is over, delete `REVIEW_CODE`: nobody can sign in with that address and
+its open sessions end. Leave `REVIEW_EMAIL` where it is: with it the daily
+clean-up signs out what is left of a review. The account has the tester
+allowance.
+
+### Are plans on sale?
+
+`PLANS_ON_SALE` in `wrangler.toml`: "0" until the iPhone app is on the App
+Store, then "1". While it is "0", the web and the Windows app show no plans and
+no AI buttons, except to testers and subscribers.
 
 ## Local run
 

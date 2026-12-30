@@ -276,6 +276,16 @@ jobs:
 
       # HTTPS only, no custom encryption: without this key every build waits in
       # TestFlight as "Missing Compliance" until it is answered by hand.
+      # Capacitor's template says iPhone and iPad ("1,2"). Apple would then
+      # review the app on an iPad and ask for iPad screenshots, and a released
+      # app can never drop a device again (PRD 1.7.0 §17, H1).
+      - name: iPhone only
+        run: |
+          P=ios/App/App.xcodeproj/project.pbxproj
+          sed -i '' -E 's/TARGETED_DEVICE_FAMILY = [^;]+;/TARGETED_DEVICE_FAMILY = 1;/' "$P"
+          grep -q 'TARGETED_DEVICE_FAMILY = 1;' "$P" || { echo "::error::TARGETED_DEVICE_FAMILY is not in the project"; exit 1; }
+          ! grep -E 'TARGETED_DEVICE_FAMILY = ' "$P" | grep -v 'TARGETED_DEVICE_FAMILY = 1;'
+
       - name: Declare export compliance
         run: |
           PLIST=ios/App/App/Info.plist
@@ -387,6 +397,9 @@ jobs:
           echo "UIStatusBarStyle: $bar"
           [ "$bar" = "UIStatusBarStyleLightContent" ] || { echo "::error::UIStatusBarStyle is not UIStatusBarStyleLightContent - the clock would be dark on the black launch screen"; exit 1; }
           [ "$bg" = "audio" ] || { echo "::error::UIBackgroundModes does not contain audio - recording would stop when the screen locks"; exit 1; }
+          family="$(/usr/libexec/PlistBuddy -c 'Print UIDeviceFamily' "$APP/Info.plist" | grep -oE '[0-9]+' | tr '\n' ' ')"
+          echo "UIDeviceFamily: $family"
+          [ "$family" = "1 " ] || { echo "::error::the app says it runs on device families '$family', not iPhone (1) only"; exit 1; }
           [ -f "$APP/public/index.html" ] && [ -f "$APP/public/src/ui/notes.js" ] \
             || { echo "::error::the web app is missing from the bundle"; exit 1; }
           echo "VERSION=$got_version" >> "$GITHUB_ENV"

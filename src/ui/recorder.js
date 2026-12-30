@@ -20,7 +20,7 @@ import { buzz } from '../haptics.js';
 import { isDesktop, invoke } from '../desktop.js';
 import { appName } from '../legal.js';
 import { transcribe, cancelUpload, uploadProgress, isOnline } from '../ai.js';
-import { aiButtonState, stopForPlan } from './paywall.js';
+import { aiButtonState, stopForPlan, plansShown } from './paywall.js';
 
 const TIMESLICE_MS = 5000;
 const BITRATE = 48_000;                      // mono speech: 30 min ≈ 11 MB
@@ -211,6 +211,7 @@ function transcribeHTML(m) {
       <span class="hint">keeps going if you leave this screen</span>
     </div>`;
   }
+  if (!plansShown()) return '';
   const state = aiButtonState('transcribe');
   const planErr = err && (err.code === 'plan_required' || err.code === 'allowance_exhausted');
   const mins = Math.ceil(m.recording.durationMs / 60000);
@@ -362,10 +363,10 @@ async function bindSaved(root, m) {
   root.querySelector('[data-transcribe]')?.addEventListener('click', async (e) => {
     /* 1.7.0 (BUG-46): drawn locked from an old Free answer: the server is asked again before the plan sheet */
     if (e.currentTarget.dataset.locked && await stopForPlan('transcribe')) return;
-    if (!S.ai.disclosed) {
-      const ok = await confirmDialog('Before the first transcript', 'The recording is sent to our server and to a speech-to-text provider to make the transcript. Nothing is kept there after the result comes back, and nothing is sent until you press this button.', { confirmLabel: 'Continue' });
+    if (!S.ai.disclosedAudio) {
+      const ok = await confirmDialog('Before the first transcript', 'The recording goes to our server and on to AssemblyAI, a speech-to-text company, on its servers in the European Union. Once the transcript is on this device, the recording and the text are deleted there. They are not used to train models. Nothing is sent until you press this button.', { confirmLabel: 'Continue' });
       if (!ok) return;
-      markDisclosed();
+      markDisclosed('transcribe');
     }
     if (await stopForPlan('transcribe')) return;
     if (m.transcript && !await confirmDialog('Transcribe again?', 'The transcript, the minutes and the actions not yet added to a board are replaced.', { confirmLabel: 'Transcribe' })) return;

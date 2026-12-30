@@ -7,6 +7,7 @@
   var isDesktop = () => typeof bridge()?.core?.invoke === "function";
   var desktopOS = (ua = globalThis.navigator?.userAgent || "") => /Mac OS X|Macintosh/.test(ua) ? "macos" : "windows";
   var invoke = (cmd, args) => bridge().core.invoke(cmd, args);
+  var minimised = () => invoke("plugin:window|is_minimized", { label: "main" }).then((v) => v === true, () => false);
   function initDesktop() {
     if (!isDesktop()) return;
     const outside = (href) => {
@@ -330,7 +331,15 @@
 
   // src/richtext.js
   var ALLOWED_TAGS = ["br", "b", "i", "u", "s", "ul", "ol", "li"];
-  var INLINE_MAP = { b: "b", strong: "b", i: "i", em: "i", u: "u", s: "s", strike: "s", del: "s" };
+  var INLINE_MAP = Object.assign(/* @__PURE__ */ Object.create(null), { b: "b", strong: "b", i: "i", em: "i", u: "u", s: "s", strike: "s", del: "s" });
+  var settle = (html, rules) => {
+    for (let was = null; was !== html; ) {
+      was = html;
+      html = rules(html);
+    }
+    return html;
+  };
+  var noEmpty = (html) => html.replace(/<([bius])><\/\1>/g, "");
   var BLOCK = /* @__PURE__ */ new Set(["p", "div", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "pre", "section", "article"]);
   var CELL = /* @__PURE__ */ new Set(["td", "th"]);
   var DROP_CONTENT = /<(script|style|head|title|template)\b[^>]*>[\s\S]*?<\/\1\s*>/gi;
@@ -396,7 +405,7 @@
     }
     pushText(src.slice(last2));
     while (open5.length) out.push(`</${open5.pop()}>`);
-    return out.join("").replace(/^(?:\s|<br>)+/, "").replace(/(?:<br>|\s)+((?:<\/[bius]>)*)$/, "$1").replace(/(?:<br>){3,}/g, "<br><br>").replace(/<([bius])><\/\1>/g, "");
+    return settle(out.join(""), (html2) => noEmpty(html2).replace(/^(?:\s|<br>)+/, "").replace(/(?:<br>|\s)+((?:<\/[bius]>)*)$/, "$1").replace(/(?:<br>){3,}/g, "<br><br>"));
   }
   var HAS_LIST = /<[uo]l[\s>]/i;
   var MAX_DEPTH = 5;
@@ -405,7 +414,7 @@
     let cur = null, item = false, cell = false, last2 = 0;
     const finish6 = () => {
       if (!cur) return;
-      cur.html = (cur.html + [...open5].reverse().map((t2) => `</${t2}>`).join("")).replace(/\s+((?:<\/[bius]>)*)$/, "$1").replace(/<([bius])><\/\1>/g, "");
+      cur.html = settle(cur.html + [...open5].reverse().map((t2) => `</${t2}>`).join(""), (html) => noEmpty(html).replace(/\s+((?:<\/[bius]>)*)$/, "$1"));
       if (cur.html) lines2.push(cur);
       cur = null;
       cell = false;
@@ -471,8 +480,14 @@
     for (const l of lines2) {
       let path = l.path.slice(0, MAX_DEPTH);
       let k = 0;
-      while (k < path.length && k < stack.length && path[k] === stack[k]) k++;
-      if (path.length > k + 1) path = [...path.slice(0, k), path.at(-1)];
+      const same2 = () => {
+        while (k < path.length && k < stack.length && path[k] === stack[k]) k++;
+      };
+      same2();
+      if (path.length > k + 1) {
+        path = [...path.slice(0, k), path.at(-1)];
+        same2();
+      }
       const d = path.length;
       if (!d) {
         closeTo(0);
@@ -638,6 +653,7 @@
   var PLAN_PRICES = { plus: "€9.99", pro: "€19.99", max: "€29.99" };
   var planName = (tier) => ({ free: "Free", plus: "Plus", pro: "Pro", max: "Max", tester: "Tester" })[tier] || "Free";
   var PROXY_URL = "https://minimalist-api.stackdplatform.com";
+  var NOTICES = 2;
   var APP_TOKEN = "stackd-app-2026-10";
   var proxyUrl = () => S.ai.proxyUrl || PROXY_URL;
   var REMINDER_OPTIONS = [
@@ -714,12 +730,16 @@
   function save() {
     try {
       write();
+      return true;
     } catch (e) {
-      if (Date.now() - saidAt < SAY_AGAIN_MS) return;
-      saidAt = Date.now();
-      saveFailed(e);
+      if (Date.now() - saidAt >= SAY_AGAIN_MS) {
+        saidAt = Date.now();
+        saveFailed(e);
+      }
+      return false;
     }
   }
+  var storedMeeting = (id) => read(STORE_KEY)?.meetings?.find((m) => m.id === id) || null;
   var renderer = () => {
   };
   var afterCommit = () => {
@@ -734,9 +754,10 @@
     renderer();
   }
   function commit() {
-    save();
+    const kept = save();
     renderer();
     afterCommit();
+    return kept;
   }
   function migrate() {
     const v2 = read(STORE_KEY);
@@ -779,7 +800,8 @@
     }
     state3.meetings ??= [];
     if (!MEETINGS_SORTS.some(([v]) => v === state3.meetingsSort)) state3.meetingsSort = "created-desc";
-    state3.ai = { proxyUrl: null, disclosed: false, consented: false, ...state3.ai || {} };
+    state3.ai = { proxyUrl: null, disclosed: false, disclosedAudio: false, consented: false, notices: 0, ...state3.ai || {} };
+    if (state3.ai.notices !== NOTICES) Object.assign(state3.ai, { disclosed: false, disclosedAudio: false, notices: NOTICES });
     state3.plan = {
       tier: "free",
       subscriberId: randomSubscriberId(),
@@ -789,6 +811,8 @@
       summariesLeft: 0,
       summariesTotal: 0,
       checkedAt: 0,
+      onSale: false,
+      // are plans on sale, as the server last said (PRD 1.7.0 decision 162)
       ...state3.plan || {}
     };
     if (!PLAN_TIERS.includes(state3.plan.tier) && state3.plan.tier !== "tester") state3.plan.tier = "free";
@@ -1420,7 +1444,7 @@
   }
   function setTranscript(id, { source, fileName = null, segments, speakers }) {
     const m = meetingById(id);
-    if (!m) return;
+    if (!m) return false;
     const now2 = Date.now();
     m.transcript = {
       source,
@@ -1434,7 +1458,7 @@
     m.actions = m.actions.filter((a) => a.status === "added");
     m.lastError = null;
     touchMeeting(m);
-    commit();
+    return commit();
   }
   function renameSpeaker(id, label, name) {
     const m = meetingById(id);
@@ -1506,11 +1530,17 @@
     if (patch2.lastError !== void 0) m.lastError = patch2.lastError;
     commit();
   }
+  function forgetPlan() {
+    Object.assign(S.plan, { tier: "free", renewsAt: null, audioSecondsLeft: 0, audioSecondsTotal: 0, summariesLeft: 0, summariesTotal: 0, checkedAt: 0 });
+    persistQuiet();
+  }
   function setPlanCache(a) {
     const tier = PLAN_TIERS.includes(a?.tier) || a?.tier === "tester" ? a.tier : S.plan.tier;
-    const changed = tier !== S.plan.tier;
+    const onSale = typeof a?.onSale === "boolean" ? a.onSale : !!S.plan.onSale;
+    const changed = tier !== S.plan.tier || onSale !== !!S.plan.onSale;
     Object.assign(S.plan, {
       tier,
+      onSale,
       renewsAt: a?.renewsAt ?? null,
       audioSecondsLeft: a?.audioSecondsLeft ?? 0,
       audioSecondsTotal: a?.audioSecondsTotal ?? 0,
@@ -1529,8 +1559,8 @@
     commit();
     return true;
   }
-  function markDisclosed() {
-    S.ai.disclosed = true;
+  function markDisclosed(step) {
+    S.ai[step === "transcribe" ? "disclosedAudio" : "disclosed"] = true;
     persistQuiet();
   }
   function markConsented() {
@@ -1566,6 +1596,7 @@
   }
   function resetNotices() {
     S.ai.disclosed = false;
+    S.ai.disclosedAudio = false;
     S.ai.consented = false;
     commit();
   }
@@ -3473,13 +3504,13 @@
   }
 
   // src/legal.js
-  var APP_ORIGIN = "https://app.stackdplatform.com";
+  var APP_ORIGIN = "https://minimalist.stackdplatform.com";
   var APP_HOST = new URL(APP_ORIGIN).host;
   var TERMS_URL = `${APP_ORIGIN}/terms.html`;
   var PRIVACY_URL = `${APP_ORIGIN}/privacy.html`;
   var DELETION_URL = `${APP_ORIGIN}/account-deletion.html`;
-  var TERMS_VERSION = "2026-12-24";
-  var PRIVACY_VERSION = "2026-12-24";
+  var TERMS_VERSION = "2026-12-30";
+  var PRIVACY_VERSION = "2026-12-30";
   var appName = () => globalThis.Capacitor?.isNativePlatform?.() ? "Minimalist" : globalThis.__TAURI__?.core ? "Stack'd Minimalist" : "Stack'd";
   function isLegacyOrigin(host = globalThis.location?.hostname || "") {
     return /(^|\.)github\.io$/i.test(host);
@@ -7413,6 +7444,7 @@ ${title.toLowerCase()}`);
       const err = new Error(data?.message || `The service answered ${res.status}.`);
       err.code = data?.code || (res.status === 401 ? "unauthorized" : "provider_unavailable");
       err.resetsAt = data?.resetsAt ?? null;
+      err.state = data?.state ?? null;
       err.status = res.status;
       if (err.code === "signed_out") signedOut();
       throw err;
@@ -7480,13 +7512,13 @@ ${title.toLowerCase()}`);
           priorities: S.priorities.map((p) => p.name)
         }
       });
-      settle();
+      settle2();
       const cur = meetingById(meetingId);
       if (!cur) return;
       apply(meetingId, reduce(cur, { type: "done", step: "summarise" }));
       setMinutes(meetingId, data.minutes, data.actions, { transcriptUpdatedAt: sent.updatedAt });
     } catch (e) {
-      settle();
+      settle2();
       const cur = meetingById(meetingId);
       if (cur) {
         const { code, message, resetsAt } = errorFor(e);
@@ -7494,9 +7526,9 @@ ${title.toLowerCase()}`);
         onPlanError?.(code, { step: "summarise", resetsAt });
       }
     } finally {
-      settle();
+      settle2();
     }
-    function settle() {
+    function settle2() {
       clearTimeout(timer2);
       inflight.delete(key);
     }
@@ -7577,6 +7609,8 @@ ${title.toLowerCase()}`);
     return true;
   }
   var sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  var forgetJob = (jobId) => call(`/v1/transcribe/${encodeURIComponent(jobId)}`, { method: "DELETE" }).catch(() => {
+  });
   async function pollTranscription(meetingId, jobId) {
     const key = `${meetingId}:transcribe:poll`;
     if (inflight.has(key)) return;
@@ -7592,9 +7626,16 @@ ${title.toLowerCase()}`);
           const gone = e?.status === 404;
           const failed = e?.state === "error";
           if (gone || failed || e?.code && e.code !== "provider_unavailable" && e.code !== "offline") {
+            const other = gone ? storedMeeting(meetingId) : null;
+            if (other?.transcript?.source === "recording" && other.jobs?.transcribe?.id !== jobId && other.transcript.createdAt >= m.jobs.transcribe.startedAt) {
+              apply(meetingId, reduce(m, { type: "done", step: "transcribe" }));
+              setTranscript(meetingId, other.transcript);
+              return;
+            }
             const { code, message, resetsAt } = errorFor(gone ? { code: "job_gone" } : e);
             apply(meetingId, reduce(m, { type: "error", step: "transcribe", code, message, resetsAt, at: Date.now() }));
             onPlanError?.(code, { step: "transcribe", resetsAt });
+            if (failed) forgetJob(jobId);
             return;
           }
           if (Date.now() - (m.jobs.transcribe.startedAt || 0) > JOB_TTL_MS) {
@@ -7608,7 +7649,8 @@ ${title.toLowerCase()}`);
           const cur = meetingById(meetingId);
           if (!cur) return;
           apply(meetingId, reduce(cur, { type: "done", step: "transcribe" }));
-          setTranscript(meetingId, { source: "recording", segments: data.transcript.segments, speakers: data.transcript.speakers });
+          const kept = setTranscript(meetingId, { source: "recording", segments: data.transcript.segments, speakers: data.transcript.speakers });
+          if (kept) forgetJob(jobId);
           if (cur.status === "active") onTranscribed?.(meetingId);
           return;
         }
@@ -7652,6 +7694,7 @@ ${title.toLowerCase()}`);
     const mins = Math.floor(Math.max(0, seconds || 0) / 60), h = Math.floor(mins / 60), m = mins % 60;
     return h && m ? `${h} h ${m} min` : h ? `${h} h` : `${m} min`;
   }
+  var plansShown = () => !!globalThis.Capacitor?.isNativePlatform?.() || S.plan.tier !== "free" || S.plan.onSale === true;
   var stale = () => Date.now() - (S.plan.checkedAt || 0) >= ALLOWANCE_TTL_MS;
   var refreshing = false;
   var triedAt = 0;
@@ -7720,6 +7763,7 @@ ${title.toLowerCase()}`);
     <div class="plan-track"><div class="plan-fill" style="width:${total ? Math.round(100 * Math.max(0, Math.min(1, left / total))) : 0}%"></div></div>
   </div>`;
   function planSectionHTML() {
+    if (!plansShown()) return "";
     const p = S.plan;
     const current4 = p.tier;
     const paid = PAID_TIERS.includes(current4);
@@ -7874,135 +7918,6 @@ ${title.toLowerCase()}`);
       await purchase(b.dataset.buy, b);
       close();
     }));
-  }
-
-  // src/ui/minutesview.js
-  var DISCLOSURE = "The transcript, with the speaker names you gave, is sent to our server and to an AI model provider to write the minutes and find the actions. Nothing is kept there after the result comes back, and nothing is sent until you press this button.";
-  function summariseCtaHTML(m) {
-    if (!m.transcript) return "";
-    const running2 = m.jobs?.summarise || isRunning(m.id, "summarise");
-    const err = m.lastError?.step === "summarise" ? m.lastError : null;
-    const offline = !isOnline();
-    const stale2 = minutesStale(m);
-    if (running2) {
-      return `
-    <div class="cta cta-running" role="status" aria-live="polite">
-      <span class="spin" aria-hidden="true"></span>
-      <span>Summarising…</span>
-      <span class="hint">keeps going if you leave this screen</span>
-    </div>`;
-    }
-    const state3 = aiButtonState("summarise");
-    const planErr = err && (err.code === "plan_required" || err.code === "allowance_exhausted");
-    const label = err && !planErr ? "Retry" : m.minutes ? "Regenerate" : "Summarise into minutes and actions";
-    return `
-  <div class="cta" data-cta="summarise">
-    ${err && !planErr ? `<div class="notice"><span>${esc(err.message)}</span></div>` : ""}
-    ${err?.code === "allowance_exhausted" ? `<div class="notice"><span>${esc(err.message)}</span><button type="button" class="btn btn-sm btn-ghost" data-plan-sheet="allowance_exhausted">Upgrade</button></div>` : ""}
-    <span class="cta-row">
-      <button type="button" class="btn ${m.minutes ? "btn-secondary" : "btn-primary"} ${state3.locked ? "is-locked" : ""}" data-summarise ${offline ? "disabled" : ""} ${state3.locked ? 'data-locked="1"' : ""}>
-        ${icon(state3.locked ? "lock" : "sparkle", 18)}${label}
-      </button>
-      ${state3.hint ? `<span class="hint cta-hint">${esc(state3.hint)}</span>` : ""}
-    </span>
-    ${stale2 && m.minutes ? '<span class="tag tag-soon">Transcript edited since</span>' : ""}
-    ${offline ? '<span class="hint">Needs a connection</span>' : ""}
-  </div>`;
-  }
-  function bindSummariseCta(root, m) {
-    root.querySelector("[data-plan-sheet]")?.addEventListener("click", () => openAllowanceUsed({ step: "summarise", resetsAt: m.lastError?.resetsAt || null }));
-    root.querySelector("[data-summarise]")?.addEventListener("click", async (e) => {
-      if (e.currentTarget.dataset.locked && await stopForPlan("summarise")) return;
-      if (!S.ai.disclosed) {
-        if (!await confirmDialog("Before the first summary", DISCLOSURE, { confirmLabel: "Continue" })) return;
-        markDisclosed();
-      }
-      if (await stopForPlan("summarise")) return;
-      if (m.minutes && !await confirmDialog("Regenerate the minutes?", "The minutes and the actions not yet added to a board are replaced.", { confirmLabel: "Regenerate" })) return;
-      summarise(m.id);
-    });
-  }
-  function minutesToText(m) {
-    const mm = m.minutes;
-    const lines2 = [meetingTitle(m), `${fmtDate(m.createdAt, S.dateFormat)} ${fmtClock(m.createdAt)}`, ""];
-    lines2.push("Summary", mm.summary || "None noted", "");
-    lines2.push("Decisions", ...mm.decisions.length ? mm.decisions.map((d) => `- ${d}`) : ["None noted"], "");
-    lines2.push("Open questions", ...mm.openQuestions.length ? mm.openQuestions.map((q) => `- ${q}`) : ["None noted"], "");
-    const actions = m.actions.filter((a) => a.status !== "dismissed");
-    lines2.push("Actions", ...actions.length ? actions.map((a) => `- ${a.title}${a.due ? ` · due ${fmtDate(a.due, S.dateFormat)}` : ""}${a.priority !== "none" ? ` · ${priorityName(a.priority)}` : ""}${a.status === "added" ? " · on a board" : ""}`) : ["None"]);
-    lines2.push("", generatedLine(mm));
-    return lines2.join("\n");
-  }
-  var generatedLine = (mm) => `Generated by AI · ${fmtDate(mm.generatedAt, S.dateFormat)} ${fmtClock(mm.generatedAt)} · check before you rely on it.`;
-  function sectionHTML(key, title, value, { readOnly, list: list3 }) {
-    const text2 = list3 ? value.join("\n") : value;
-    const empty2 = !text2.trim();
-    if (readOnly) {
-      return `
-    <div class="min-section">
-      <span class="section-title">${title}</span>
-      ${empty2 ? '<p class="min-empty">None noted</p>' : list3 ? `<ul class="min-list">${value.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="min-text">${esc(text2)}</p>`}
-    </div>`;
-    }
-    return `
-  <div class="min-section">
-    <label class="section-title" for="min-${key}">${title}</label>
-    <textarea id="min-${key}" class="min-edit ${list3 ? "min-edit-list" : ""}" data-min="${key}" rows="1" placeholder="None noted" aria-label="${title}">${esc(text2)}</textarea>
-    ${list3 ? '<span class="hint">One per line</span>' : ""}
-  </div>`;
-  }
-  function minutesHTML(m, { readOnly = false } = {}) {
-    const mm = m.minutes;
-    if (!mm) return "";
-    return `
-  <section class="mblock" data-block="minutes" aria-label="Minutes">
-    <div class="mblock-head">
-      <span class="section-title">Minutes</span>
-      <span class="hint">${esc(generatedLine(mm))}</span>
-      <span class="mblock-actions"><button type="button" class="btn btn-ghost btn-sm" data-copy-minutes>${icon("copy", 16)}Copy</button></span>
-    </div>
-    <div class="card minutes">
-      ${sectionHTML("summary", "Summary", mm.summary, { readOnly, list: false })}
-      ${sectionHTML("decisions", "Decisions", mm.decisions, { readOnly, list: true })}
-      ${sectionHTML("openQuestions", "Open questions", mm.openQuestions, { readOnly, list: true })}
-    </div>
-  </section>`;
-  }
-  var grow = (ta) => {
-    ta.style.height = "auto";
-    ta.style.height = `${ta.scrollHeight}px`;
-  };
-  function bindMinutes(root, m, { readOnly = false } = {}) {
-    root.querySelector("[data-copy-minutes]")?.addEventListener("click", async () => {
-      try {
-        await navigator.clipboard.writeText(minutesToText(m));
-        toast("Minutes copied");
-      } catch {
-        toast("Couldn't copy on this device");
-      }
-    });
-    if (readOnly) return;
-    let timer2 = null;
-    const pending = {};
-    const flush = () => {
-      if (!timer2) return;
-      clearTimeout(timer2);
-      timer2 = null;
-      editMinutes(m.id, { ...pending });
-      Object.keys(pending).forEach((k) => delete pending[k]);
-    };
-    root.querySelectorAll("[data-min]").forEach((ta) => {
-      grow(ta);
-      ta.addEventListener("input", () => {
-        grow(ta);
-        const key = ta.dataset.min;
-        pending[key] = key === "summary" ? ta.value : ta.value.split("\n").map((s) => s.trim()).filter(Boolean);
-        clearTimeout(timer2);
-        timer2 = setTimeout(flush, 500);
-      });
-      ta.addEventListener("blur", flush);
-    });
-    window.addEventListener("pagehide", flush, { once: true });
   }
 
   // src/files.js
@@ -8745,12 +8660,14 @@ ${title.toLowerCase()}`);
       const t2 = String(s ?? "");
       return t2 === "" ? "" : `<c r="${ref}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${xmlText(literal(t2.slice(0, MAX_CELL3)))}</t></is></c>`;
     };
+    const mark = (l) => !l.depth ? "" : "    ".repeat(l.marker ? l.depth - 1 : l.depth) + (l.marker ? `${l.marker} ` : "");
     const formatted = (ref, lines2) => {
       if (!lines2.length) return "";
       let room = MAX_CELL3;
       const runs = [];
       lines2.forEach((line, i) => {
-        for (const r of i ? [{ text: "\n" }, ...line] : line) {
+        const lead = (i ? "\n" : "") + mark(line);
+        for (const r of lead ? [{ text: lead }, ...line] : line) {
           if (room <= 0) break;
           const piece = r.text.slice(0, room);
           room -= piece.length;
@@ -10154,11 +10071,16 @@ ${xref}
   var once2 = async (reason) => {
     if (asking) return "cancelled";
     asking = true;
+    let r = "cancelled";
     try {
-      return await ask2(reason);
+      r = await ask2(reason);
+      return r;
     } finally {
       asking = false;
+      answered2(r);
     }
+  };
+  var answered2 = () => {
   };
   async function unlock() {
     if (!isLocked) return "ok";
@@ -10194,26 +10116,32 @@ ${xref}
     if (setting() !== "off" && shouldLock({ after: v.after, lastActiveAt: v.lastActiveAt || 0, booting: true })) isLocked = askNow = true;
     let leftAt2 = 0;
     const left = () => {
-      leftAt2 = asking ? 0 : Date.now();
-      if (leftAt2) {
+      leftAt2 ||= Date.now();
+      if (!asking) {
         touchedAt = 0;
         touch2();
       }
     };
     const back = () => {
+      if (asking) return;
       const at = leftAt2;
       leftAt2 = 0;
       if (at && setting() !== "off" && shouldLock({ after: setting(), lastActiveAt: at })) lock();
     };
+    const here = () => globalThis.document?.visibilityState !== "hidden";
+    answered2 = (r) => {
+      if (r === "ok") leftAt2 = 0;
+      else if (here()) back();
+    };
     globalThis.document?.addEventListener?.("visibilitychange", () => document.visibilityState === "hidden" ? left() : back());
     if (isDesktop()) {
       const timed2 = () => ["5m", "1h"].includes(setting());
-      window.addEventListener("blur", () => {
-        if (timed2() && !leftAt2) left();
+      window.addEventListener("blur", async () => {
+        if (leftAt2) return;
+        if (timed2()) left();
+        else if (setting() === "immediately" && await minimised() && !document.hasFocus()) left();
       });
-      window.addEventListener("focus", () => {
-        if (timed2()) back();
-      });
+      window.addEventListener("focus", back);
     }
   }
 
@@ -10509,6 +10437,10 @@ ${xref}
   var COLOR_NAME = { red: "Red", amber: "Amber", green: "Green", blue: "Blue", violet: "Violet", gray: "Gray" };
   var plural6 = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
   var labelUseText = ({ tasks, notes }) => [tasks ? plural6(tasks, "task") : "", notes ? plural6(notes, "note") : ""].filter(Boolean).join(" and ");
+  var leavesDevice = () => [
+    plansShown() ? "Transcribe sends the recording to AssemblyAI, in the European Union. Summarise sends the transcript to Anthropic, in the United States. Both go through our server, only when you press the button, and neither company trains its models on them." : "",
+    signedIn() ? "Your meetings, with their transcripts, minutes and actions, are kept in your account by sync. Recordings stay on this device." : plansShown() ? "Everything else stays on this device." : "Nothing: recordings, transcripts and meetings stay on this device."
+  ].filter(Boolean).join(" ");
   function openSettings(section) {
     UI.screen = "settings";
     UI.settingsPage = null;
@@ -10614,16 +10546,16 @@ ${xref}
 
       ${planSectionHTML()}
 
-      <span class="section-title list-label" id="settings-ai">Meetings &amp; AI</span>
+      <span class="section-title list-label" id="settings-ai">${plansShown() ? "Meetings &amp; AI" : "Meetings"}</span>
       <div class="card list-card">
         <div class="set-row">
           <span class="lrow-icon">${icon("lock", 18)}</span>
           <div class="set-text">
             <span class="set-title">What leaves your device</span>
-            <span class="set-sub set-long">${esc(DISCLOSURE)} ${signedIn() ? "Signed in, transcripts, minutes and actions are also kept in your account by sync; recordings stay on this device." : "Recordings, transcripts, minutes and actions stay on this device otherwise."} <a href="${PRIVACY_URL}" target="_blank" rel="noopener">Privacy Policy</a></span>
+            <span class="set-sub set-long">${esc(leavesDevice())} <a href="${PRIVACY_URL}" target="_blank" rel="noopener">Privacy Policy</a></span>
           </div>
         </div>
-        ${signedIn() ? `
+        ${!plansShown() ? "" : signedIn() ? `
         <div class="set-row">
           <span class="lrow-icon">${icon("document", 18)}</span>
           <div class="set-text">
@@ -10643,9 +10575,9 @@ ${xref}
           <span class="lrow-icon">${icon("undo", 18)}</span>
           <div class="set-text">
             <span class="set-title">One-time notices</span>
-            <span class="set-sub">${S.ai.disclosed || S.ai.consented ? "Shown · tap to see them again" : "Not shown yet"}</span>
+            <span class="set-sub">${S.ai.disclosed || S.ai.disclosedAudio || S.ai.consented ? "Shown · tap to see them again" : "Not shown yet"}</span>
           </div>
-          <button class="btn btn-sm btn-secondary" data-reset-notices ${S.ai.disclosed || S.ai.consented ? "" : "disabled"}>Show again</button>
+          <button class="btn btn-sm btn-secondary" data-reset-notices ${S.ai.disclosed || S.ai.disclosedAudio || S.ai.consented ? "" : "disabled"}>Show again</button>
         </div>
       </div>
       <details class="set-dev">
@@ -12652,6 +12584,7 @@ ${xref}
       <span class="hint">keeps going if you leave this screen</span>
     </div>`;
     }
+    if (!plansShown()) return "";
     const state3 = aiButtonState("transcribe");
     const planErr = err && (err.code === "plan_required" || err.code === "allowance_exhausted");
     const mins = Math.ceil(m.recording.durationMs / 6e4);
@@ -12825,10 +12758,10 @@ ${xref}
     });
     root.querySelector("[data-transcribe]")?.addEventListener("click", async (e) => {
       if (e.currentTarget.dataset.locked && await stopForPlan("transcribe")) return;
-      if (!S.ai.disclosed) {
-        const ok = await confirmDialog("Before the first transcript", "The recording is sent to our server and to a speech-to-text provider to make the transcript. Nothing is kept there after the result comes back, and nothing is sent until you press this button.", { confirmLabel: "Continue" });
+      if (!S.ai.disclosedAudio) {
+        const ok = await confirmDialog("Before the first transcript", "The recording goes to our server and on to AssemblyAI, a speech-to-text company, on its servers in the European Union. Once the transcript is on this device, the recording and the text are deleted there. They are not used to train models. Nothing is sent until you press this button.", { confirmLabel: "Continue" });
         if (!ok) return;
-        markDisclosed();
+        markDisclosed("transcribe");
       }
       if (await stopForPlan("transcribe")) return;
       if (m.transcript && !await confirmDialog("Transcribe again?", "The transcript, the minutes and the actions not yet added to a board are replaced.", { confirmLabel: "Transcribe" })) return;
@@ -13113,6 +13046,136 @@ ${xref}
       if (name === null) return;
       renameSpeaker(m.id, label, name);
     }));
+  }
+
+  // src/ui/minutesview.js
+  var DISCLOSURE = "The transcript, with the speaker names you gave, the meeting’s date and the names of your priorities, goes to our server and on to Anthropic, an AI company in the United States, to write the minutes and find the actions. Our server keeps none of it. Anthropic deletes it within 30 days and does not train its models on it. Nothing is sent until you press this button.";
+  function summariseCtaHTML(m) {
+    if (!m.transcript) return "";
+    const running2 = m.jobs?.summarise || isRunning(m.id, "summarise");
+    const err = m.lastError?.step === "summarise" ? m.lastError : null;
+    const offline = !isOnline();
+    const stale2 = minutesStale(m);
+    if (running2) {
+      return `
+    <div class="cta cta-running" role="status" aria-live="polite">
+      <span class="spin" aria-hidden="true"></span>
+      <span>Summarising…</span>
+      <span class="hint">keeps going if you leave this screen</span>
+    </div>`;
+    }
+    if (!plansShown()) return "";
+    const state3 = aiButtonState("summarise");
+    const planErr = err && (err.code === "plan_required" || err.code === "allowance_exhausted");
+    const label = err && !planErr ? "Retry" : m.minutes ? "Regenerate" : "Summarise into minutes and actions";
+    return `
+  <div class="cta" data-cta="summarise">
+    ${err && !planErr ? `<div class="notice"><span>${esc(err.message)}</span></div>` : ""}
+    ${err?.code === "allowance_exhausted" ? `<div class="notice"><span>${esc(err.message)}</span><button type="button" class="btn btn-sm btn-ghost" data-plan-sheet="allowance_exhausted">Upgrade</button></div>` : ""}
+    <span class="cta-row">
+      <button type="button" class="btn ${m.minutes ? "btn-secondary" : "btn-primary"} ${state3.locked ? "is-locked" : ""}" data-summarise ${offline ? "disabled" : ""} ${state3.locked ? 'data-locked="1"' : ""}>
+        ${icon(state3.locked ? "lock" : "sparkle", 18)}${label}
+      </button>
+      ${state3.hint ? `<span class="hint cta-hint">${esc(state3.hint)}</span>` : ""}
+    </span>
+    ${stale2 && m.minutes ? '<span class="tag tag-soon">Transcript edited since</span>' : ""}
+    ${offline ? '<span class="hint">Needs a connection</span>' : ""}
+  </div>`;
+  }
+  function bindSummariseCta(root, m) {
+    root.querySelector("[data-plan-sheet]")?.addEventListener("click", () => openAllowanceUsed({ step: "summarise", resetsAt: m.lastError?.resetsAt || null }));
+    root.querySelector("[data-summarise]")?.addEventListener("click", async (e) => {
+      if (e.currentTarget.dataset.locked && await stopForPlan("summarise")) return;
+      if (!S.ai.disclosed) {
+        if (!await confirmDialog("Before the first summary", DISCLOSURE, { confirmLabel: "Continue" })) return;
+        markDisclosed("summarise");
+      }
+      if (await stopForPlan("summarise")) return;
+      if (m.minutes && !await confirmDialog("Regenerate the minutes?", "The minutes and the actions not yet added to a board are replaced.", { confirmLabel: "Regenerate" })) return;
+      summarise(m.id);
+    });
+  }
+  function minutesToText(m) {
+    const mm = m.minutes;
+    const lines2 = [meetingTitle(m), `${fmtDate(m.createdAt, S.dateFormat)} ${fmtClock(m.createdAt)}`, ""];
+    lines2.push("Summary", mm.summary || "None noted", "");
+    lines2.push("Decisions", ...mm.decisions.length ? mm.decisions.map((d) => `- ${d}`) : ["None noted"], "");
+    lines2.push("Open questions", ...mm.openQuestions.length ? mm.openQuestions.map((q) => `- ${q}`) : ["None noted"], "");
+    const actions = m.actions.filter((a) => a.status !== "dismissed");
+    lines2.push("Actions", ...actions.length ? actions.map((a) => `- ${a.title}${a.due ? ` · due ${fmtDate(a.due, S.dateFormat)}` : ""}${a.priority !== "none" ? ` · ${priorityName(a.priority)}` : ""}${a.status === "added" ? " · on a board" : ""}`) : ["None"]);
+    lines2.push("", generatedLine(mm));
+    return lines2.join("\n");
+  }
+  var generatedLine = (mm) => `Generated by AI · ${fmtDate(mm.generatedAt, S.dateFormat)} ${fmtClock(mm.generatedAt)} · check before you rely on it.`;
+  function sectionHTML(key, title, value, { readOnly, list: list3 }) {
+    const text2 = list3 ? value.join("\n") : value;
+    const empty2 = !text2.trim();
+    if (readOnly) {
+      return `
+    <div class="min-section">
+      <span class="section-title">${title}</span>
+      ${empty2 ? '<p class="min-empty">None noted</p>' : list3 ? `<ul class="min-list">${value.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="min-text">${esc(text2)}</p>`}
+    </div>`;
+    }
+    return `
+  <div class="min-section">
+    <label class="section-title" for="min-${key}">${title}</label>
+    <textarea id="min-${key}" class="min-edit ${list3 ? "min-edit-list" : ""}" data-min="${key}" rows="1" placeholder="None noted" aria-label="${title}">${esc(text2)}</textarea>
+    ${list3 ? '<span class="hint">One per line</span>' : ""}
+  </div>`;
+  }
+  function minutesHTML(m, { readOnly = false } = {}) {
+    const mm = m.minutes;
+    if (!mm) return "";
+    return `
+  <section class="mblock" data-block="minutes" aria-label="Minutes">
+    <div class="mblock-head">
+      <span class="section-title">Minutes</span>
+      <span class="hint">${esc(generatedLine(mm))}</span>
+      <span class="mblock-actions"><button type="button" class="btn btn-ghost btn-sm" data-copy-minutes>${icon("copy", 16)}Copy</button></span>
+    </div>
+    <div class="card minutes">
+      ${sectionHTML("summary", "Summary", mm.summary, { readOnly, list: false })}
+      ${sectionHTML("decisions", "Decisions", mm.decisions, { readOnly, list: true })}
+      ${sectionHTML("openQuestions", "Open questions", mm.openQuestions, { readOnly, list: true })}
+    </div>
+  </section>`;
+  }
+  var grow = (ta) => {
+    ta.style.height = "auto";
+    ta.style.height = `${ta.scrollHeight}px`;
+  };
+  function bindMinutes(root, m, { readOnly = false } = {}) {
+    root.querySelector("[data-copy-minutes]")?.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(minutesToText(m));
+        toast("Minutes copied");
+      } catch {
+        toast("Couldn't copy on this device");
+      }
+    });
+    if (readOnly) return;
+    let timer2 = null;
+    const pending = {};
+    const flush = () => {
+      if (!timer2) return;
+      clearTimeout(timer2);
+      timer2 = null;
+      editMinutes(m.id, { ...pending });
+      Object.keys(pending).forEach((k) => delete pending[k]);
+    };
+    root.querySelectorAll("[data-min]").forEach((ta) => {
+      grow(ta);
+      ta.addEventListener("input", () => {
+        grow(ta);
+        const key = ta.dataset.min;
+        pending[key] = key === "summary" ? ta.value : ta.value.split("\n").map((s) => s.trim()).filter(Boolean);
+        clearTimeout(timer2);
+        timer2 = setTimeout(flush, 500);
+      });
+      ta.addEventListener("blur", flush);
+    });
+    window.addEventListener("pagehide", flush, { once: true });
   }
 
   // src/ui/movecopy.js
@@ -17074,9 +17137,10 @@ ${xref}
   purgeOld();
   var wasLocked = locked();
   onLockChange((on) => {
-    document.querySelectorAll(".overlay").forEach((o) => {
-      if (on) o.remove();
-    });
+    if (on) {
+      document.querySelectorAll(".overlay, .menu-popover, .menu-backdrop").forEach((o) => o.remove());
+      dismissToast({ now: true });
+    }
     syncInert();
     render();
     if (wasLocked && !on) request2("unlock");
@@ -17100,12 +17164,18 @@ ${xref}
     if (UI.screen === "settings" || UI.screen === "lists" || isDesktop2.matches) rerender();
   });
   var signedInAs = current()?.userId || null;
+  var askPlan = (force = false) => {
+    if ((force || !globalThis.Capacitor?.isNativePlatform?.()) && signedIn()) allowance({ force }).catch(() => {
+    });
+  };
   onChange((a) => {
     const id = a?.userId || null;
     if (id !== signedInAs) {
       if (id) identify(id);
       else anonymous(S.plan.subscriberId);
       signedInAs = id;
+      forgetPlan();
+      askPlan(true);
     }
     rerender();
   });
@@ -17117,7 +17187,10 @@ ${xref}
     }
     request2(reason);
   }
-  ready.then(() => syncSoon("boot"));
+  ready.then(() => {
+    syncSoon("boot");
+    askPlan();
+  });
   onChange2(() => render());
   check();
   document.addEventListener("visibilitychange", () => {

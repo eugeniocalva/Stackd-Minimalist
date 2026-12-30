@@ -1183,3 +1183,34 @@ not have been good enough either: the entry above was incomplete.
 - **Only the owner can see:** Face ID on the iPhone (build 33; the Swift is
   compiled on GitHub's Mac), the Windows Hello window itself, a recording with
   the PC's real microphone, and a file actually saved.
+
+## Security review: 2026-12-30, what came after 2026-12-25, before the version is set
+
+- **Reviewed:** `6d1e895` to `e51a61d` and the uncommitted work of phase H1
+  (the review account, plans off sale, recordings on the EU address, the
+  legal pages): accounts without a PIN, the Keychain, Face ID and Windows
+  Hello, the Windows app, lists in descriptions, All open tasks, the mail.
+- **How:** `/security-review`, in two rounds: the commits first, then the H1
+  changes. Reviewers read by area and traced input to where it is stored,
+  drawn or sent. No live service was called and no secrets file was opened.
+- **Result: no finding of high or medium severity.** The reviewers also
+  reported ordinary bugs on the way. All are fixed. Except for the one marked
+  "by reading", each fix was taken out again in a copy, and its check failed:
+
+| What went wrong | Now | Covered by |
+|---|---|---|
+| A browser signed out from another device kept a dead cookie it cannot delete, and every request, asking for a new code included, was refused | `/v1/auth/*` no longer looks at the session, and a `signed_out` answer to a cookie clears it | server `accounts` |
+| A store reviewer's old session worked again as soon as the next review's code was set | the daily clean-up ends that account's sessions while there is no code | server `accounts` |
+| Two recordings sent at once that did not both fit: the refused one stayed at the transcription provider | it is deleted there | server `fixes-meetings` |
+| On a device without free space, a finished transcript was deleted on the server although it could not be saved | the server's copy goes only after the text is really stored | `check-ai` |
+| The website open in two tabs: the second one said the job was lost, over the text the first had received | it takes over the stored text | `check-ai` |
+| The notices about AI changed, but whoever had seen the old one was not shown the new one | shown once more | `check-store` |
+| Leaving the app while Face ID or Windows Hello was asking did not count as leaving | it does, unless the answer was a yes | `check-lock` |
+| An open sheet, menu or message stayed above the lock screen's page | they close when the app locks | by reading |
+| "Immediately" did not lock when the Windows window was minimised: WebView2 goes on calling the page visible | the window itself is asked | `check-lock`; a real Windows window (a test copy with its own identifier): no visibility event, and `is_minimized` true within 10 ms of losing focus |
+| A pasted tag named like a built-in property (`<constructor>`) left odd text; some pasted lists changed again on the next save | unknown tags go, and cleaned text stays the same when cleaned again | `check-text`, 20,000 mixes |
+| Lists lost their bullets and numbers in an Excel export | kept, and read back as lists by the import | `check-export` |
+
+- **Known and left:** Windows Credential Manager keeps the session token with
+  the "enterprise" persistence the `keyring` library sets, so on a company
+  PC with roaming credentials it can follow the user's own Windows account.

@@ -1,4 +1,4 @@
-# Response headers for the web app on Cloudflare (https://app.stackdplatform.com).
+# Response headers for the web app on Cloudflare (https://minimalist.stackdplatform.com).
 # docs/architecture.md §30. Copied into the site by `npm run build -- --site`.
 # The phone apps and a copy opened from disk never receive these; they are
 # covered by scripts/check-origins.mjs instead.

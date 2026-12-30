@@ -54,13 +54,16 @@ export function writeXLSX(records, fields, { label, text, rich, dateFormat, zip 
     const t = String(s ?? '');
     return t === '' ? '' : `<c r="${ref}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${xmlText(literal(t.slice(0, MAX_CELL)))}</t></is></c>`;
   };
+  /* a list in a cell: its marks and four spaces a level, as the import reads them back */
+  const mark = (l) => (!l.depth ? '' : '    '.repeat(l.marker ? l.depth - 1 : l.depth) + (l.marker ? `${l.marker} ` : ''));
   /* formatted text in one cell: a run each piece, a line break between lines */
   const formatted = (ref, lines) => {
     if (!lines.length) return '';
     let room = MAX_CELL;
     const runs = [];
     lines.forEach((line, i) => {
-      for (const r of i ? [{ text: '\n' }, ...line] : line) {
+      const lead = (i ? '\n' : '') + mark(line);
+      for (const r of lead ? [{ text: lead }, ...line] : line) {
         if (room <= 0) break;
         const piece = r.text.slice(0, room);
         room -= piece.length;

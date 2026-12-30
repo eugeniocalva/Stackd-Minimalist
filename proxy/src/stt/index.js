@@ -20,6 +20,7 @@ function stub() {
       polls.set(id, { n: 0, empty: blob.size < 100 });
       return id;
     },
+    async remove(id) { polls.delete(id); },
     async poll(id) {
       const p = polls.get(id);
       if (!p) return { state: 'error', code: 'provider_unavailable' };

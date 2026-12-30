@@ -8,6 +8,7 @@ import { hmac, sha256, sixDigits, token, safeEqual } from './crypto.js';
 import { hit, HOUR, LIMITS } from './ratelimit.js';
 import { AuthError } from './http.js';
 import { send } from '../mail/index.js';
+import { reviewCode } from './review.js';
 
 export const CODE_MS = 10 * 60_000;
 export const TICKET_MS = 10 * 60_000;
@@ -30,7 +31,7 @@ export async function startCode(env, request, email, { now, later }) {
   if (existing && now - existing.sent_at < RESEND_MS) throw limited(Math.ceil((existing.sent_at + RESEND_MS - now) / 1000));
   const byEmail = await hit(env, `code:e:${key}`, { limit: LIMITS.codePerEmail, windowMs: HOUR, now });
   if (!byEmail.ok) throw limited(byEmail.retryAfter);
-  const code = sixDigits();
+  const code = reviewCode(env, email) || sixDigits();
   await env.DB.prepare(`
     INSERT INTO login_codes (email_key, code_hash, expires_at, attempts, sent_at, ticket_hash, ticket_expires_at)
     VALUES (?1, ?2, ?3, 0, ?4, NULL, NULL)

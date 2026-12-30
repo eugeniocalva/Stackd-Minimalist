@@ -18,6 +18,7 @@
    the text (AC-11.7); the person can ask for a new code after 60 seconds. */
 
 import { render } from './templates.js';
+import { isReview } from '../auth/review.js';
 
 const BREVO_URL = 'https://api.brevo.com/v3/smtp/email';
 const SENDER_DOMAIN = 'stackdplatform.com';
@@ -42,6 +43,7 @@ export const mailReady = (env) => env.MAIL_PROVIDER === 'stub'
 
 /** Sends one of the five messages. Throws when the provider does not take it. */
 export async function send(env, { to, template, vars }, fetchImpl = globalThis.fetch) {
+  if (isReview(env, to)) return;            // the store reviewers' address has no mailbox (auth/review.js)
   const msg = render(template, vars, env);
   if (env.MAIL_PROVIDER === 'stub') {
     const box = outbox(env);

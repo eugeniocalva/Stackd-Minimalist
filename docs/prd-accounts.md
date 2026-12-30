@@ -451,12 +451,12 @@ in §11, and as a user I want what the app says about my data to be true.*
 *As an account holder on a PC, I want my session where no other website's
 page can reach it.*
 
-- [ ] AC-12.1 The web app is served from `app.stackdplatform.com`. The
+- [ ] AC-12.1 The web app is served from `minimalist.stackdplatform.com`. The
       Terms, the Privacy Policy and the deletion page are under it, and
       the links in the app and in the store listings point there.
 - [ ] AC-12.2 The old `github.io` address keeps working for one release,
       signed-out only, with a banner: "Stack'd has moved to
-      app.stackdplatform.com" and **Download my data** (a file the new
+      minimalist.stackdplatform.com" and **Download my data** (a file the new
       address can import from Settings). It offers no sign-in.
 - [ ] AC-12.3 The installed PWA at the old address shows the same banner;
       installing from the new address works and Lighthouse "installable"
@@ -616,7 +616,7 @@ it names.
 
 - **Backend: the existing Worker with a database, not a second service**
   (plan §3.1). One place holds personal data.
-- **The web app moves to `app.stackdplatform.com`** (US-12). On
+- **The web app moves to `minimalist.stackdplatform.com`** (US-12). On
   `github.io` every other project of the same GitHub account shares the
   browser's storage with the app.
 - **The age question asks for a year, stores nothing but the yes**
@@ -657,7 +657,7 @@ it names.
 - [ ] Legal name and contact address for the policy and the email footer
       (AC-09.2, AC-11.1).
 - [ ] Choose the email provider; add the DNS records (AC-09.4).
-- [ ] Create the EU database; set up `app.stackdplatform.com` on
+- [ ] Create the EU database; set up `minimalist.stackdplatform.com` on
       Cloudflare hosting (US-12). Not a GitHub Pages custom domain: that
       would redirect the old address and strand the data stored there
       (architecture §28).

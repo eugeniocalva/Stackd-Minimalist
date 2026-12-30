@@ -67,7 +67,7 @@ where personal data lives.
 
 ### 3.2 Move the web app to its own domain first
 
-Serve the web app from `app.stackdplatform.com`, hosted on Cloudflare
+Serve the web app from `minimalist.stackdplatform.com`, hosted on Cloudflare
 from the same repository. (First drafted as a GitHub Pages custom domain;
 the architecture found that this redirects the old address, stranding
 its data, and that GitHub Pages cannot send the security headers the
@@ -319,7 +319,7 @@ ends with `npm run check` green, and is offered for commit.
 - A release branch for 1.6.0: phases are committed there and merged to
   `main` at release, so a half-built sign-in is never live and the
   security review sees the whole release as pending changes.
-- `app.stackdplatform.com` live; `ALLOWED_ORIGINS`, `TERMS_URL`,
+- `minimalist.stackdplatform.com` live; `ALLOWED_ORIGINS`, `TERMS_URL`,
   `PRIVACY_URL` updated; move banner on the old address.
 - **Done when:** the app runs from the new domain and the proxy accepts it.
 

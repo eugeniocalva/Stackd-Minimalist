@@ -274,6 +274,12 @@ function checkPdf(bytes) {
   const html = 'Intro<br><br><ol><li>one<ul><li>x <b>b</b></li><li>y</li></ul></li><li>two<br>more</li></ol>end';
   assert.equal(md(html), 'Intro\n\n1. one\n    - x **b**\n    - y\n2. two\n    more\nend');
   assert.equal(back(md(html)), html, 'the round trip is exact');
+  /* 1.7.0 review: Excel lost the marks of a list */
+  const book = ex.makeExport({ ...state, tasks: [{ ...state.tasks[0], description: html }] }, { boardIds: ['b1'], format: 'xlsx', fields: ALL });
+  const { table } = await imp.readUpload('l.xlsx', buf(book.bytes));
+  const cell = table.rows[0][table.columns.indexOf('Description')];
+  assert.equal(cell, 'Intro\n\n1. one\n    • x b\n    • y\n2. two\n    more\nend');
+  assert.equal(back(cell), html.replace(/<\/?b>/g, ''), 'and the import reads the list again');
   let xml = ''; word([{ board: 'B', groups: [{ list: null, tasks: [{ title: 'T', meta: [], lines: rich(html), subtasks: [] }] }] }], { zip: (files) => { xml = JSON.stringify(files, (k, v) => (v instanceof Uint8Array ? new TextDecoder().decode(v) : v)); return new Uint8Array(); } });
   assert.equal((xml.match(/w:hanging=\\?"340/g) || []).length, 4, 'four marked lines'); assert.match(xml, /•\\?t?/);
 }

@@ -14,7 +14,7 @@ import {
 import { toISO } from './dates.js';
 import { uid } from './util.js';
 import * as media from './media.js';
-import { setTranscript } from './store.js';
+import { setTranscript, storedMeeting } from './store.js';
 import { authHeaders, signedOut } from './net.js';
 
 export const STEPS = ['transcribe', 'summarise'];
@@ -110,6 +110,7 @@ async function call(path, { method = 'GET', body, signal } = {}) {
     const err = new Error(data?.message || `The service answered ${res.status}.`);
     err.code = data?.code || (res.status === 401 ? 'unauthorized' : 'provider_unavailable');
     err.resetsAt = data?.resetsAt ?? null;
+    err.state = data?.state ?? null;                        // 'error': the job itself failed, for good
     err.status = res.status;                                // 1.7.0 (BUG-30): a 404 on a job means the server no longer has it
     if (err.code === 'signed_out') signedOut();
     throw err;
@@ -270,6 +271,10 @@ export function cancelUpload(meetingId) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/** The answer is in: the server drops the transcript, there and at the
+    provider (PRD 1.7.0 decision 168). If this gets lost, the server drops it after a day. */
+const forgetJob = (jobId) => call(`/v1/transcribe/${encodeURIComponent(jobId)}`, { method: 'DELETE' }).catch(() => {});
+
 /** Poll until done or failed; the job id on the meeting lets a reload resume here. */
 async function pollTranscription(meetingId, jobId) {
   const key = `${meetingId}:transcribe:poll`;
@@ -285,9 +290,17 @@ async function pollTranscription(meetingId, jobId) {
         const gone = e?.status === 404;                                                // 1.7.0 (BUG-30): the server no longer has the job
         const failed = e?.state === 'error';   // 1.7.0 (BUG-30, review): the job itself failed at the provider: final, not a glitch
         if (gone || failed || (e?.code && e.code !== 'provider_unavailable' && e.code !== 'offline')) {   // a definite answer: the proxy says the job failed
+          /* the website open twice: the other tab has the text, and told the server to drop it */
+          const other = gone ? storedMeeting(meetingId) : null;
+          if (other?.transcript?.source === 'recording' && other.jobs?.transcribe?.id !== jobId && other.transcript.createdAt >= m.jobs.transcribe.startedAt) {
+            apply(meetingId, reduce(m, { type: 'done', step: 'transcribe' }));
+            setTranscript(meetingId, other.transcript);
+            return;
+          }
           const { code, message, resetsAt } = errorFor(gone ? { code: 'job_gone' } : e);
           apply(meetingId, reduce(m, { type: 'error', step: 'transcribe', code, message, resetsAt, at: Date.now() }));
           onPlanError?.(code, { step: 'transcribe', resetsAt });
+          if (failed) forgetJob(jobId);
           return;
         }
         /* 1.7.0 (BUG-30, review): a day of glitches ends the wait too */
@@ -298,7 +311,9 @@ async function pollTranscription(meetingId, jobId) {
         const cur = meetingById(meetingId); if (!cur) return;
         apply(meetingId, reduce(cur, { type: 'done', step: 'transcribe' }));
         /* 1.7.0 (BUG-29): kept whatever the meeting's status (archived and deleted ones keep everything) */
-        setTranscript(meetingId, { source: 'recording', segments: data.transcript.segments, speakers: data.transcript.speakers });
+        const kept = setTranscript(meetingId, { source: 'recording', segments: data.transcript.segments, speakers: data.transcript.speakers });
+        /* a full device could not keep it: the server's copy is the only one, and a restart asks for it again */
+        if (kept) forgetJob(jobId);
         if (cur.status === 'active') onTranscribed?.(meetingId);                     // the "delete the recording?" toast is for an open meeting
         return;
       }

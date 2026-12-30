@@ -15,7 +15,7 @@ Version **1.6.0** (built on the `release/1.6.0` branch; `VERSION` in
   its cards and lanes, the owner manages who is on it.
 - **The plan follows the account**, so a subscription bought on the phone
   counts on every device you sign in on.
-- **A new address**, `app.stackdplatform.com`, with a strict
+- **A new address**, `minimalist.stackdplatform.com`, with a strict
   Content-Security-Policy; the old GitHub Pages address keeps working for
   one release with a banner to move and Download my data; Settings › Backup
   restores that file on a signed-out device.
@@ -133,7 +133,7 @@ shared boards on a real SQL engine, `node:sqlite` standing in for D1).
 
 ## Live
 
-**https://app.stackdplatform.com** (from 1.6.0) — deployed to Cloudflare by
+**https://minimalist.stackdplatform.com** (from 1.6.0) — deployed to Cloudflare by
 `.github/workflows/site.yml` on every push to `main`, with the headers in
 `_headers`. **https://eugeniocalva.github.io/Stackd-Minimalist/** — the old
 address, still published by GitHub Pages from `main`; for one release it

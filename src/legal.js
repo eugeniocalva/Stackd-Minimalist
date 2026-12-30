@@ -3,7 +3,7 @@
    checks agree. No imports: this module must stay loadable anywhere. */
 
 /** The web app's address from 1.6.0 on. */
-export const APP_ORIGIN = 'https://app.stackdplatform.com';
+export const APP_ORIGIN = 'https://minimalist.stackdplatform.com';
 export const APP_HOST = new URL(APP_ORIGIN).host;
 
 export const TERMS_URL = `${APP_ORIGIN}/terms.html`;
@@ -13,8 +13,8 @@ export const DELETION_URL = `${APP_ORIGIN}/account-deletion.html`;
 /* The effective dates printed on the two pages. An account stores the
    versions it accepted (AC-02.8); scripts/check-origins.mjs fails when a
    page's date and its constant drift apart. */
-export const TERMS_VERSION = '2026-12-24';     // 1.7.0 (BUG-57): the store's age range
-export const PRIVACY_VERSION = '2026-12-24';   // 1.7.0 (BUG-57): adding by voice and the store's age range
+export const TERMS_VERSION = '2026-12-30';     // 1.7.0 §17 H1: who runs the studio, how the age is checked
+export const PRIVACY_VERSION = '2026-12-30';   // 1.7.0 §17 H1: who runs the studio, both AI companies by name, what is deleted when
 
 /** The app's name where the phone shows it: "Minimalist" under the icon and
     in the iPhone's Settings and Screen Time (PRD 1.7.0, decision 96);

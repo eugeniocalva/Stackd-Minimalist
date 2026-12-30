@@ -26,9 +26,9 @@ const env = {
   CODE_PEPPER: 'c'.repeat(40),
   TERMS_VERSION: '2026-12-01', PRIVACY_VERSION: '2026-12-01',
   MAIL_PROVIDER: 'stub', MAIL_OUTBOX: outbox, OWNER_FOOTER: 'Owner Name, Somewhere 1, Rome',
-  ALLOWED_ORIGINS: 'https://app.stackdplatform.com,https://tauri.localhost,tauri://localhost', NOW: () => t,
+  ALLOWED_ORIGINS: 'https://minimalist.stackdplatform.com,https://tauri.localhost,tauri://localhost', NOW: () => t,
 };
-const WEB = 'https://app.stackdplatform.com';
+const WEB = 'https://minimalist.stackdplatform.com';
 
 async function call(path, { method = 'POST', body, client = 'ios', token, cookie, origin, ip = '203.0.113.7', headers = {} } = {}) {
   const h = { 'X-Stackd-App': 'tok', 'X-Stackd-Client': client, 'CF-Connecting-IP': ip, ...headers };
@@ -131,6 +131,38 @@ assert.equal(r.body.code, 'code_expired', 'the fifth wrong code ends it');
 r = await call('/v1/auth/verify', { body: { email: ANA, code } });
 assert.equal(r.body.code, 'code_expired', 'even the right code is refused after five wrong ones');
 
+/* the store reviewers' account (PRD 1.7.0 decision 167): a fixed code, no email, off without the code */
+{
+  const R = 'reviewer@example.com', ip = '203.0.113.99', at = t;
+  const start = () => { tick(61_000); return call('/v1/auth/start', { body: { email: R }, ip }); };
+  const verify = (c) => call('/v1/auth/verify', { body: { email: R, code: c }, ip });
+  Object.assign(env, { REVIEW_EMAIL: ' Reviewer@example.com ', REVIEW_CODE: '' });
+  const mails = outbox.length;
+  assert.equal((await start()).status, 204);
+  assert.equal(outbox.length, mails, 'no mailbox, no email');
+  assert.equal((await verify('314159')).body.code, 'code_wrong', 'off: nobody gets in');
+  env.REVIEW_CODE = '12ab56'; await start();
+  assert.equal((await verify('12ab56')).body.code, 'code_wrong', 'a code that is not six digits counts as none');
+  env.REVIEW_CODE = '314159';
+  assert.deepEqual([(await start()).status, (await verify('271828')).body.left], [204, 4], 'wrong tries still count');
+  let v = await verify('314159'); assert.equal(v.body.account, 'new');
+  v = await call('/v1/auth/register', { body: reg(R, v.body.ticket), ip }); assert.equal(v.status, 200, JSON.stringify(v.body));
+  const tok = v.body.token, allowed = async () => call('/v1/allowance', { method: 'GET', token: tok, ip });
+  assert.equal((await allowed()).body.allowance.tier, 'tester', 'the paid features show');
+  assert.equal((await call('/v1/auth/start', { body: { email: 'someone@example.com' }, ip })).status, 204);
+  assert.equal((await call('/v1/auth/verify', { body: { email: 'someone@example.com', code: '314159' }, ip })).body.code, 'code_wrong', 'the code opens no other account');
+  /* 1.7.0 review: a session left from one review does not come back with the next code */
+  env.REVIEW_CODE = ''; await retention(env, t); env.REVIEW_CODE = '271828';
+  assert.equal((await allowed()).body.code, 'signed_out', 'the daily clean-up ended it');
+  await start(); v = await verify('271828'); v = await call('/v1/auth/signin', { body: { email: R, ticket: v.body.ticket, label: 'Review' }, ip }); assert.equal(v.status, 200, JSON.stringify(v.body));
+  const next = () => call('/v1/allowance', { method: 'GET', token: v.body.token, ip });
+  assert.equal((await next()).status, 200); await retention(env, t); assert.equal((await next()).status, 200, 'while the account is on, the clean-up leaves it');
+  env.REVIEW_CODE = '';
+  assert.equal((await next()).body.code, 'signed_out', 'without the code its sessions end');
+  assert.ok(!outbox.some((m) => m.to === R)); assert.ok(!logged.some((l) => /314159|reviewer@/i.test(l)));
+  db.raw.prepare('DELETE FROM users WHERE email = ?').run(R); delete env.REVIEW_EMAIL; delete env.REVIEW_CODE; t = at;
+}
+
 /* five codes an hour per email (AC-02.9) */
 {
   const C = 'cara@example.com';
@@ -167,6 +199,18 @@ assert.equal(r.status, 200);
 assert.deepEqual(r.body.account.devices.map((d) => [d.label, d.platform, d.current]).sort(), [['Browser on Windows', 'web', true], ['iPhone', 'ios', false]]);
 r = await call('/v1/account', { method: 'GET', token: 'x'.repeat(43) });
 assert.equal(r.body.code, 'signed_out', 'an unknown token signs the device out');
+assert.equal(r.headers.get('Set-Cookie'), null);
+/* 1.7.0 review: a browser signed out from another device keeps a dead cookie it cannot remove itself */
+{
+  const dead = { cookie: 'y'.repeat(43), client: 'web', origin: WEB, ip: '203.0.113.55' };
+  r = await call('/v1/account', { method: 'GET', ...dead });
+  assert.deepEqual([r.status, r.body.code], [401, 'signed_out']);
+  assert.match(r.headers.get('Set-Cookie'), /^stackd_session=; .*Max-Age=0$/, 'the server takes it away');
+  assert.equal(r.headers.get('Access-Control-Allow-Origin'), WEB, 'where the page can read the answer');
+  r = await call('/v1/allowance', { method: 'GET', ...dead }); assert.match(r.headers.get('Set-Cookie'), /Max-Age=0$/, 'on every route');
+  assert.equal((await call('/v1/auth/start', { body: { email: 'dana@example.com' }, ...dead })).status, 204, 'and with it still there, signing in works');
+  assert.equal((await call('/v1/auth/verify', { body: { email: 'dana@example.com', code: '000000' }, ...dead })).body.code, 'code_wrong', 'the answer is about the code, not the old session');
+}
 
 /* ── an app from before the PIN went still gets in, and out ──────────── */
 code = await codeFor(ANA);
@@ -314,6 +358,8 @@ const file = await res.json();
 assert.equal(file.account.email, ANA);
 assert.ok(file.records.some((x) => x.id === 't1'));
 assert.ok(!file.records.some((x) => x.id === 't2'), 'deleted records are not exported');
+assert.ok(file.account.deviceIds.length >= 1 && file.account.deviceIds.every((x) => x.id && x.linkedAt), 'the linked device ids are in it (PRD 1.7.0 H1)');
+assert.deepEqual([file.sharedBoards, file.invitations], [[], []]);
 r = await call('/v1/account/delete', { body: { pin: '4826' }, token: anaLast });
 assert.equal(r.body.code, 'ticket_expired', 'a session alone does not delete the account');
 code = await codeFor(ANA);

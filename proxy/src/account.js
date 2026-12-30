@@ -77,10 +77,22 @@ export async function accountRoute(request, env, ctx, { path, method, ident, now
     const account = await profile(env, ident, now);
     const { results: consents } = await env.DB.prepare('SELECT what, version, at FROM consent_log WHERE user_id = ? ORDER BY at').bind(userId).all();
     const { results: rows } = await env.DB.prepare('SELECT kind, id, changed_at, data FROM records WHERE user_id = ? AND deleted = 0 ORDER BY kind, id').bind(userId).all();
+    const { results: ids } = await env.DB.prepare('SELECT subscriber_id AS id, linked_at AS linkedAt FROM legacy_ids WHERE user_id = ? ORDER BY linked_at').bind(userId).all();
+    const { results: boards } = await env.DB.prepare('SELECT space_id AS id, role, joined_at AS joinedAt FROM space_members WHERE user_id = ? ORDER BY joined_at').bind(userId).all();
+    /* a board this account shares: all of it. Somebody else's: its name and the cards this account changed last */
+    const { results: shared } = await env.DB.prepare(`
+      SELECT r.space_id, r.kind, r.id, r.changed_at, r.data FROM space_records r JOIN space_members m ON m.space_id = r.space_id
+      WHERE m.user_id = ?1 AND r.deleted = 0 AND (m.role = 'owner' OR r.kind = 'list' OR r.changed_by = ?1) ORDER BY r.kind, r.id`).bind(userId).all();
+    const { results: invites } = await env.DB.prepare(`
+      SELECT board_name AS board, email, created_by = ?1 AS sent, created_at AS sentAt, expires_at AS expiresAt
+      FROM invites WHERE created_by = ?1 OR email = ?2 ORDER BY created_at`).bind(userId, account.email).all();
+    const record = (r) => ({ kind: r.kind, id: r.id, changedAt: r.changed_at, data: JSON.parse(r.data) });
     const file = {
       app: 'stackd-account-export', format: 1, exportedAt: now,
-      account: { email: account.email, createdAt: account.createdAt, accepted: account.accepted, consents, devices: account.devices },
-      records: rows.map((r) => ({ kind: r.kind, id: r.id, changedAt: r.changed_at, data: JSON.parse(r.data) })),
+      account: { email: account.email, createdAt: account.createdAt, accepted: account.accepted, consents, devices: account.devices, deviceIds: ids },
+      records: rows.map(record),
+      sharedBoards: boards.map((b) => ({ ...b, records: shared.filter((r) => r.space_id === b.id).map(record) })),
+      invitations: invites.map(({ sent, ...i }) => ({ direction: sent ? 'sent' : 'received', ...i })),
     };
     return new Response(JSON.stringify(file, null, 2), {
       status: 200,

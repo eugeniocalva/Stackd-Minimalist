@@ -4,7 +4,7 @@ Status: **in progress, 2026-11-29.** Phases 1 to 7 are done and
 agreed; phase 8 (the release) is under way, with the accounts setup on hold
 at the owner's request. On 2026-11-29 the owner added part E, Add by voice
 (§14): a draft, nothing built, phases 9 to 12, done before phase 8 ends.
-One hundred and sixty-seven decisions taken by the owner (§02). On 2026-12-23 the owner
+One hundred and seventy-seven decisions taken by the owner (§02). On 2026-12-23 the owner
 added part F, a new logo and a Finance-style opening (§15). On 2026-12-28 the
 owner added part G, a Windows app connected to the phone, with the Mac prepared
 (§16). On 2026-12-30 the owner added part H, the launch on the web, the
@@ -198,12 +198,22 @@ the exported files) are done by the owner on one TestFlight build at the end.
 | 159 | The Plans page on Windows (G-4) | **The current plan with what is left, the plans with prices and no buttons**, and "Plans are bought in the iPhone app. They belong to your account, so they work on this PC too." |
 | 160 | Changing a subtask's text (asked 2026-12-30; it was never possible, on any device) | **As a task's title:** tap the text, change it, Enter or a tap elsewhere saves, Escape cancels, and an emptied one keeps its text |
 | 161 | Tags on an open task (asked 2026-12-30) | **As in New task (132):** the board's own tags and the task's, then "Other tags ›", which shows the rest in place and becomes "Fewer tags". The same on the voice card. A note has no board and keeps showing all |
-| 162 | The order of the launch (asked 2026-12-30) | **The web first**, at app.stackdplatform.com, as soon as 1.7.0 passes its security review, with sign-in and sync. The plans stay hidden there until the iPhone app is on the App Store. The old github.io address then shows the "Stack'd has moved" banner |
+| 162 | The order of the launch (asked 2026-12-30) | **The web first**, at minimalist.stackdplatform.com, as soon as 1.7.0 passes its security review, with sign-in and sync. The plans stay hidden there until the iPhone app is on the App Store. The old github.io address then shows the "Stack'd has moved" banner |
 | 163 | The first App Store version | **With the paid plans**, so transcripts, minutes and action cards work from day one. Offered and not chosen: a free launch, with or without Apple's on-device transcription |
 | 164 | The Microsoft Store | **Public straight away**, from the first submission |
 | 165 | Countries for the iPhone app | **EU, EEA and UK first**; wider later |
 | 166 | A lawyer's read of the privacy policy and terms | **None: the owner takes that risk knowingly.** Claude checks both pages against what the app does; that is not legal advice. Replaces the lawyer steps in the earlier plans |
 | 167 | How a store reviewer signs in | **One review account with a fixed code**, kept as a secret on the server and removed after each review; sample boards only, with a plan so the paid features show |
+| 168 | Where recordings go to become text (H-3, asked 2026-12-30) | **AssemblyAI's EU address, deleted after use**, never the US one, where audio may train its models. Once the device has the transcript, our server deletes its copy and has AssemblyAI delete the recording and the text. The notice before the first Transcribe names AssemblyAI, the one before the first Summarise names Anthropic; each is shown once |
+| 169 | Who the privacy page and terms name (H-1, asked 2026-12-30) | **The person behind Stack'd Development Studio, with city and country**, not the street |
+| 170 | The review account's address (H-2, asked 2026-12-30) | **One at our own domain, without a mailbox.** The address and its code are server secrets, not in this public repository |
+| 171 | The website, stackdplatform.com (asked 2026-12-30) | **The studio's own site, with both apps:** a home page that shows one app after the other and then what the studio can do, and a page each for Finance (`/finance`, today's home) and Minimalist (`/minimalist`). Offered and not chosen: two cards side by side, a short index |
+| 172 | When the new website goes live | **The day Minimalist opens on the web**, with "Open the web app", and "Coming soon" for the iPhone and Windows |
+| 173 | Minimalist's web address | **minimalist.stackdplatform.com**, not app.stackdplatform.com: Finance's bank connection already expects its own web version there |
+| 174 | Who the website speaks to | **People who use the apps.** No offer to build apps for clients |
+| 175 | The studio's logo on the website | **The three layers alone**, which both app logos share |
+| 176 | The website's languages | **All five**, Minimalist's page included, with a line that the app is in English for now |
+| 177 | The exact words for decision 169 (given by the owner, 2026-12-30) | **"Stack'd Development Studio, Ermesinde, Portugal"** on the privacy page and in the terms. The studio's name stands in place of a person's, which replaces that part of decision 169 |
 
 ---
 
@@ -737,7 +747,7 @@ was also labelled "Your data" is now "Account data" (decision 39).
 
 **The old address** (decision 37): the banner's "Download my data" writes
 the same backup file, and a dialog says where it goes: "Open
-app.stackdplatform.com, go to Settings › Backup, press Restore a backup
+minimalist.stackdplatform.com, go to Settings › Backup, press Restore a backup
 and choose that file."
 
 **Inside the iPhone and Android apps** a file cannot be saved until phase
@@ -1386,7 +1396,7 @@ the Edge engine's handling of exports and the microphone (G4). To reach
 100%: the owner's G1 setup, one TestFlight round for G2, and the owner's
 check of each Windows build.
 
-## 17. H — The launch: web, Microsoft Store, App Store (decisions 162 to 167)
+## 17. H — The launch: web, Microsoft Store, App Store (decisions 162 to 177)
 
 Asked by the owner on 2026-12-30: the PC app in the Microsoft Store, the
 iPhone app prepared for the App Store, and the app on the web.
@@ -1395,7 +1405,7 @@ iPhone app prepared for the App Store, and the app on the web.
 
 | | Today | Missing |
 |---|---|---|
-| Web | 1.5.0 on github.io, no accounts there. app.stackdplatform.com does not exist, so the privacy, terms and account deletion links in every app lead nowhere | A Cloudflare Pages project next to the studio site's (`stackd-site`), the address, the 1.7.0 release |
+| Web | 1.5.0 on github.io, no accounts there. minimalist.stackdplatform.com does not exist, so the privacy, terms and account deletion links in every app lead nowhere | A Cloudflare Pages project next to the studio site's (`stackd-site`), the address, the 1.7.0 release |
 | Windows | An unsigned installer, for the owner | A free Microsoft developer account (ID and selfie), an MSIX package, a listing |
 | iPhone | TestFlight build 33. The Apple agreements, bank, tax and trader declaration belong to the owner's account and were done for Finance (its launch plan) | Subscriptions, RevenueCat, speech-to-text, a listing, privacy answers, a way in for the reviewer |
 
@@ -1414,7 +1424,7 @@ Found while checking, to fix in H1:
 | Phase | What | Who | Done when |
 |---|---|---|---|
 | **H1** Release candidate | The review account (decision 167). A switch on the server that says whether plans are on sale: until it is on, the web and Windows show no plans and no AI buttons, except to testers and subscribers; the iPhone always shows them. iPhone only. Claude's read of the legal pages against the app. Security review, version 1.7.0 | Claude; the owner answers H-1 and H-2 | All checks pass and the review has no open finding |
-| **H2** Web | Create the Pages project, put 1.7.0 there, connect app.stackdplatform.com, try sign-in and sync on the real address, then `main` | Claude, on the owner's go; the owner connects the address in Cloudflare | The owner signs in on the web and sees their boards; the legal links open from every app |
+| **H2** Web | Create the Pages project, put 1.7.0 there, connect minimalist.stackdplatform.com, try sign-in and sync on the real address, then `main`. The new website goes live the same day (§17.5) | Claude, on the owner's go; the owner connects the address in Cloudflare | The owner signs in on the web and sees their boards; the legal links open from every app |
 | **H3** Microsoft Store | Pack the Tauri app as MSIX (the Store signs it), try it here under a test name, listing text and screenshots, the reviewer's notes | The owner opens the account, reserves the name, submits; Claude prepares everything else | It installs from the Store, signs in, locks with Windows Hello |
 | **H4** Plans | Three subscriptions, RevenueCat, speech-to-text; connect, then test purchases on TestFlight: buy, restore, upgrade, cancel, the plan showing on the PC | The owner opens the accounts and enters the keys; Claude connects and tests the server side | A test purchase on the iPhone unlocks a transcript and minutes, also on the PC |
 | **H5** App Store | Listing, screenshots, privacy answers, age rating, review notes; submitted with the three subscriptions, released by hand | Claude prepares; the owner submits and releases | Live in the EU, EEA and UK. Then the plans switch is turned on for the web and Windows |
@@ -1422,12 +1432,44 @@ Found while checking, to fix in H1:
 H3 and H4 do not wait for each other; both need H2, because the stores ask
 for a privacy page that opens.
 
+#### H1 as built (2026-12-30)
+
+- **Review account** (`proxy/src/auth/review.js`): two server secrets,
+  `REVIEW_EMAIL` and `REVIEW_CODE` (six digits). That address signs in with
+  that code and gets no email; five tries, ten minutes and the hourly limits
+  hold as for everybody. It gets the tester allowance, so the paid features
+  can be seen; buying is tried signed out. Without `REVIEW_CODE` nobody can
+  sign in with it and its open sessions end.
+- **Plans switch**: `PLANS_ON_SALE` in `proxy/wrangler.toml`, "0" today, sent
+  with the allowance. The web and the Windows app show plans, Transcribe and
+  Summarise only to somebody with a plan, or once it is "1". They ask only
+  when signed in, because a signed-out app contacts nobody; so on those two a
+  signed-out person sees plans only after signing in. The iPhone always shows
+  them.
+- **iPhone only**: the build sets the device family to iPhone and refuses an
+  archive that says anything else.
+- **Legal pages** (version 2026-12-30), what did not match the app: AssemblyAI
+  and Anthropic were not named where the data is sent; Summarise also sends
+  the meeting's date and the priority names; the transcript stays on our
+  server until the device has it (it said never); the random device id, linked
+  to an account at sign-in, was not listed; RevenueCat is contacted when the
+  iPhone app opens; the year of birth was not explained; the deletion page
+  missed the Windows app.
+- **Export my data** left out the device ids, shared boards and invitations.
+  It has them now: all of a board you share, and on somebody else's the cards
+  you changed last.
+- **Server logs**: Cloudflare's request log, which holds network addresses,
+  is off, as the page and architecture §34 always said.
+- **Order of release:** the installed builds (33 and 3) accept documents of
+  2026-12-24 only. New builds go out first, then the server with the new
+  versions, or sync stops on the old ones until they are updated.
+
 ### 17.3 The owner's steps
 
 Claude gives each one click by click when its phase starts. Accounts,
 agreements, identity checks, keys and the final Submit are the owner's.
 
-- **H2:** connect `app.stackdplatform.com` to the new Pages project.
+- **H2:** connect `minimalist.stackdplatform.com` to the new Pages project; say yes to the website's push.
 - **H3:** the individual Microsoft developer account at
   storedeveloper.microsoft.com (free; it cannot become a company account
   later), then reserve "Stack'd Minimalist".
@@ -1446,13 +1488,31 @@ agreements, identity checks, keys and the final Submit are the owner's.
   (PRD-meetings §11).
 - Prices read on the providers' own pages on 2026-12-30.
 
-### 17.5 Still to decide, asked when the phase starts
+### 17.5 The website (decisions 171 to 176)
+
+Built on 2026-12-30 on a branch `studio-site` in two other repositories, not
+live: the generators and texts in Stack'd Finance (`tools/site/`), the pages
+in stackd-site. Pushing stackd-site's `main` is what publishes it.
+
+- **What it may say** follows what a visitor can do that day. It names no
+  plans, prices or AI steps until they are on sale, and says the lock is a
+  thing of the phone and Windows apps, because a browser has none.
+- **When the stores open** (H3, H5), `minimalist.soon` in the five text files
+  gives way to the store buttons; when the plans go on sale, so does the
+  answer to "What does it cost?".
+- **Screens** are real captures with made-up tasks
+  (`tools/site/minimalist-screens.cjs`); take them again after a visible
+  change to the app.
+- `/support`, `/privacy` and `/terms` stay Finance's: its store listings
+  point there. Minimalist's are at its own address.
+
+### 17.6 Still to decide, asked when the phase starts
 
 | # | Question | Phase |
 |---|---|---|
-| H-1 | The name and contact address shown as responsible on the privacy page and terms | H1 |
-| H-2 | The review account's email address | H1 |
-| H-3 | Transcripts through AssemblyAI's EU address (recommended) | H4 |
+| H-1 | ~~The name and contact address shown as responsible~~ Decisions 169 and 177 | H1 |
+| H-2 | ~~The review account's email address~~ Decision 170 | H1 |
+| H-3 | ~~Transcripts through AssemblyAI's EU address~~ Decision 168 | H4 |
 | H-4 | Transcription understands English only today: add other languages before selling it, or say so in the listing | H4 |
 | H-5 | How long the old github.io address stays | H2 |
 | H-6 | The publisher name in the Microsoft Store | H3 |

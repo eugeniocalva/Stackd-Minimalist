@@ -33,6 +33,12 @@ export function fmtHours(seconds) {
   return h && m ? `${h} h ${m} min` : h ? `${h} h` : `${m} min`;
 }
 
+/** Do plans and the AI buttons show here (PRD 1.7.0 decision 162)? On the
+    iPhone always: that is where plans are bought. On the web and in the
+    Windows app only to somebody who has one, or once the server says plans
+    are on sale: before that there is nothing to buy anywhere. */
+export const plansShown = () => !!globalThis.Capacitor?.isNativePlatform?.() || S.plan.tier !== 'free' || S.plan.onSale === true;
+
 /* ── Locked buttons and hints (AC-12.5) ──────────────────────────────── */
 
 const stale = () => Date.now() - (S.plan.checkedAt || 0) >= ALLOWANCE_TTL_MS;
@@ -112,6 +118,7 @@ const bar = (label, left, total, text) => `
 
 /** Settings › Plan (AC-12.2, AC-12.8, AC-12.9). */
 export function planSectionHTML() {
+  if (!plansShown()) return '';
   const p = S.plan;
   const current = p.tier;
   const paid = PAID_TIERS.includes(current);

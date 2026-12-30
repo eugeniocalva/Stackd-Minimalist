@@ -7,6 +7,7 @@ import { AuthError, json, body, normalEmail, PLATFORMS, cleanLabel } from './htt
 import { startCode, verifyCode, ticketMatches, consumeTicket } from './codes.js';
 import { createSession, sessionResponse } from './sessions.js';
 import { newId } from './crypto.js';
+import { isReview } from './review.js';
 import { send } from '../mail/index.js';
 import { profile, currentVersions } from '../account.js';
 
@@ -74,8 +75,8 @@ export async function authRoute(request, env, ctx, { path, method, now, cors }) 
     if (await userByEmail(env, email)) throw new AuthError('conflict', 'This email already has an account. Sign in instead.', 409);
     const id = newId(24);
     await env.DB.batch([
-      env.DB.prepare(`INSERT INTO users (id, email, created_at, adult_confirmed_at, terms_version, privacy_version, accepted_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?)`).bind(id, email, now, now, cur.terms, cur.privacy, now),
+      env.DB.prepare(`INSERT INTO users (id, email, created_at, adult_confirmed_at, terms_version, privacy_version, accepted_at, tester)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).bind(id, email, now, now, cur.terms, cur.privacy, now, isReview(env, email) ? 1 : 0),
       env.DB.prepare('INSERT INTO consent_log (user_id, what, version, at) VALUES (?, \'adult\', \'18+\', ?)').bind(id, now),
       env.DB.prepare('INSERT INTO consent_log (user_id, what, version, at) VALUES (?, \'terms\', ?, ?)').bind(id, cur.terms, now),
       env.DB.prepare('INSERT INTO consent_log (user_id, what, version, at) VALUES (?, \'privacy\', ?, ?)').bind(id, cur.privacy, now),

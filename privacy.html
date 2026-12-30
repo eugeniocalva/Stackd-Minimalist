@@ -21,23 +21,29 @@
 <body>
 <main>
   <h1>Privacy Policy</h1>
-  <p class="meta">Stack'd Minimalist · effective 2026-12-24 · applies from version 1.7.0</p>
+  <p class="meta">Stack'd Minimalist · effective 2026-12-30 · applies from version 1.7.0</p>
 
   <p>Stack'd is a to-do, notes and meetings app. It works without an
-  account: then everything stays on your device and nothing is stored on
-  our server. With an account, your boards, tasks, notes and meetings are
+  account: then everything you put in it stays on your device and none of it
+  is stored on our server. With an account, your boards, tasks, notes and meetings are
   also kept on our server so they are the same on your phone and your
   computer. There are no analytics, no advertising and no tracking.</p>
 
   <h2>Who is responsible</h2>
-  <p>The controller of your data is Stack'd Development Studio. Contact:
+  <p>The controller of your data is:</p>
+  <p>Stack'd Development Studio<br>Ermesinde<br>Portugal</p>
+  <p>Contact:
   <a href="mailto:hi@stackdplatform.com">hi@stackdplatform.com</a>.</p>
 
   <h2>Without an account</h2>
   <p>Boards, tasks, notes, meetings, transcripts, minutes, action items,
   recordings and your settings are stored only on the device you use.
   Deleting the app deletes all of it. Our server receives nothing about
-  you, except when you press Transcribe or Summarise (below).</p>
+  you, with two exceptions. One is when you press Transcribe or Summarise
+  (below). The other is the plan, in the iPhone app: the app makes a random
+  id for the phone, and our server and RevenueCat use it to know which plan
+  the phone has and how much of its allowance is left. The id is not made
+  from anything about you.</p>
 
   <h2>The Windows app</h2>
   <p>It keeps the same things in the same way, on the PC and in your
@@ -55,6 +61,7 @@
     <tr><td>Your boards, lanes, tasks, notes and meetings, with their transcripts, speaker names, minutes and actions, your priority levels, labels and date format</td><td>to keep your devices the same (sync)</td><td>until you delete them or the account; an item deleted for good leaves a marker for 90 days so your other devices learn of it, then nothing</td></tr>
     <tr><td>Your devices: kind (for example "iPhone"), when each signed in and was last used</td><td>to show you where you are signed in and let you sign a device out</td><td>a device unused for 90 days is signed out and removed</td></tr>
     <tr><td>That you confirmed you are 18 or over, and when (never your birth year); which version of these documents you accepted, and when</td><td>to show that registration followed the rules</td><td>until you delete the account</td></tr>
+    <tr><td>The random id of each device you signed in on</td><td>so a plan bought before you signed in stays yours</td><td>until you delete the account</td></tr>
     <tr><td>Sign-in codes (only as a keyed hash)</td><td>to check the code you type</td><td>10 minutes, removed within a day</td></tr>
     <tr><td>A keyed hash of your network address, and a counter</td><td>to limit how many codes and syncs can be requested, against abuse</td><td>one hour, removed within a day</td></tr>
   </table>
@@ -67,7 +74,8 @@
   or no, and our server learns nothing. The lock covers the screen; it does
   not encrypt your data on the device.</p>
   <p>We use this data only to provide the account and sync. The legal basis
-  is the contract with you (the account you asked for). Account emails are
+  is the contract with you (the account you asked for) and, for the limits
+  against abuse, our legitimate interest in keeping the service working. Account emails are
   the sign-in code, "new sign-in to your account" and "your account was
   deleted". We send no newsletter and no marketing.</p>
 
@@ -85,32 +93,38 @@
   you press them:</p>
   <table>
     <tr><th>Button</th><th>What is sent</th><th>Where it goes</th></tr>
-    <tr><td><strong>Transcribe</strong></td><td>the recording you chose</td><td>our server, which passes it to a speech-to-text provider and returns the transcript</td></tr>
-    <tr><td><strong>Summarise</strong></td><td>the transcript you chose, with the speaker names you gave</td><td>our server, which passes it to an AI model provider and returns the minutes and action items</td></tr>
+    <tr><td><strong>Transcribe</strong></td><td>the recording you chose</td><td>our server, which passes it to AssemblyAI in the European Union and returns the transcript</td></tr>
+    <tr><td><strong>Summarise</strong></td><td>the transcript you chose, with the speaker names you gave, the meeting's date and the names of your priority levels</td><td>our server, which passes it to Anthropic in the United States and returns the minutes and action items</td></tr>
   </table>
-  <p>Neither step keeps the recording, the transcript or the minutes on our
-  server after the result comes back; the providers process them to
-  produce the result and are contractually bound not to use them to train
-  their models. If you are signed in, the transcript and minutes that come
+  <p><strong>Transcribe:</strong> our server never stores the recording. As
+  soon as your device has the transcript, our server deletes its copy and
+  has AssemblyAI delete the recording and the text. If your device never
+  collects the transcript, our copy goes after a day, and AssemblyAI's
+  after about 30 days.</p>
+  <p><strong>Summarise:</strong> our server stores neither the transcript
+  nor the minutes. Anthropic deletes what it received within 30 days.</p>
+  <p>Neither company may use any of it to train its models. If you are signed in, the transcript and minutes that come
   back are then part of the meeting and are stored by sync like the rest
   of it. The server keeps a count of how much of your monthly allowance you
-  used, and error logs that contain no content, no email address and no
-  network address. The app shows this before the first time you press
-  either button; you can read it again in Settings › Meetings &amp; AI.</p>
+  used, for 45 days, and error logs that contain no content, no email
+  address and no network address. The app tells you this before the first
+  time you press either button; you can read it again in Settings.</p>
 
   <h2>Who processes data for us</h2>
   <table>
     <tr><th>Company</th><th>What for</th><th>Where</th></tr>
     <tr><td>Cloudflare</td><td>hosting the web app and our server; the account database</td><td>the database in the European Union; the network worldwide</td></tr>
     <tr><td>Brevo</td><td>sending the account emails</td><td>European Union</td></tr>
-    <tr><td>AssemblyAI</td><td>speech-to-text, when you press Transcribe</td><td>United States</td></tr>
+    <tr><td>AssemblyAI</td><td>speech-to-text, when you press Transcribe</td><td>European Union</td></tr>
     <tr><td>Anthropic</td><td>writing minutes, when you press Summarise</td><td>United States</td></tr>
-    <tr><td>RevenueCat</td><td>knowing which plan you have; it stores your account identifier and the purchase information your store shares with it</td><td>United States</td></tr>
+    <tr><td>RevenueCat</td><td>knowing which plan you have, in the iPhone app, which contacts it when it opens; it stores your account identifier, or the phone's random id, and the purchase information the App Store shares with it</td><td>United States</td></tr>
   </table>
+  <p>Like any web host, Cloudflare sees the network address your device
+  connects from. We keep no list of them.</p>
   <p>Where data goes outside the European Union, it does so under the
   European Commission's standard contractual clauses or an adequacy
   decision. Payments are handled by the App Store, which
-  keep your payment details; we never see them.</p>
+  keeps your payment details; we never see them.</p>
 
   <h2>Recording</h2>
   <p>The app uses the microphone only while you record a meeting or add
@@ -147,10 +161,13 @@
 
   <h2>Age</h2>
   <p>Accounts are for people aged 18 or over. The app can be used without
-  an account at any age; then nothing is stored on our server.</p>
-  <p>In the iPhone app, the app asks the App Store for your age range (for
-  example "18 or over"), as your Apple account shares it, where the law
-  asks for this. The answer is used only on the phone: an adult creating
+  an account at any age; then nothing you put in it is stored on our server.</p>
+  <p>When you create an account, the app asks for the year you were born,
+  checks it on your device and forgets it. Our server only learns that you
+  confirmed you are 18 or over.</p>
+  <p>Where the law asks for it, the iPhone app asks the App Store for your
+  age range instead (for example "18 or over"), as your Apple account
+  shares it. The answer is used only on the phone: an adult creating
   an account is not asked the year of birth; a person under 18 is not
   offered an account, nor a plan to buy in the app; and where a parent
   must approve the app, the app waits for that approval. The age

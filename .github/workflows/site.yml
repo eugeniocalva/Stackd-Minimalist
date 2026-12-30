@@ -1,5 +1,5 @@
 # Builds the web app and deploys it to Cloudflare, where it is served on
-# https://app.stackdplatform.com with the headers in _headers
+# https://minimalist.stackdplatform.com with the headers in _headers
 # (docs/architecture.md §30, PRD-accounts US-12).
 #
 # GitHub Pages keeps publishing the same code on the old github.io address
@@ -13,7 +13,7 @@
 # ┌─ OWNER: fill these in before the first deploy ────────────────────────┐
 # │ 1. Create the Cloudflare Pages project (Workers & Pages > Create >    │
 # │    Pages > Direct Upload) and attach the custom domain                │
-# │    app.stackdplatform.com to it.                                      │
+# │    minimalist.stackdplatform.com to it.                                      │
 # │ 2. Put the project's name in CLOUDFLARE_PAGES_PROJECT below.          │
 # │ 3. Secrets (Settings > Secrets and variables > Actions):              │
 # │      CLOUDFLARE_PAGES_TOKEN  an API token with only                   │

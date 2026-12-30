@@ -5,7 +5,7 @@
    a PIN shared by the account's devices (PRD-accounts US-07). */
 
 import * as deviceauth from './deviceauth.js';
-import { isDesktop } from './desktop.js';
+import { isDesktop, minimised } from './desktop.js';
 import { appName } from './legal.js';
 
 export const AFTER = [['off', 'Off'], ['immediately', 'Immediately'], ['5m', 'After 5 minutes'], ['1h', 'After 1 hour']];
@@ -47,8 +47,11 @@ function open() {
 const once = async (reason) => {
   if (asking) return 'cancelled';
   asking = true;
-  try { return await deviceauth.ask(reason); } finally { asking = false; }
+  let r = 'cancelled';
+  try { r = await deviceauth.ask(reason); return r; } finally { asking = false; answered(r); }
 };
+/* set by init: what the prompt's answer says about having left the app meanwhile */
+let answered = () => {};
 
 /** Asks Face ID or Windows Hello. → 'ok' | 'cancelled' | 'gone': the device
     has nothing to ask with any more (its passcode or Hello was removed, which
@@ -82,16 +85,27 @@ export function touch(now = Date.now()) {
 export function init() {
   const v = read();
   if (setting() !== 'off' && shouldLock({ after: v.after, lastActiveAt: v.lastActiveAt || 0, booting: true })) isLocked = askNow = true;
-  /* the system's own prompt can hide or blur the app: that is not leaving it */
+  /* The system's own prompt can hide or blur the app. That is not leaving it
+     when the answer is yes; with a No, or none, the time away counts. */
   let leftAt = 0;
-  const left = () => { leftAt = asking ? 0 : Date.now(); if (leftAt) { touchedAt = 0; touch(); } };
-  const back = () => { const at = leftAt; leftAt = 0; if (at && setting() !== 'off' && shouldLock({ after: setting(), lastActiveAt: at })) lock(); };
+  const left = () => { leftAt ||= Date.now(); if (!asking) { touchedAt = 0; touch(); } };
+  const back = () => {
+    if (asking) return;                                    // the answer settles it
+    const at = leftAt; leftAt = 0;
+    if (at && setting() !== 'off' && shouldLock({ after: setting(), lastActiveAt: at })) lock();
+  };
+  const here = () => globalThis.document?.visibilityState !== 'hidden';
+  answered = (r) => { if (r === 'ok') leftAt = 0; else if (here()) back(); };
   globalThis.document?.addEventListener?.('visibilitychange', () => (document.visibilityState === 'hidden' ? left() : back()));
   /* on the PC the window stays on screen behind others: with a delay, that
      counts as away too; "Immediately" waits until it is minimised or closed */
   if (isDesktop()) {
     const timed = () => ['5m', '1h'].includes(setting());
-    window.addEventListener('blur', () => { if (timed() && !leftAt) left(); });
-    window.addEventListener('focus', () => { if (timed()) back(); });
+    window.addEventListener('blur', async () => {
+      if (leftAt) return;
+      if (timed()) left();
+      else if (setting() === 'immediately' && await minimised() && !document.hasFocus()) left();
+    });
+    window.addEventListener('focus', back);
   }
 }

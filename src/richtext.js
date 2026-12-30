@@ -10,7 +10,10 @@
 export const ALLOWED_TAGS = ['br', 'b', 'i', 'u', 's', 'ul', 'ol', 'li'];
 
 /* Tag names mapped onto the subset; anything else is dropped (its text stays). */
-const INLINE_MAP = { b: 'b', strong: 'b', i: 'i', em: 'i', u: 'u', s: 's', strike: 's', del: 's' };
+const INLINE_MAP = Object.assign(Object.create(null), { b: 'b', strong: 'b', i: 'i', em: 'i', u: 'u', s: 's', strike: 's', del: 's' });   // no prototype: <constructor> is not a tag
+/** The same rules until they change nothing: taking one thing away can bare another. */
+const settle = (html, rules) => { for (let was = null; was !== html;) { was = html; html = rules(html); } return html; };
+const noEmpty = (html) => html.replace(/<([bius])><\/\1>/g, '');   // formatting around nothing
 /* Block-level boundaries become a line break. */
 const BLOCK = new Set(['p', 'div', 'li', 'tr', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'pre', 'section', 'article']);
 /* 1.7.0 (BUG-67): table cells are kept apart by a space ("Milk 2", not "Milk2") */
@@ -74,11 +77,10 @@ export function sanitize(html) {
   }
   pushText(src.slice(last));
   while (open.length) out.push(`</${open.pop()}>`);
-  return out.join('')
+  return settle(out.join(''), (html) => noEmpty(html)
     .replace(/^(?:\s|<br>)+/, '')                         // leading breaks / space
     .replace(/(?:<br>|\s)+((?:<\/[bius]>)*)$/, '$1')      // trailing breaks / space, also inside closing tags
-    .replace(/(?:<br>){3,}/g, '<br><br>')                 // at most one blank line
-    .replace(/<([bius])><\/\1>/g, '');                    // empty inline tags
+    .replace(/(?:<br>){3,}/g, '<br><br>'));               // at most one blank line
 }
 
 /* ── Lists (PRD 1.7.0 decision 157) ──────────────────────────────────────
@@ -96,8 +98,7 @@ function parseLines(src) {
   let cur = null, item = false, cell = false, last = 0;
   const finish = () => {
     if (!cur) return;
-    cur.html = (cur.html + [...open].reverse().map((t) => `</${t}>`).join(''))
-      .replace(/\s+((?:<\/[bius]>)*)$/, '$1').replace(/<([bius])><\/\1>/g, '');
+    cur.html = settle(cur.html + [...open].reverse().map((t) => `</${t}>`).join(''), (html) => noEmpty(html).replace(/\s+((?:<\/[bius]>)*)$/, '$1'));
     if (cur.html) lines.push(cur);
     cur = null; cell = false;
   };
@@ -150,8 +151,9 @@ export function linesToHtml(input) {
   for (const l of lines) {
     let path = l.path.slice(0, MAX_DEPTH);
     let k = 0;
-    while (k < path.length && k < stack.length && path[k] === stack[k]) k++;
-    if (path.length > k + 1) path = [...path.slice(0, k), path.at(-1)];   // no level is skipped
+    const same = () => { while (k < path.length && k < stack.length && path[k] === stack[k]) k++; };
+    same();
+    if (path.length > k + 1) { path = [...path.slice(0, k), path.at(-1)]; same(); }   // no level is skipped
     const d = path.length;
     if (!d) {
       closeTo(0);

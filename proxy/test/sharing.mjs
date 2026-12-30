@@ -172,6 +172,24 @@ for (const boardId of [TRIP, 'work']) {
 }
 assert.equal(db.raw.prepare('SELECT COUNT(*) AS n FROM spaces WHERE id IN (?, ?)').get(TRIP, 'work').n, 0);
 
+/* ── the data export has the shared boards (PRD 1.7.0 H1) ───────────── */
+{
+  const cat = await account('cat@example.com'), dan = await account('dan@example.com');
+  const id = (await call('/v1/spaces', { body: { boardName: 'Picnic', emails: ['dan@example.com', 'later@example.com'] }, token: cat })).body.id;
+  const invite = (await sync(dan)).body.shared.invites.find((i) => i.boardName === 'Picnic');
+  const before = (await call('/v1/account/export', { method: 'GET', token: dan })).body;
+  assert.deepEqual(before.invitations.map((i) => [i.direction, i.board, i.email]), [['received', 'Picnic', 'dan@example.com']]);
+  assert.equal((await call(`/v1/invites/${invite.id}/accept`, { token: dan })).status, 200);
+  await sync(cat, { [id]: { cursor: 0, changes: [board(id, 'Picnic', t), task('c1', id, 'Bread', t), task('c2', id, 'Cheese', t)] } });
+  await sync(dan, { [id]: { cursor: 0, changes: [task('d1', id, 'Plums', t + 1)] } });
+  const mine = (await call('/v1/account/export', { method: 'GET', token: cat })).body, theirs = (await call('/v1/account/export', { method: 'GET', token: dan })).body;
+  const titles = (f) => f.sharedBoards.find((b) => b.id === id).records.filter((x) => x.kind === 'task').map((x) => x.data.title).sort();
+  assert.deepEqual([mine.sharedBoards.find((b) => b.id === id).role, titles(mine)], ['owner', ['Bread', 'Cheese', 'Plums']], 'a board you share: all of it');
+  assert.deepEqual([theirs.sharedBoards.find((b) => b.id === id).role, titles(theirs)], ['member', ['Plums']], "somebody else's: what you changed");
+  assert.deepEqual(mine.invitations.map((i) => [i.direction, i.email]), [['sent', 'later@example.com']]);
+  assert.ok(!JSON.stringify((await call('/v1/account/export', { method: 'GET', token: eve })).body).includes('Bread'), 'nobody else sees it');
+}
+
 /* ── expiry and account deletion ────────────────────────────────────── */
 const LATER = (await call('/v1/spaces', { body: { boardName: 'Later', emails: ['eve@example.com'] }, token: ana })).body.id;
 t += 31 * 86400_000;

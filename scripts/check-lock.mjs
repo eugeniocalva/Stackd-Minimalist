@@ -75,6 +75,14 @@ during = () => { leave(); };              // the system's prompt can hide the ap
 assert.equal(await lock.unlock(), 'ok'); during = null; back();
 assert.equal(lock.locked(), false, '...which is not leaving it: no second prompt');
 assert.deepEqual(asked, ['Unlock Minimalist']);
+/* 1.7.0 review: left while the prompt was up, and it was not answered with a yes: that is leaving */
+answer = 'cancelled'; during = () => { leave(); };
+assert.equal(await lock.change('1h'), 'cancelled'); during = null; assert.equal(lock.locked(), false, 'nothing to see yet'); back();
+assert.equal(lock.locked(), true, 'away while the prompt was up: locked on coming back');
+answer = 'ok'; assert.equal(await lock.unlock(), 'ok');
+/* the page is back on screen before the prompt's yes arrives */
+answer = 'ok'; during = () => { leave(); back(); };
+assert.equal(await lock.change('immediately'), 'ok'); during = null; assert.equal(lock.locked(), false, 'a yes is not leaving, in either order');
 /* two taps ask once */
 leave(); back(); asked = [];
 const both = await Promise.all([lock.unlock(), lock.unlock()]);
@@ -103,8 +111,9 @@ await lock.unlock(); assert.equal(await lock.change('off'), 'ok'); assert.equal(
 delete globalThis.Capacitor;
 
 /* ── Windows, with a stand-in for the Rust side ─────────────────────── */
-const calls = [];
-globalThis.__TAURI__ = { core: { invoke: async (cmd, a) => { calls.push([cmd, a?.reason]); return cmd === 'auth_status' ? true : 'ok'; } } };
+const calls = []; let small = false, focused = false;
+document.hasFocus = () => focused;
+globalThis.__TAURI__ = { core: { invoke: async (cmd, a) => { if (cmd === 'plugin:window|is_minimized') return small; calls.push([cmd, a?.reason]); return cmd === 'auth_status' ? true : 'ok'; } } };
 assert.deepEqual([deviceauth.possible(), deviceauth.nameOf(null), await deviceauth.status()], [true, 'Windows Hello', { ready: true, kind: 'hello' }]);
 on.window = {}; on.document = {};
 const pc = await import('../src/lock.js?pc'); pc.init();
@@ -119,6 +128,12 @@ assert.deepEqual(calls.at(-1), ['auth_ask', "Unlock Stack'd Minimalist"]);
 await pc.change('immediately');
 fire('window', 'blur'); fire('window', 'focus');
 assert.equal(pc.locked(), false, 'Immediately does not lock at every Alt+Tab');
+/* 1.7.0 review: a minimised window stays "visible" to its page, so the window itself is asked */
+const settled = () => new Promise((r) => setImmediate(r));
+fire('window', 'blur'); await settled(); fire('window', 'focus'); assert.equal(pc.locked(), false, 'another window in front');
+small = true; fire('window', 'blur'); await settled(); fire('window', 'focus'); assert.equal(pc.locked(), true, 'minimised and opened again');
+assert.equal(await pc.unlock(), 'ok');
+fire('window', 'blur'); focused = true; await settled(); small = focused = false; fire('window', 'focus'); assert.equal(pc.locked(), false, 'back before the answer came: not left');
 Date.now = realNow;
 globalThis.navigator.userAgent = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 15_0)';
 assert.equal(deviceauth.possible(), false, 'the Mac app is only prepared: no lock there yet');

@@ -16,6 +16,9 @@ export const desktopOS = (ua = globalThis.navigator?.userAgent || '') => (/Mac O
 /** A command of desktop/src/lib.rs. */
 export const invoke = (cmd, args) => bridge().core.invoke(cmd, args);
 
+/** Is the window minimised? WebView2 goes on calling the page visible then. */
+export const minimised = () => invoke('plugin:window|is_minimized', { label: 'main' }).then((v) => v === true, () => false);
+
 /** Links that leave the app (the privacy page, the terms, the store) open in
     the default browser, as on the iPhone; the window only ever shows the
     app's own files (decision 148). The opener plugin is limited to https

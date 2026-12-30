@@ -12,9 +12,9 @@ import { esc } from '../util.js';
 import { icon } from './icons.js';
 import { confirmDialog } from './primitives.js';
 import { summarise, isOnline, isRunning } from '../ai.js';
-import { aiButtonState, openAllowanceUsed, stopForPlan } from './paywall.js';
+import { aiButtonState, openAllowanceUsed, stopForPlan, plansShown } from './paywall.js';
 
-export const DISCLOSURE = 'The transcript, with the speaker names you gave, is sent to our server and to an AI model provider to write the minutes and find the actions. Nothing is kept there after the result comes back, and nothing is sent until you press this button.';
+export const DISCLOSURE = 'The transcript, with the speaker names you gave, the meeting’s date and the names of your priorities, goes to our server and on to Anthropic, an AI company in the United States, to write the minutes and find the actions. Our server keeps none of it. Anthropic deletes it within 30 days and does not train its models on it. Nothing is sent until you press this button.';
 
 /* ── Call to action (AC-06.7, AC-07.1, AC-05.4, AC-05.5) ─────────────── */
 
@@ -32,6 +32,7 @@ export function summariseCtaHTML(m) {
       <span class="hint">keeps going if you leave this screen</span>
     </div>`;
   }
+  if (!plansShown()) return '';
   const state = aiButtonState('summarise');
   const planErr = err && (err.code === 'plan_required' || err.code === 'allowance_exhausted');
   const label = err && !planErr ? 'Retry' : m.minutes ? 'Regenerate' : 'Summarise into minutes and actions';
@@ -59,7 +60,7 @@ export function bindSummariseCta(root, m) {
     if (e.currentTarget.dataset.locked && await stopForPlan('summarise')) return;
     if (!S.ai.disclosed) {
       if (!await confirmDialog('Before the first summary', DISCLOSURE, { confirmLabel: 'Continue' })) return;
-      markDisclosed();
+      markDisclosed('summarise');
     }
     if (await stopForPlan('summarise')) return;
     if (m.minutes && !await confirmDialog('Regenerate the minutes?', 'The minutes and the actions not yet added to a board are replaced.', { confirmLabel: 'Regenerate' })) return;

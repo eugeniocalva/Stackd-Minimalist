@@ -166,12 +166,37 @@ assert.equal(calls.length, n);
   assert.equal(mr.jobs.transcribe, null);
   assert.equal(mr.transcript?.source, 'recording');
   assert.equal(mr.transcript.segments[0].text, 'Hello');
-  assert.equal(polls, 2);
+  assert.equal(polls, 3, 'two polls, then the delete');
+  assert.deepEqual([calls.at(-1).init.method, calls.at(-1).url.endsWith('/v1/transcribe/job_abc123')], ['DELETE', true], 'the app has the text: the server is told to drop it (PRD 1.7.0 decision 168)');
+  assert.equal(calls.filter((c) => c.init.method === 'DELETE').length, 1);
+  // 1.7.0 review: a full device cannot keep the text, so the server's copy stays and a restart finds the job again
+  {
+    const before = calls.length, setItem = localStorage.setItem;
+    polls = 1; mr.jobs.transcribe = { id: 'job_nospace', startedAt: Date.now(), phase: 'wait' }; store.save();
+    localStorage.setItem = () => { throw new Error('QuotaExceededError'); };
+    ai.resumeJobs(); await new Promise((r) => setTimeout(r, 20));
+    localStorage.setItem = setItem;
+    assert.equal(mr.transcript.segments[0].text, 'Hello', 'on screen');
+    assert.deepEqual(calls.slice(before).map((c) => c.init.method || 'GET'), ['GET'], 'the server is not told to drop the only copy');
+    assert.equal(store.storedMeeting(mr.id).jobs.transcribe.id, 'job_nospace', 'and the job is still on the device');
+    store.save();
+  }
+  // 1.7.0 review: the website open twice: the other tab took the text, and the server has nothing left
+  {
+    const other = structuredClone(store.storedMeeting(mr.id));
+    other.jobs.transcribe = null; other.transcript.segments[0].text = 'From the other tab'; other.transcript.createdAt = Date.now() + 1000;
+    mr.transcript = null; mr.jobs.transcribe = { id: 'job_twotabs', startedAt: Date.now(), phase: 'wait' };
+    const all = JSON.parse(localStorage.getItem(store.STORE_KEY)); all.meetings = all.meetings.map((x) => (x.id === mr.id ? other : x)); localStorage.setItem(store.STORE_KEY, JSON.stringify(all));
+    answer = () => reply(404, { ok: false, code: 'bad_request', message: 'No such job.' });
+    ai.resumeJobs(); await new Promise((r) => setTimeout(r, 20));
+    assert.equal(mr.transcript?.segments[0].text, 'From the other tab'); assert.equal(mr.lastError, null); assert.equal(mr.jobs.transcribe, null);
+  }
   // too quiet from the poll: error kept
   polls = 0;
   answer = () => reply(422, { ok: false, code: 'too_quiet', message: 'No speech was found in the recording.', state: 'error' });
   await ai.transcribe(mr.id);
   assert.equal(mr.lastError.code, 'too_quiet'); assert.equal(mr.jobs.transcribe, null);
+  assert.equal(calls.at(-1).init.method, 'DELETE', 'a job that failed for good is dropped too');
   // resume: a persisted waiting job is polled again, not marked interrupted
   mr.jobs.transcribe = { id: 'job_zzz', startedAt: Date.now(), phase: 'wait' };
   mr.lastError = null;
@@ -185,7 +210,7 @@ assert.equal(calls.length, n);
   ai.resumeJobs();
   assert.equal(mr.jobs.transcribe, null); assert.equal(mr.lastError.code, 'interrupted');
   // an old waiting job is still asked about; the server says when it is gone (1.7.0, BUG-30)
-  mr.jobs.transcribe = { id: 'job_old', startedAt: Date.now() - ai.JOB_TTL_MS - 1, phase: 'wait' };
+  mr.jobs.transcribe = { id: 'job_old', startedAt: Date.now() - ai.JOB_TTL_MS - 1, phase: 'wait' }; store.save();
   answer = () => reply(404, { ok: false, code: 'bad_request', message: 'No such job.' });
   ai.resumeJobs();
   assert.ok(mr.jobs.transcribe, 'not dropped by the app clock');
@@ -217,7 +242,8 @@ assert.equal(store.setProxyUrl('http://evil.example'), false, 'plain http only f
 assert.equal(store.setProxyUrl('   '), true);
 assert.equal(S.ai.proxyUrl, null);
 assert.equal(store.proxyUrl(), store.PROXY_URL);
-store.markDisclosed(); assert.equal(S.ai.disclosed, true);
-store.resetNotices(); assert.equal(S.ai.disclosed, false);
+store.markDisclosed('summarise'); assert.deepEqual([S.ai.disclosed, S.ai.disclosedAudio], [true, false], 'one notice per company (PRD 1.7.0 decision 168)');
+store.markDisclosed('transcribe'); assert.equal(S.ai.disclosedAudio, true);
+store.resetNotices(); assert.deepEqual([S.ai.disclosed, S.ai.disclosedAudio], [false, false]);
 
 console.log('check-ai: ok');

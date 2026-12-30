@@ -37,7 +37,7 @@ assert.equal(allowance('max', { summaries: 500 }).summariesLeft, 0, 'never negat
 
 /* ── pool on an in-memory KV ────────────────────────────────────────── */
 const mem = new Map();
-const kv = { get: async (k) => mem.get(k) ?? null, put: async (k, v) => { mem.set(k, v); } };
+const kv = { get: async (k) => mem.get(k) ?? null, put: async (k, v) => { mem.set(k, v); }, delete: async (k) => { mem.delete(k); } };
 let r = await reserve(kv, 'sub1', '2026-10-01', 'plus', { summaries: 1 });
 assert.equal(r.ok, true); assert.equal(r.used.summaries, 1);
 for (let i = 0; i < 19; i++) r = await reserve(kv, 'sub1', '2026-10-01', 'plus', { summaries: 1 });
@@ -198,6 +198,23 @@ assert.equal(done.transcript.segments.length, 2);
 assert.deepEqual(done.transcript.speakers, { S1: null, S2: null });
 res = await pollJob(body.jobId);
 assert.equal((await res.json()).state, 'done', 'a finished job answers from its row');
+// the app has it: gone here and at the provider (PRD 1.7.0 decision 168)
+const forget = (id, sub = 'tester00000001') => worker.fetch(new Request(`https://proxy.test/v1/transcribe/${id}`, { method: 'DELETE', headers: { 'X-Stackd-App': 'tok', 'X-Stackd-Subscriber': sub } }), sttEnv);
+assert.equal((await forget(body.jobId, 'someoneelse01')).status, 404, 'nobody else can drop it');
+assert.equal((await forget(body.jobId)).status, 200);
+assert.equal((await pollJob(body.jobId)).status, 404, 'the transcript is gone from the server');
+{
+  const { assemblyai } = await import('../src/stt/assemblyai.js');
+  const asked = []; const stt = (status) => assemblyai({ ASSEMBLYAI_API_KEY: 'k' }, async (url, o) => { asked.push([o.method, url]); return new Response('{}', { status }); });
+  await stt(200).remove('abc');
+  assert.deepEqual(asked, [['DELETE', 'https://api.eu.assemblyai.com/v2/transcript/abc']], 'the EU address');
+  await stt(404).remove('abc');
+  await assert.rejects(stt(500).remove('abc'), /remove 500/);
+}
+// a job still running cannot be dropped, so its minutes are never lost by a slip
+res = await upload('tester00000001', 5000, 60000);
+const early = await res.json();
+assert.equal((await forget(early.jobId)).status, 409);
 // too quiet: the reservation comes back
 const before2 = (await getUsed(kv, 'tester00000001', periodKey('tester'))).audioSeconds;
 res = await upload('tester00000001', 10, 60000);
@@ -215,6 +232,9 @@ res = await upload('tester00000001', 5000, 30 * 60000);
 assert.equal(res.status, 429); assert.equal((await res.json()).code, 'allowance_exhausted');
 res = await upload('tester00000001', 5000, 45 * 60000);
 assert.equal(res.status, 400, 'longer than the app can record');
+// are plans on sale (decision 162)
+const ask = async (extra) => (await (await worker.fetch(new Request('https://proxy.test/v1/allowance', { headers: { 'X-Stackd-App': 'tok', 'X-Stackd-Subscriber': 'someoneelse01' } }), { ...env, ...extra })).json()).allowance.onSale;
+assert.deepEqual([await ask({}), await ask({ PLANS_ON_SALE: '0' }), await ask({ PLANS_ON_SALE: '1' })], [false, false, true]);
 res = await pollJob('job_nope');
 assert.equal(res.status, 404);
 

@@ -4,10 +4,13 @@
    every provider implements (architecture §20):
      start(blob, mimeType) → providerJobId
      poll(providerJobId)   → { state: 'queued'|'processing'|'done'|'error', segments?, speakers?, code? }
+     remove(providerJobId) → the recording and its transcript are deleted there
    Segments come back in the app's neutral shape: speaker labels S1… in
    order of first appearance, startMs, text. */
 
-const API = 'https://api.assemblyai.com/v2';
+/* The EU address (PRD 1.7.0 decision 168): the audio stays in the EU and is
+   never used to train their models, which the US address allows by default. */
+const API = 'https://api.eu.assemblyai.com/v2';
 
 export function assemblyai(env, fetchImpl = globalThis.fetch) {
   const key = env.ASSEMBLYAI_API_KEY;
@@ -35,6 +38,11 @@ export function assemblyai(env, fetchImpl = globalThis.fetch) {
       if (t.status === 'error') return { state: 'error', code: /audio|duration|silence|no speech/i.test(t.error || '') ? 'too_quiet' : 'provider_unavailable', message: t.error };
       if (t.status !== 'completed') return { state: t.status === 'queued' ? 'queued' : 'processing' };
       return { state: 'done', ...fromUtterances(t.utterances, t.text) };
+    },
+    /** The recording and its transcript, deleted at the provider. */
+    async remove(id) {
+      const res = await fetchImpl(`${API}/transcript/${encodeURIComponent(id)}`, { method: 'DELETE', headers });
+      if (!res.ok && res.status !== 404) throw new Error(`remove ${res.status}`);
     },
   };
 }
