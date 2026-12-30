@@ -7,8 +7,8 @@ import Security
 ///   get({ key }) -> { value: String | null }
 ///   set({ key, value }) -> {}
 ///   remove({ key }) -> {}
-/// It holds two things: the account's session token ("stackd-session") and
-/// the app lock's PIN check ("stackd-verifier").
+/// It holds one thing: the account's session token ("stackd-session"). The
+/// app lock's PIN check went with the PIN (decision 154).
 ///
 /// Each value is a generic-password item under one service name, readable
 /// only by this app (the Keychain is per app), only after the phone has been

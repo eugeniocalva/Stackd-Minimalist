@@ -3,7 +3,7 @@
    Tauri puts its bridge on window.__TAURI__ before any page script runs
    (app.withGlobalTauri in desktop/tauri.conf.json), so nothing is imported
    and the website and the iPhone app never see it. The Rust side
-   (desktop/src/lib.rs) offers only the three secure_* commands. */
+   (desktop/src/lib.rs) offers only the three secure_*, the two auth_* and mic_ask_again. */
 
 const bridge = () => globalThis.__TAURI__;
 

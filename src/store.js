@@ -1267,6 +1267,15 @@ export function setTitle(id, title) {
   t.title = title.trim(); touch(t); commit();
 }
 
+/** A subtask's text, edited in place (PRD 1.7.0 decision 160). Quiet: its row
+    shows it already. Emptied, it keeps the text it had, like a title. */
+export function setSubtaskTitle(id, subId, title) {
+  const t = taskById(id), s = t?.status === 'active' ? t.subtasks.find((x) => x.id === subId) : null;
+  const next = String(title ?? '').replace(/\s+/g, ' ').trim();
+  if (!s || !next || next === s.title) return;
+  s.title = next; touch(t); persistQuiet();
+}
+
 /* A task's description (PRD 1.7.0 §05): the same sanitised subset as a note
    body. Tasks made before 1.7.0 have no such field, which reads as empty;
    it is not added to them on load, or every task of an account would be

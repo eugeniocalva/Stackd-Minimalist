@@ -174,7 +174,7 @@ function setStatus(patchObj) {
 }
 
 let timer = null, running = null, again = false, blocked = () => false;
-/** lock.js: no sync while the app is locked or the PIN must be proved. */
+/** lock.js: no sync while the app is locked. */
 export function setBlocked(fn) { blocked = fn; }
 
 /** The debounced entry point every trigger uses (AC-05.4). */
@@ -323,13 +323,10 @@ async function once() {
     const pending = pendingNow();
     if (e.code === 'offline' || e.code === 'timeout') setStatus({ state: 'offline', pending });
     else setStatus({ state: 'paused', pending, paused: { code: e.code, message: e.message, at: Date.now() } });
-    if (e.code === 'pin_required') pinRequired.forEach((fn) => fn());
     if (e.code === 'accept_required') patch({ needsAccept: true });
   }
 }
 
-const pinRequired = new Set();
-export function onPinRequired(fn) { pinRequired.add(fn); }
 
 /** One change per record: the latest by the server's changedAt. */
 function latestByKey(changes) {

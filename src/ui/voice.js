@@ -7,7 +7,7 @@
    deletes one task, note or board, always after its card, with Undo. */
 
 import {
-  S, addTask, addNote, addList, addLane, softDelete, softDeleteNote, softDeleteList,
+  S, isDesktop, addTask, addNote, addList, addLane, softDelete, softDeleteNote, softDeleteList,
   activeLists, allTags, nameTaken, DONE_LANE, reminderLabel, activeNotes, laneName,
   toggleDone, rollForward, undoRollForward, setTitle, setTags, setPriority, setSchedule, moveTask, moveToLane,
   taskFields, restoreTaskFields, restoreTask, restoreNote, restoreList, canRemoveList, taskById,
@@ -53,10 +53,13 @@ export function voiceContext(now = new Date()) {
 const liveTasks = () => { const live = new Set(activeLists().map((l) => l.id)); return S.tasks.filter((t) => t.status === 'active' && live.has(t.listId)); };
 const plainText = (html) => String(html || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 
-/** The panel. `text` starts it on a typed sentence instead of listening. */
-export function openVoice({ text = null } = {}) {
+/** The panel. `text` starts it on a typed sentence instead of listening;
+    `typing` (a wide window: the sidebar's field and Ctrl+K, decision 156)
+    puts the keyboard first and listens only when the microphone is pressed. */
+export function openVoice({ text = null, typing = false } = {}) {
+  const TITLE = typing ? 'Say or type' : 'Add by voice';
   let session = null, closed = false, heardText = '';
-  const { ov, close } = overlay(`<div class="sheet voice-sheet" role="dialog" aria-modal="true" aria-label="Add by voice"></div>`, {
+  const { ov, close } = overlay(`<div class="sheet voice-sheet" role="dialog" aria-modal="true" aria-label="${TITLE}"></div>`, {
     onClose: () => { closed = true; session?.cancel(); session = null; },
   });
   const sheet = ov.querySelector('.voice-sheet');
@@ -69,16 +72,16 @@ export function openVoice({ text = null } = {}) {
 
   /* ── 1 · listening ─────────────────────────────────────────────────── */
   function drawListen({ note = '', canListen = true } = {}) {
-    sheet.innerHTML = `${head('Add by voice')}
+    sheet.innerHTML = `${head(TITLE)}
       <p class="v-privacy">${icon('lock', 14)} Your words stay on this ${where()}.</p>
-      <div class="v-heard" data-heard aria-live="polite">${heardText ? esc(heardText) : ''}</div>
+      ${typing && !canListen ? '' : `<div class="v-heard" data-heard aria-live="polite">${heardText ? esc(heardText) : ''}</div>`}
       ${canListen ? `
       <div class="v-mic-wrap">
         <button class="v-mic" data-mic aria-label="Start listening">${icon('mic', 28)}</button>
         <span class="v-state" data-state>${esc(note || 'Tap to talk')}</span>
-      </div>` : `<p class="v-note" data-state>${esc(note)}</p>`}
+      </div>` : note ? `<p class="v-note" data-state>${esc(note)}</p>` : ''}
       <form class="v-type" data-type>
-        <input class="input" name="t" placeholder="${canListen ? 'Or type it here' : 'Type what to add'}" autocomplete="off" enterkeyhint="go" maxlength="400">
+        <input class="input" name="t" aria-label="What to add, change or delete" placeholder="${typing ? 'Add buy milk to Home for tomorrow' : canListen ? 'Or type it here' : 'Type what to add'}" autocomplete="off" enterkeyhint="go" maxlength="400">
         <button class="v-go" aria-label="Read it">${icon('chevronRight')}</button>
       </form>
       <button class="v-link" data-examples>What can I say?</button>`;
@@ -92,6 +95,19 @@ export function openVoice({ text = null } = {}) {
       read(t);
     });
     q('[data-mic]')?.addEventListener('click', () => { if (session) session.tap(); else start(); });
+  }
+
+  /** The phone listens at once; a wide window waits for the keyboard, with
+      the microphone there only when this PC can hear offline. */
+  async function begin() {
+    if (!typing) { drawListen(); start(); return; }
+    drawListen({ canListen: false, note: '' });
+    q('[data-type] input').focus();
+    const st = await status().catch(() => null);
+    if (closed || !q('[data-type]')) return;           // already reading what was typed
+    const typed = q('[data-type] input').value;
+    drawListen(st?.state === 'ready' ? {} : { canListen: false, note: 'This PC can’t listen without the internet, so type it.' });
+    const input = q('[data-type] input'); input.value = typed; input.focus();
   }
 
   function setListening(on, note) {
@@ -148,14 +164,14 @@ export function openVoice({ text = null } = {}) {
   }
 
   function notUnderstood(sentence) {
-    sheet.innerHTML = `${head('Add by voice')}
+    sheet.innerHTML = `${head(TITLE)}
       <h3 class="v-title">I didn't understand that</h3>
       <p class="v-said">You said: <q>${esc(sentence)}</q></p>
       <div class="v-actions"><button class="btn btn-secondary" data-form>Open the form</button><button class="btn btn-primary" data-again>Try again</button></div>
       <button class="v-link" data-examples>What can I say?</button>`;
     bindClose();
     q('[data-form]').addEventListener('click', () => { close(); openSheet(); });
-    q('[data-again]').addEventListener('click', () => { heardText = ''; drawListen(); start(); });
+    q('[data-again]').addEventListener('click', () => { heardText = ''; begin(); });
     q('[data-examples]').addEventListener('click', openExamples);
   }
 
@@ -430,7 +446,7 @@ export function openVoice({ text = null } = {}) {
   }
 
   if (text !== null) read(text);
-  else { drawListen(); start(); }
+  else begin();
   return { close };
 }
 
@@ -485,7 +501,7 @@ export function openExamples() {
       <div class="sheet-handle"></div>
       <div class="sheet-head"><span class="section-title">What can I say?</span><button class="icon-btn" data-close aria-label="Close">${icon('x')}</button></div>
       ${shownExamples().map(([group, lines]) => `<div class="say-group"><span class="microlabel">${esc(group)}</span>${lines.map((l) => `<div class="say">${esc(l)}</div>`).join('')}</div>`).join('')}
-      <p class="tip">${icon('plus', 14)} Press and hold + to start talking straight away.</p>
+      <p class="tip">${isDesktop.matches ? 'Ctrl + K opens this from anywhere.' : `${icon('plus', 14)} Press and hold + to start talking straight away.`}</p>
     </div>`);
   ov.querySelector('[data-close]').addEventListener('click', () => close());
   ov.querySelector('[data-close]').focus();

@@ -1,84 +1,72 @@
-/* "Stack'd is locked" (PRD-accounts AC-07.1, AC-07.8): nothing else is
-   drawn while the app is locked. PIN pad, the biometric prompt where the
-   device has one, and a way out when the PIN is forgotten. */
+/* The locked app, and the App lock switch in Settings (PRD 1.7.0 decision
+   155). Nothing else is drawn while the app is locked. The system's own
+   prompt (Face ID, the passcode, Windows Hello) comes up at once; the button
+   brings it back after a Cancel. */
 
-import { app } from '../util.js';
-import { pinpadHTML, bindPinpad } from './pinpad.js';
+import { app, esc } from '../util.js';
 import { icon } from './icons.js';
-import { esc } from '../util.js';
 import * as lock from '../lock.js';
-import * as account from '../account.js';
-import { openSignIn } from './signin.js';
-import { confirmDialog } from './primitives.js';
-import { removeLocalData } from './account.js';
+import * as deviceauth from '../deviceauth.js';
+import { openMenu, toast, noticeDialog } from './primitives.js';
+import { isDesktop } from '../desktop.js';
+import { rerender } from '../store.js';
 
 export function lockHTML() {
-  const a = account.current();
-  /* 1.7.0 (BUG-20): signed out while locked: no PIN can be checked, so no pad; two ways on */
-  const out = lock.lockedOut();
-  if (out) return `
-  <main class="screen lock-screen" role="main" aria-label="Stack'd is locked">
-    <div class="lock-card">
-      <span class="lock-icon" aria-hidden="true">${icon('lock', 22)}</span>
-      <h1 class="lock-title">Stack'd is locked</h1>
-      <p class="hint">This device was signed out of ${esc(out.email)}. Sign in again to open it, or remove the data from this device.</p>
-      <button type="button" class="btn btn-primary btn-block" data-signin-again>Sign in again</button>
-      <button type="button" class="btn btn-ghost btn-block danger" data-remove-here>Remove the data from this device</button>
-    </div>
-  </main>`;
-  const changed = lock.lockReason() === 'pin_required';
   return `
   <main class="screen lock-screen" role="main" aria-label="Stack'd is locked">
     <div class="lock-card">
       <span class="lock-icon" aria-hidden="true">${icon('lock', 22)}</span>
       <h1 class="lock-title">Stack'd is locked</h1>
-      <p class="hint">${changed ? 'Your PIN was changed on another device. Enter the new PIN.' : esc(a?.email || '')}</p>
-      ${pinpadHTML({ label: changed ? 'Enter the new PIN' : 'Enter your PIN' })}
-      <button type="button" class="btn btn-ghost btn-block" data-bio hidden>${icon('lock', 16)}Use Face ID or fingerprint</button>
-      <button type="button" class="btn btn-ghost btn-block" data-forgot>Forgot your PIN?</button>
+      <button type="button" class="btn btn-primary btn-block" data-unlock>Unlock with ${esc(deviceauth.nameOf(null))}</button>
     </div>
   </main>`;
 }
 
-let waitTimer = null;
 export function bindLock() {
-  const out = lock.lockedOut();
-  if (out) {
-    /* 1.7.0 (BUG-20, BUG-21): only the account it was signed in to, by email code and PIN */
-    app.querySelector('[data-signin-again]').addEventListener('click', () => openSignIn({ mode: 'signin', email: out.email }));
-    app.querySelector('[data-remove-here]').addEventListener('click', async () => {
-      const ok = await confirmDialog('Remove the data from this device?', 'The boards, tasks, notes and meetings on this device are deleted, and the recordings made on it. What was synced stays in the account.', { confirmLabel: 'Remove', danger: true });
-      if (ok) await removeLocalData();
-    });
-    app.querySelector('[data-signin-again]').focus();
-    return;
-  }
-  const pad = bindPinpad(app, {
-    onComplete: async (pin) => {
-      const r = await lock.unlockWithPin(pin);
-      if (r.ok || r.code === 'signed_out') return;   // signed out: the screen is drawn again without the pad
-      if (r.code === 'wait' && r.waitMs) {
-        pad.error(r.message); pad.disable(true);
-        clearTimeout(waitTimer);
-        waitTimer = setTimeout(() => { pad.disable(false); pad.error(''); }, r.waitMs);
+  const btn = app.querySelector('[data-unlock]');
+  const go = async () => { if (await lock.unlock() === 'gone') toast(GONE(), { ms: 8000 }); };
+  btn.addEventListener('click', go);
+  btn.focus();
+  deviceauth.status().then(({ kind }) => { if (btn.isConnected) btn.textContent = `Unlock with ${deviceauth.nameOf(kind)}`; });
+  if (lock.askByItself()) go();   // at once, without a tap
+}
+const GONE = () => `App lock was turned off: this ${isDesktop() ? 'PC has no Windows Hello' : 'iPhone has no passcode'} any more.`;
+
+/* ── Settings › App lock ─────────────────────────────────────────────── */
+
+export function lockSectionHTML() {
+  if (!deviceauth.possible()) return '';
+  const now = lock.setting(), label = lock.AFTER.find(([v]) => v === now)[1];
+  const name = `<span data-lock-name>${esc(deviceauth.nameOf(null))}</span>`;
+  return `
+      <span class="section-title list-label" id="settings-lock">App lock</span>
+      <div class="card list-card">
+        <div class="set-row set-wrap">
+          <span class="lrow-icon">${icon('lock', 18)}</span>
+          <div class="set-text"><span class="set-title">${esc(label)}</span><span class="set-sub">${now === 'off'
+            ? `The app opens without asking. It can ask for ${name} first.`
+            : `${name} opens it on this device. It locks the screen; it does not encrypt your data.`}</span></div>
+          <button class="btn btn-sm btn-secondary" data-lock-after aria-haspopup="menu" aria-label="Change the app lock">Change</button>
+        </div>
+      </div>`;
+}
+
+export function bindLockSection(root = app) {
+  const btn = root.querySelector('[data-lock-after]');
+  if (!btn) return;
+  deviceauth.status().then(({ kind }) => root.querySelectorAll('[data-lock-name]').forEach((n) => { n.textContent = deviceauth.nameOf(kind); }));
+  btn.addEventListener('click', () => openMenu(btn, lock.AFTER.map(([v, label]) => ({
+    label, checked: lock.setting() === v,
+    onClick: async () => {
+      if (v === lock.setting()) return;
+      const r = await lock.change(v);
+      if (r === 'unavailable') {
+        noticeDialog('Nothing to unlock with yet', isDesktop()
+          ? 'Set up Windows Hello first: Windows Settings › Accounts › Sign-in options. A face, a fingerprint or a PIN for Windows will do.'
+          : 'Set a passcode on this iPhone first: Settings › Face ID & Passcode.');
         return;
       }
-      pad.error(r.message);
-      if (r.code === 'pin_locked') app.querySelector('[data-forgot]').textContent = 'Reset your PIN with an email code';
+      if (r === 'ok') { toast(v === 'off' ? 'App lock is off' : `App lock: ${label.toLowerCase()}`); rerender(); }
     },
-  });
-  pad.focus();
-  app.querySelector('[data-forgot]').addEventListener('click', async () => {
-    /* a reset needs the mailbox; it signs this device in again with the new PIN */
-    const ok = await confirmDialog('Reset your PIN?', 'We send a code to your email. After the reset, your other devices are signed out.', { confirmLabel: 'Send a code' });
-    if (ok) openSignIn({ mode: 'signin', email: account.current()?.email });   // 1.7.0 (BUG-21): this account's email, not asked
-  });
-  lock.biometricsAvailable().then((kind) => {
-    if (!kind || !lock.settings().biometrics) return;
-    const b = app.querySelector('[data-bio]');
-    if (!b) return;
-    b.hidden = false;
-    b.addEventListener('click', () => lock.unlockWithBiometrics());
-    lock.unlockWithBiometrics();     // the system prompt at once (AC-07.1)
-  });
+  }))));
 }

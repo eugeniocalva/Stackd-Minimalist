@@ -267,4 +267,15 @@ function checkPdf(bytes) {
   console.log(`check-export: 5,000 tasks in all six formats in ${Math.round(ms)} ms`);
 }
 
+/* lists (PRD 1.7.0 decision 157): out as Markdown and back the same; hanging under their marks in Word; in the PDF */
+{
+  const { toMarkdown: md } = await import('../src/exporter.js'), { toDescription: back } = await import('../src/importer.js');
+  const { writeDOCX: word } = await import('../src/formats/docx-write.js'), { richLines: rich } = await import('../src/exporter.js');
+  const html = 'Intro<br><br><ol><li>one<ul><li>x <b>b</b></li><li>y</li></ul></li><li>two<br>more</li></ol>end';
+  assert.equal(md(html), 'Intro\n\n1. one\n    - x **b**\n    - y\n2. two\n    more\nend');
+  assert.equal(back(md(html)), html, 'the round trip is exact');
+  let xml = ''; word([{ board: 'B', groups: [{ list: null, tasks: [{ title: 'T', meta: [], lines: rich(html), subtasks: [] }] }] }], { zip: (files) => { xml = JSON.stringify(files, (k, v) => (v instanceof Uint8Array ? new TextDecoder().decode(v) : v)); return new Uint8Array(); } });
+  assert.equal((xml.match(/w:hanging=\\?"340/g) || []).length, 4, 'four marked lines'); assert.match(xml, /•\\?t?/);
+}
+
 console.log('check-export: selection, values, six formats, round trips, documents and file names all pass');

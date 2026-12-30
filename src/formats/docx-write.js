@@ -46,8 +46,16 @@ export function writeDOCX(doc, { boxes = true, zip }) {
         body.push(para('TaskTitle', run(task.title)));
         if (task.meta.length) body.push(para('TaskMeta', run(task.meta.join(' · '))));
         if (task.lines.length) {
-          const inner = task.lines.map((runs, i) => (i ? '<w:r><w:br/></w:r>' : '') + runs.map((r) => run(r.text, `${r.b ? '<w:b/>' : ''}${r.i ? '<w:i/>' : ''}${r.s ? '<w:strike/>' : ''}${r.u ? '<w:u w:val="single"/>' : ''}`)).join('')).join('');
-          body.push(para('TaskText', inner));
+          const marked = (runs) => runs.map((r) => run(r.text, `${r.b ? '<w:b/>' : ''}${r.i ? '<w:i/>' : ''}${r.s ? '<w:strike/>' : ''}${r.u ? '<w:u w:val="single"/>' : ''}`)).join('');
+          /* plain lines together, as one paragraph; each line of a list its own, hanging under its mark (decision 157) */
+          let plain = [];
+          const flush = () => { if (plain.length) body.push(para('TaskText', plain.map((runs, i) => (i ? '<w:r><w:br/></w:r>' : '') + marked(runs)).join(''))); plain = []; };
+          for (const runs of task.lines) {
+            if (!runs.depth) { plain.push(runs); continue; }
+            flush();
+            body.push(`<w:p><w:pPr><w:pStyle w:val="TaskText"/><w:spacing w:before="20"/><w:ind w:left="${runs.depth * 340}" w:hanging="${runs.marker ? 340 : 0}"/></w:pPr>${runs.marker ? run(`${runs.marker}\t`) : ''}${marked(runs)}</w:p>`);
+          }
+          flush();
         }
         for (const s of task.subtasks) {
           body.push(para('Subtask', boxes

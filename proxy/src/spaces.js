@@ -9,7 +9,7 @@
 import { AuthError, json, body, normalEmail } from './auth/http.js';
 import { hmac, newId } from './auth/crypto.js';
 import { hit } from './auth/ratelimit.js';
-import { requirePin, requireAccepted } from './account.js';
+import { requireAccepted } from './account.js';
 
 export const MAX_PEOPLE = 10;              // owner, members and pending invitations together (AC-12.10)
 export const INVITE_DAYS = 30;
@@ -90,7 +90,6 @@ const ownerOnly = (role) => { if (role !== 'owner') throw new AuthError('not_all
 
 export async function spacesRoute(request, env, ctx, { path, method, ident, now, cors }) {
   if (ident.kind !== 'account') throw new AuthError('signed_out', 'Sign in first.', 401);
-  requirePin(ident);
   await requireAccepted(env, ident.userId);
   const { userId } = ident;
   const me = await env.DB.prepare('SELECT email FROM users WHERE id = ?').bind(userId).first();

@@ -4,7 +4,7 @@ Status: **in progress, 2026-11-29.** Phases 1 to 7 are done and
 agreed; phase 8 (the release) is under way, with the accounts setup on hold
 at the owner's request. On 2026-11-29 the owner added part E, Add by voice
 (§14): a draft, nothing built, phases 9 to 12, done before phase 8 ends.
-One hundred and fifty-three decisions taken by the owner (§02). On 2026-12-23 the owner
+One hundred and sixty decisions taken by the owner (§02). On 2026-12-23 the owner
 added part F, a new logo and a Finance-style opening (§15). On 2026-12-28 the
 owner added part G, a Windows app connected to the phone, with the Mac prepared
 (§16): a plan, nothing built. The decisions
@@ -175,7 +175,7 @@ the exported files) are done by the owner on one TestFlight build at the end.
 | 138 | The Mac | **Prepared, outside the Store**: a .dmg signed with a Developer ID and notarized by Apple, built on GitHub's Mac; it runs once the owner has made a Developer ID certificate |
 | 139 | Reminders | **The phone only**: Windows shows the tasks but never notifies, so nothing rings twice |
 | 140 | Updates on Windows | **Download each build**; running it updates the installed app and keeps its data |
-| 141 | App lock on Windows | **The PIN only**; Windows Hello can come later |
+| 141 | App lock on Windows | **The PIN only**; Windows Hello can come later. *Replaced by decision 155: Windows Hello, and no PIN* |
 | 142 | Add by voice on Windows | **Typed commands**: "Say or type" in the sidebar and Ctrl+K open the same sheet; the microphone shows only where the device can listen offline |
 | 143 | The Windows app's name | **"Stack'd Minimalist"** in the Start menu, the taskbar and the window title |
 | 144 | Where the iPhone keeps the session token | **The Keychain, through a small plugin of our own** in this repository; no outside code holds the token |
@@ -188,6 +188,13 @@ the exported files) are done by the owner on one TestFlight build at the end.
 | 151 | Coming back to an app the iPhone kept alive | **All open tasks after 30 minutes or more away**; sooner, the page you left. Not while a sheet or a dialog is open, a recording runs, something is being typed, or an import or export is under way. A wide window (Windows, the website) stays as it was left |
 | 152 | The PIN's hash on the server | **10 000 rounds instead of 100 000**: Cloudflare's free plan stops a request after 10 ms of computing, and the old number took 16 to 28 ms, so creating an account could be refused at the PIN. Changed while there was no account; deployed on 2026-12-30 |
 | 153 | The wording of the code email (first sign-in on build 32) | **"Your Stack'd verification code: 123456"**, and in the text the code alone on its line. The iPhone did not offer the code above the keyboard: it had arrived in Gmail, whose codes iOS takes from the notification since iOS 26, by rules Apple does not publish. The app's field is marked as it should be. A button in the email that opens the app signed in would not depend on that; left for after 1.7.0 |
+| 154 | The PIN (2026-12-30; replaces PRD-accounts US-03, and decision 141) | **Removed completely**: a device signs in with the email code alone. Whoever reads the mailbox could already reset the PIN, so it added little. An email still tells of every new sign-in |
+| 155 | App lock (replaces PRD-accounts US-07) | **Off until it is switched on, on each device**: Immediately, After 5 minutes, After 1 hour or Off. Face ID, Touch ID or the iPhone's passcode opens it; on the PC, Windows Hello. A browser has no lock |
+| 156 | "Say or type" on a wide window (G4) | **A: a field at the top of the sidebar**, and Ctrl+K anywhere |
+| 157 | Lists (owner's request, with Trello as the example) | **Bullets and numbers in descriptions and in notes**: two buttons after B I U S; "- " or "1. " starts one; Tab and Shift+Tab change the level; a pasted list stays a list. Word, PDF and Markdown exports keep them |
+| 158 | Meetings on Windows (G-5) | **Recorded there too**, with the PC's microphone; the recording stays on that PC |
+| 159 | The Plans page on Windows (G-4) | **The current plan with what is left, the plans with prices and no buttons**, and "Plans are bought in the iPhone app. They belong to your account, so they work on this PC too." |
+| 160 | Changing a subtask's text (asked 2026-12-30; it was never possible, on any device) | **As a task's title:** tap the text, change it, Enter or a tap elsewhere saves, Escape cancels, and an emptied one keeps its text |
 
 ---
 
@@ -1225,7 +1232,7 @@ in), to be checked in G4.
 
 | Phase | What | Whose |
 |---|---|---|
-| G1 | **Accounts live.** The owner: Brevo account, domain and sender, API key; D1 database `stackd` in the EU; secrets `BREVO_API_KEY`, `PIN_PEPPER`, `CODE_PEPPER` (and `TESTERS`, pending since build 26). Claude: the D1 id and versions in `proxy/wrangler.toml`, the desktop origins, then the Deploy proxy workflow on the owner's go | Owner, then Claude |
+| G1 | **Accounts live.** The owner: Brevo account, domain and sender, API key; D1 database `stackd` in the EU; secrets `BREVO_API_KEY`, `PIN_PEPPER` (not used since decision 154), `CODE_PEPPER` (and `TESTERS`, pending since build 26). Claude: the D1 id and versions in `proxy/wrangler.toml`, the desktop origins, then the Deploy proxy workflow on the owner's go | Owner, then Claude |
 | G2 | **The iPhone signs in.** `plugins/secure-storage`: Swift, Keychain, this app only, this device only (no iCloud Keychain); `src/secure.js` reaches it; a TestFlight build; the owner signs in on the phone | Claude, then owner |
 | G3 | **The Windows app.** A Tauri project in `desktop/` that loads the same `www/` build; a manual workflow on GitHub's Windows machines that makes the installer; see 16.3. The owner installs it, signs in, and sees the phone's boards | Claude, then owner |
 | G4 | **Windows, finished.** "Say or type" and Ctrl+K (decision 142); the Plans page on Windows; meetings: recording with the PC's microphone, checked; files: import, export and backups saved where Windows asks | Claude, then owner |
@@ -1238,7 +1245,7 @@ The security review before the version bump covers all of G.
 - **One app, three places.** The same files as the iPhone app and the
   website; the app tells it is on Windows and behaves as below.
 - **Settled by the owner:** reminders stay on the phone (139); the lock is
-  the PIN (141); no store, no signing, updates by running the next build (137,
+  Windows Hello (155, in place of 141's PIN); no store, no signing, updates by running the next build (137,
   140); the name is "Stack'd Minimalist" (143).
 - **Chosen by Claude, to be confirmed** (§16.5): an installer for the
   current Windows user, so no administrator rights are needed; one window
@@ -1294,6 +1301,37 @@ The security review before the version bump covers all of G.
   change made on each reaching the other. A device looks for changes when it
   is opened or comes to the front, and every 30 seconds while open.
 
+### 16.3c The PIN removed, the new lock, lists and G4 (2026-12-30)
+
+- **Signing in (154):** age, email, code; or email, code. If the connection
+  drops after the code was accepted, "Almost there" offers Try again, so no
+  new code is needed. Deleting the account takes a fresh code. An installed
+  app from before still opens with its PIN (its own check on the device) and
+  keeps syncing until it is updated; updated, it opens straight away, still
+  signed in, and what the PIN left on the device is deleted.
+- **Putting it live, in this order:** `npx wrangler deploy`, then
+  `npx wrangler d1 migrations apply DB --remote` straight after. The other
+  way round the running server would ask for columns that are gone.
+  `PIN_PEPPER` can then be deleted in the Cloudflare dashboard.
+- **The app lock (155):** `src/lock.js`, one setting per device, never
+  synced. Turning it on, off or to another delay asks the device first, so a
+  lock nobody can open is never set. A device whose passcode or Windows Hello
+  was removed opens and says the lock was taken off. On the PC, with a delay,
+  time in another window counts as away; "Immediately" locks when the window
+  is minimised or closed, not at every Alt+Tab.
+- **Lists (157):** one canonical form for bullets and numbers in
+  `src/richtext.js`, up to five levels, so what is typed, pasted, synced,
+  exported and imported is the same text.
+- **Say or type (156):** the sidebar's field and Ctrl+K open the voice sheet
+  with the keyboard first; the microphone shows only where the PC can listen
+  offline.
+- **Files:** in the Windows app every export and backup asks where with
+  Windows' Save dialog. "Export my data" used a download link, which does
+  nothing on the iPhone; it now opens the share sheet there.
+- **Recording (158):** a No to the microphone is not kept for good: pressing
+  Record asks again.
+- **The sidebar scrolls** when there are more boards than fit.
+
 ### 16.4 The owner's steps
 
 - **G1:** the Brevo and Cloudflare steps saved on 2026-11-29 (about 30 to 45
@@ -1313,8 +1351,8 @@ The security review before the version bump covers all of G.
 | G-1 | The Windows icon: the red tile as on the iPhone, or the mark alone (mock-ups first) | G3 · **answered: decision 146** |
 | G-2 | The choices Claude made in 16.3 (installer, one window, closing quits, links, id) | G3 · **answered: decision 148** |
 | G-3 | Uninstalling: keep the app's data for a reinstall, or remove it | G3 · **answered: decision 147** |
-| G-4 | The Plans page on Windows: what it says and where to buy (the iPhone) | G4 |
-| G-5 | Meetings on Windows: offer recording, or only typing and pasting | G4 |
+| G-4 | The Plans page on Windows: what it says and where to buy (the iPhone) | G4 · **answered: decision 159** |
+| G-5 | Meetings on Windows: offer recording, or only typing and pasting | G4 · **answered: decision 158** |
 | G-6 | The privacy page and terms: a paragraph on the Windows app (the lawyer reads it with the others) | G4 |
 
 ### 16.6 Risks

@@ -15,7 +15,7 @@ let t = Date.UTC(2026, 11, 1, 9, 0);
 const outbox = [];
 const env = {
   APP_TOKEN: 'tok', DB: db, POOL: { get: async () => null, put: async () => {}, delete: async () => {} },
-  PIN_PEPPER: 'p'.repeat(40), CODE_PEPPER: 'c'.repeat(40), TERMS_VERSION: 'v1', PRIVACY_VERSION: 'v1',
+  CODE_PEPPER: 'c'.repeat(40), TERMS_VERSION: 'v1', PRIVACY_VERSION: 'v1',
   MAIL_PROVIDER: 'stub', MAIL_OUTBOX: outbox, ALLOWED_ORIGINS: '', NOW: () => t,
 };
 let ip = 0;
@@ -27,13 +27,17 @@ async function call(path, { method = 'POST', body, token } = {}) {
   const text = await res.text();
   return { status: res.status, body: text ? JSON.parse(text) : null };
 }
-async function account(email, pin = '2580') {
+async function verified(email) {
   t += 61_000;
   await call('/v1/auth/start', { body: { email } });
-  const code = /code is:\n(\d{6})\n/.exec([...outbox].reverse().find((m) => m.to === email).text)[1];
-  const v = await call('/v1/auth/verify', { body: { email, code } });
+  const code = /code is:\n(\d{6})\n/.exec([...outbox].reverse().find((m) => m.to === email && m.template === 'code').text)[1];
+  return call('/v1/auth/verify', { body: { email, code } });
+}
+const ticketFor = async (email) => (await verified(email)).body.ticket;
+async function account(email) {
+  const v = await verified(email);
   const path = v.body.account === 'new' ? '/v1/auth/register' : '/v1/auth/signin';
-  const r = await call(path, { body: { email, ticket: v.body.ticket, pin, adult: true, termsVersion: 'v1', privacyVersion: 'v1', label: 'iPhone' } });
+  const r = await call(path, { body: { email, ticket: v.body.ticket, adult: true, termsVersion: 'v1', privacyVersion: 'v1', label: 'iPhone' } });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   return r.body.token;
 }
@@ -176,7 +180,8 @@ assert.ok((await retention(env, t)).invites >= 1);
 const SHARED2 = (await call('/v1/spaces', { body: { boardName: 'Shared', emails: ['ben@example.com'] }, token: await account('ana@example.com') })).body.id;
 assert.equal(db.raw.prepare('SELECT COUNT(*) AS n FROM spaces WHERE id = ?').get(SHARED2).n, 1);
 const anaNow = await account('ana@example.com');
-assert.equal((await call('/v1/account/delete', { body: { pin: '2580' }, token: anaNow })).status, 204);
+const anaTicket = await ticketFor('ana@example.com');
+assert.equal((await call('/v1/account/delete', { body: { ticket: anaTicket }, token: anaNow })).status, 204);
 assert.equal(db.raw.prepare('SELECT COUNT(*) AS n FROM spaces WHERE id IN (?, ?)').get(SHARED2, LATER).n, 0, 'deleting the account deletes the boards it shared');
 assert.equal(db.raw.prepare("SELECT COUNT(*) AS n FROM invites WHERE email = 'ben@example.com'").get().n, 0);
 

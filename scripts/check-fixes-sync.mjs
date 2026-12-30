@@ -57,14 +57,14 @@ async function setup({ server = true } = {}) {
   const outbox = [];
   const env = {
     APP_TOKEN: store.APP_TOKEN, DB: db, POOL: { get: async () => null, put: async () => {}, delete: async () => {} },
-    PIN_PEPPER: 'p'.repeat(40), CODE_PEPPER: 'c'.repeat(40),
+    CODE_PEPPER: 'c'.repeat(40),
     TERMS_VERSION: legal.TERMS_VERSION, PRIVACY_VERSION: legal.PRIVACY_VERSION,
     MAIL_PROVIDER: 'stub', MAIL_OUTBOX: outbox, ALLOWED_ORIGINS: '',
   };
   console.log = () => {};                         // the Worker's own lines
   const toWorker = async (url, init = {}) => worker.fetch(new Request(url, { method: init.method, headers: { ...init.headers, 'CF-Connecting-IP': '198.51.100.1' }, body: init.body }), env);
   h.net.setFetch(toWorker);
-  const code = (email) => /code is (\d{6})/.exec([...outbox].reverse().find((m) => m.to === email).text)[1];
+  const code = (email) => /code is:\n(\d{6})\n/.exec([...outbox].reverse().find((m) => m.to === email).text)[1];
   let ip = 10;
   /** another device, over HTTP */
   const B = async (path, body, token, method) => {
@@ -84,29 +84,29 @@ async function setup({ server = true } = {}) {
       return r ? { deleted: !!r.deleted, data: r.data ? JSON.parse(r.data) : null } : null;
     },
     spaceRow: (space, id) => JSON.parse(db.raw.prepare('SELECT data FROM space_records WHERE space_id = ? AND id = ?').get(space, id).data),
-    async signInB(email, pin, label = 'iPad') {
+    async signInB(email, label = 'iPad') {
       ip++;
       await B('/v1/auth/start', { email });
       const t = (await B('/v1/auth/verify', { email, code: code(email) })).ticket;
-      return (await B('/v1/auth/signin', { email, ticket: t, pin, label })).token;
+      return (await B('/v1/auth/signin', { email, ticket: t, label })).token;
     },
-    async registerB(email, pin, label = 'iPad') {
+    async registerB(email, label = 'iPad') {
       ip++;
       await B('/v1/auth/start', { email });
       const t = (await B('/v1/auth/verify', { email, code: code(email) })).ticket;
-      return (await B('/v1/auth/register', { email, ticket: t, pin, adult: true, termsVersion: legal.TERMS_VERSION, privacyVersion: legal.PRIVACY_VERSION, label })).token;
+      return (await B('/v1/auth/register', { email, ticket: t, adult: true, termsVersion: legal.TERMS_VERSION, privacyVersion: legal.PRIVACY_VERSION, label })).token;
     },
     /** this app registers and runs its first sync */
-    async registerApp(email, pin) {
+    async registerApp(email) {
       await h.account.start(email);
       const { ticket } = await h.account.verify(email, code(email));
-      await h.account.register(email, ticket, pin);
+      await h.account.register(email, ticket);
       await h.sync.firstSync((await h.sync.firstPlan()).plan);
     },
-    async signInApp(email, pin) {
+    async signInApp(email) {
       await h.account.start(email);
       const { ticket } = await h.account.verify(email, code(email));
-      return h.account.signIn(email, ticket, pin);
+      return h.account.signIn(email, ticket);
     },
     /** another person accepts their invitation to `space` and pulls it */
     async joins(token, space) {
@@ -119,51 +119,30 @@ async function setup({ server = true } = {}) {
   return h;
 }
 
-/** A PIN pad's elements, enough for bindPinpad. */
-function fakePad() {
-  const count = { textContent: '' };
-  const dots = Array.from({ length: 4 }, () => { const d = { on: false }; d.classList = { toggle: (_c, on) => { d.on = on; } }; return d; });
-  let onClick = () => {};
-  const pad = {
-    isConnected: true,
-    classList: { contains: () => false, toggle() {}, add() {}, remove() {} },
-    querySelectorAll: (s) => (s === '.pin-dot' ? dots : []),
-    querySelector: (s) => (s === '[data-pin-count]' ? count : { textContent: '', setAttribute() {}, focus() {} }),
-    addEventListener: (t, fn) => { if (t === 'click') onClick = fn; },
-  };
-  return { root: { querySelector: () => pad }, pad, count, dots, tap: (k) => onClick({ target: { closest: () => ({ dataset: { key: k } }) } }) };
-}
-
 /* ── the cases ──────────────────────────────────────────────────────── */
 
 const CASES = {
-  /* A locked phone signed out from another device opens with any PIN */
+  /* A device signed out from another one keeps its data, unsynced changes included, and stays locked if it was
+     (the lock is the device's own since PRD 1.7.0 decision 155; BUG-21, 78 and 79 went with the PIN) */
   async 'BUG-20'(h) {
     const { account, lock, store, sync, net } = h;
     const EMAIL = 'lost20@example.com';
+    let face = 'ok';
+    globalThis.Capacitor.Plugins.DeviceAuth = { status: async () => ({ ready: true, kind: 'face' }), ask: async () => ({ result: face }) };
     account.init(); lock.init();
-    await h.registerApp(EMAIL, '2580');
+    await h.registerApp(EMAIL);
+    await lock.change('immediately');
     store.addTask({ listId: 'work', title: 'Secret plan', priority: 'none', tags: [] });
     await sync.now();
     lock.lock();
-    const pc = await h.signInB(EMAIL, '2580', 'PC');
+    const pc = await h.signInB(EMAIL, 'PC');
     await h.B('/v1/account/signout', { sessionId: account.current().sessionId }, pc);   // Devices › Sign out
-    const r = await lock.unlockWithPin('0000');
-    assert.deepEqual([r.ok, r.code], [false, 'signed_out'], 'any PIN does not open it');
-    assert.deepEqual([lock.locked(), account.signedIn(), lock.lockedOut()?.email], [true, false, EMAIL], 'it stays locked, to that account');
-    assert.equal((await lock.unlockWithPin('2580')).ok, false, 'nor the right PIN: nothing can check it any more');
-    assert.equal(await lock.unlockWithBiometrics(), false);
-    /* a restart: still locked */
-    const again = await import('../src/lock.js?restart');
-    again.init();
-    assert.deepEqual([again.locked(), again.lockedOut()?.email], [true, EMAIL], 'still locked after a restart');
-    /* the lock screen: no PIN pad, only signing in again or removing the data */
-    const { lockHTML } = await import('../src/ui/lockscreen.js');
-    const screen = lockHTML();
-    assert.ok(!screen.includes('data-pinpad') && screen.includes('data-signin-again') && screen.includes('data-remove-here'));
-    /* the same account signs in again: open, everything kept */
-    await h.signInApp(EMAIL, '2580');
-    assert.deepEqual([lock.locked(), lock.lockedOut(), h.mem.has(lock.LOCKOUT_KEY)], [false, null, false]);
+    await account.refresh().catch(() => {});
+    face = 'cancelled';
+    assert.deepEqual([account.signedIn(), await lock.unlock(), lock.locked()], [false, 'cancelled', true], 'signed out, and still locked');
+    face = 'ok';
+    assert.equal(await lock.unlock(), 'ok');
+    await h.signInApp(EMAIL);
     assert.ok(h.S().tasks.some((t) => t.title === 'Secret plan'));
     /* in the browser too a sign-out from the server keeps the data, unsynced changes included (review) */
     const told = [];
@@ -173,54 +152,16 @@ const CASES = {
     assert.deepEqual(told.map((x) => [x.reason, x.keepData]), [['signed_out', true]]);
   },
 
-  /* "Forgot your PIN?" on the lock screen signs in another account */
-  async 'BUG-21'(h) {
-    const { account, lock, store, sync } = h;
-    const OWNER = 'owner21@example.com', NEW = 'finder21@example.com', OTHER = 'other21@example.com';
-    const refused = (e) => e.code === 'not_allowed';
-    account.init(); lock.init();
-    await h.registerApp(OWNER, '2580');
-    store.addTask({ listId: 'work', title: 'Secret plan', priority: 'none', tags: [] });
-    await sync.now();
-    lock.lock();
-    await account.start(NEW);
-    const v = await account.verify(NEW, h.code(NEW));
-    await assert.rejects(account.register(NEW, v.ticket, '1357'), refused, 'a new account cannot be made from the lock screen');
-    assert.equal(h.uid(NEW), undefined);
-    await h.registerB(OTHER, '1357');
-    await account.start(OTHER);
-    const v2 = await account.verify(OTHER, h.code(OTHER));
-    await assert.rejects(account.signIn(OTHER, v2.ticket, '1357'), refused, 'nor another account signed in');
-    await assert.rejects(account.resetPin(OTHER, v2.ticket, '1593'), refused);
-    assert.deepEqual([lock.locked(), account.current().email], [true, OWNER]);
-    assert.equal(h.db.raw.prepare('SELECT COUNT(*) AS n FROM records WHERE user_id = ?').get(h.uid(OTHER)).n, 0, 'and nothing went to it');
-    /* the owner's own reset opens it */
-    await account.start(OWNER);
-    const v3 = await account.verify(OWNER, h.code(OWNER));
-    await account.resetPin(OWNER, v3.ticket, '1593');
-    assert.equal(lock.locked(), false);
-    /* deleted elsewhere, then a new account with the same email: not the one this device is locked to */
-    lock.lock();
-    const pc = await h.signInB(OWNER, '1593', 'PC');
-    await h.B('/v1/account/delete', { pin: '1593' }, pc);
-    assert.equal((await lock.unlockWithPin('1593')).code, 'signed_out');
-    await account.start(OWNER);
-    const v4 = await account.verify(OWNER, h.code(OWNER));
-    assert.equal(v4.account, 'new');
-    await assert.rejects(account.register(OWNER, v4.ticket, '1593'), refused);
-    assert.deepEqual([lock.locked(), account.signedIn(), lock.lockedOut()?.email], [true, false, OWNER]);
-  },
-
   /* Signing back in with Merge overwrites newer edits from another device */
   async 'BUG-22'(h) {
     const { account, lock, store, sync } = h;
     const EMAIL = 'merge22@example.com';
     account.init(); lock.init();
-    await h.registerApp(EMAIL, '2580');
+    await h.registerApp(EMAIL);
     const S = h.S();
     const dentist = S.tasks.find((x) => x.title === 'Call the dentist');
     const trip = S.tasks.find((x) => x.title === 'Plan weekend trip');
-    const pc = await h.signInB(EMAIL, '2580', 'PC');
+    const pc = await h.signInB(EMAIL, 'PC');
     await account.signOut({ keepData: true });
     assert.ok(h.mem.get(sync.KEPT_KEY), 'what was synced is kept aside');
     /* the PC: edits two tasks, renames Work, adds a lane to Shopping, changes the date format */
@@ -244,7 +185,7 @@ const CASES = {
     store.addLane('personal', 'Waiting');
     store.addLane('shopping', 'Here');
     store.addPriority('Someday');
-    await h.signInApp(EMAIL, '2580');
+    await h.signInApp(EMAIL);
     assert.equal((await sync.firstPlan()).plan, 'ask');
     await sync.firstSync('merge');
     await sync.now();
@@ -276,8 +217,8 @@ const CASES = {
     const { account, lock, store, sync } = h;
     const EMAIL = 'a22s@example.com', PAL = 'pal22s@example.com';
     account.init(); lock.init();
-    await h.registerApp(EMAIL, '2580');
-    const pal = await h.registerB(PAL, '7531');
+    await h.registerApp(EMAIL);
+    const pal = await h.registerB(PAL);
     const share = await import('../src/share.js');
     const trip = await share.createShared('Trip', [PAL]);
     const pack = store.addTask({ listId: trip.id, title: 'Pack', priority: 'none', tags: [] });
@@ -292,7 +233,7 @@ const CASES = {
     ] } } }, pal);
     await sleep(5);
     store.setTitle(map.id, 'Map (printed here)');
-    await h.signInApp(EMAIL, '2580');
+    await h.signInApp(EMAIL);
     await sync.firstSync('merge');
     await sync.now(); await sync.now();
     assert.deepEqual([h.spaceRow(trip.id, pack.id).title, store.taskById(pack.id).title], ['Pack (done by pal)', 'Pack (done by pal)'], "the other person's newer edit stays, and comes here");
@@ -304,7 +245,7 @@ const CASES = {
     const { account, lock, store, sync, net } = h;
     const EMAIL = 'edit23@example.com';
     account.init(); lock.init();
-    await h.registerApp(EMAIL, '2580');
+    await h.registerApp(EMAIL);
     const t = h.S().tasks.find((x) => x.title === 'Pick up dry cleaning');
     store.moveToLane(t.id, 'inprogress');
     let once = true;
@@ -324,8 +265,8 @@ const CASES = {
     const { account, lock, store, sync } = h;
     const EMAIL = 'race24@example.com';
     account.init(); lock.init();
-    await h.registerApp(EMAIL, '2580');
-    const pc = await h.signInB(EMAIL, '2580', 'PC');
+    await h.registerApp(EMAIL);
+    const pc = await h.signInB(EMAIL, 'PC');
     const pull = await h.B('/v1/sync', { cursor: 0, changes: [] }, pc);
     const bt = pull.changes.find((c) => c.kind === 'task' && c.data.title === 'Plan weekend trip');
     /* the PC's write lands just after this device's pull has read its rows */
@@ -348,13 +289,13 @@ const CASES = {
     const { account, lock, store, sync, net } = h;
     const EMAIL = 'new25@example.com';
     account.init(); lock.init();
-    const pc = await h.registerB(EMAIL, '2580', 'PC');
+    const pc = await h.registerB(EMAIL, 'PC');
     const now = Date.now();
     await h.B('/v1/sync', { cursor: 0, changes: [
       { kind: 'list', id: 'work', changedAt: now, deleted: false, data: { id: 'work', name: 'Job', lanes: store.defaultLanes(), status: 'active', archivedAt: null, deletedAt: null } },
       { kind: 'task', id: 'realtask1', changedAt: now, deleted: false, data: { ...sync.toWire('task', store.blankTask('work', 'Quarterly taxes')), id: 'realtask1' } },
     ] }, pc);
-    await h.signInApp(EMAIL, '2580');
+    await h.signInApp(EMAIL);
     const p = await sync.firstPlan();
     assert.equal(p.plan, 'download');
     let drop = true;
@@ -373,8 +314,8 @@ const CASES = {
     const { account, lock, store, sync } = h;
     const EMAIL = 'purge26@example.com';
     account.init(); lock.init();
-    await h.registerApp(EMAIL, '2580');
-    const pc = await h.signInB(EMAIL, '2580', 'PC');
+    await h.registerApp(EMAIL);
+    const pc = await h.signInB(EMAIL, 'PC');
     const kept = store.addNote({ title: 'Passport numbers', body: 'keep this' });
     const old = store.addNote({ title: 'Old list', body: 'gone' });
     store.softDeleteNote(kept.id); store.softDeleteNote(old.id);
@@ -446,8 +387,8 @@ const CASES = {
     const { account, lock, store, sync } = h;
     const EMAIL = 'drag40@example.com', PAL = 'pal40@example.com';
     account.init(); lock.init();
-    await h.registerApp(EMAIL, '2580');
-    const pal = await h.registerB(PAL, '7531');
+    await h.registerApp(EMAIL);
+    const pal = await h.registerB(PAL);
     const share = await import('../src/share.js');
     const trip = await share.createShared('Trip', [PAL]);
     const [c1, , c3] = ['Pack', 'Book train', 'Buy sunscreen'].map((title) => store.addTask({ listId: trip.id, title, priority: 'none', tags: [] }));
@@ -478,13 +419,13 @@ const CASES = {
     const { account, lock, store, sync } = h;
     const OWNER = 'owner43@example.com', PAL = 'pal43@example.com';
     account.init(); lock.init();
-    const pcTok = await h.registerB(OWNER, '2580', 'PC');
-    await h.registerB(PAL, '7531');
+    const pcTok = await h.registerB(OWNER, 'PC');
+    await h.registerB(PAL);
     const sid = (await h.B('/v1/spaces', { boardName: 'Trip', emails: [PAL] }, pcTok)).id;
     const board = { kind: 'list', id: sid, changedAt: Date.now(), deleted: false, data: { id: sid, name: 'Trip', lanes: store.defaultLanes(), status: 'active', archivedAt: null, deletedAt: null } };
     const card = { kind: 'task', id: 'tripcard1', changedAt: Date.now(), deleted: false, data: { ...sync.toWire('task', store.blankTask(sid, 'Book the ferry')), id: 'tripcard1' } };
     await h.B('/v1/sync', { cursor: 0, changes: [], spaces: { [sid]: { cursor: 0, changes: [board, card] } } }, pcTok);
-    await h.signInApp(OWNER, '2580');
+    await h.signInApp(OWNER);
     await sync.firstSync((await sync.firstPlan()).plan);
     await sync.now();
     assert.deepEqual([store.listById(sid)?.share?.role, store.taskById('tripcard1')?.title], ['owner', 'Book the ferry']);
@@ -506,8 +447,8 @@ const CASES = {
     const { account, lock, store, sync } = h;
     const EMAIL = 'pages44@example.com';
     account.init(); lock.init();
-    await h.registerApp(EMAIL, '2580');
-    const pc = await h.signInB(EMAIL, '2580', 'PC');
+    await h.registerApp(EMAIL);
+    const pc = await h.signInB(EMAIL, 'PC');
     let cursor = (await h.B('/v1/sync', { cursor: 0, changes: [] }, pc)).cursor;
     const push = async (changes) => { cursor = (await h.B('/v1/sync', { cursor, changes }, pc)).cursor; };
     const X = 'boardx01', now = Date.now();
@@ -527,15 +468,14 @@ const CASES = {
     assert.equal(h.row(EMAIL, 'task', mv[0].id).data.listId, X);
   },
 
-  /* Delete account can't be done when the PIN is locked: the email-code route the sheet now offers */
+  /* Deleting the account takes an email code, and nothing else (decision 154) */
   async 'BUG-45'(h) {
     const { account, lock } = h;
     const EMAIL = 'del45@example.com';
     account.init(); lock.init();
-    await h.registerApp(EMAIL, '2580');
-    let last = null;
-    for (let i = 0; i < 5; i++) last = await account.checkPin('1111').catch((e) => e);
-    assert.equal(last.code, 'pin_locked');
+    await h.registerApp(EMAIL);
+    await assert.rejects(account.deleteAccount({ keepData: true }), (e) => e.code === 'ticket_expired');
+    assert.equal(account.signedIn(), true, 'a session alone is not enough');
     await account.start(EMAIL);
     const { ticket } = await account.verify(EMAIL, h.code(EMAIL));
     await account.deleteAccount({ ticket, keepData: true });
@@ -547,8 +487,8 @@ const CASES = {
     const { account, lock, store, sync } = h;
     const EMAIL = 'order73@example.com', PAL = 'pal73@example.com';
     account.init(); lock.init();
-    await h.registerApp(EMAIL, '2580');
-    const pc = await h.signInB(EMAIL, '2580', 'PC');
+    await h.registerApp(EMAIL);
+    const pc = await h.signInB(EMAIL, 'PC');
     const ids = () => h.S().lists.filter((l) => l.status === 'active').map((l) => l.id);
     store.reorderList('family', 'work');
     await sync.now();
@@ -568,7 +508,7 @@ const CASES = {
     assert.deepEqual([store.listById('family').name, ids()], ['Family (old phone)', ['shopping', 'family', 'work', 'personal']]);
     assert.ok(Number.isFinite(h.row(EMAIL, 'list', 'family').data.position));
     /* a shared board's place is this person's own: it never goes into the space */
-    await h.registerB(PAL, '7531');
+    await h.registerB(PAL);
     const share = await import('../src/share.js');
     const trip = await share.createShared('Trip', [PAL]);
     store.reorderList(trip.id, 'shopping');
@@ -578,44 +518,15 @@ const CASES = {
     /* a device that takes the account's data gets its order */
     await account.signOut({ keepData: true });
     store.reorderList('personal', 'shopping');
-    await h.signInApp(EMAIL, '2580');
+    await h.signInApp(EMAIL);
     await sync.firstSync('replace');
     assert.deepEqual(h.S().lists.filter((l) => !l.share).map((l) => l.id), ['shopping', 'family', 'work', 'personal']);
   },
 
-  /* Screen readers don't hear how many PIN digits are entered */
-  async 'BUG-78'() {
-    const { pinpadHTML, bindPinpad } = await import('../src/ui/pinpad.js');
-    const html = pinpadHTML();
-    const live = /<div[^>]*role="status"[^>]*>([\s\S]*?)<\/div>/.exec(html);
-    assert.ok(live && !/aria-label=/.test(live[0].slice(0, live[0].indexOf('>'))), 'the count is not an aria-label, which is not read when it changes');
-    assert.match(live[1], /<span class="sr-only" data-pin-count>0 of 4 digits entered<\/span>/, 'but text inside the live region');
-    const p = fakePad();
-    bindPinpad(p.root, { onComplete() {} });
-    p.tap('1'); p.tap('2');
-    assert.equal(p.count.textContent, '2 of 4 digits entered');
-    assert.deepEqual(p.dots.map((d) => d.on), [true, true, false, false]);
-  },
-
-  /* With a keyboard, digits typed in the reset sheet also go into the lock screen's pad */
-  async 'BUG-79'(h) {
-    const { bindPinpad } = await import('../src/ui/pinpad.js');
-    const screen = fakePad(), sheet = fakePad();
-    const got = { screen: 0, sheet: 0 };
-    bindPinpad(screen.root, { onComplete() {}, onChange: () => got.screen++ });
-    bindPinpad(sheet.root, { onComplete() {}, onChange: () => got.sheet++ });
-    globalThis.document.layers = [{ contains: (n) => n === sheet.pad }];   // the sheet is open over the lock screen
-    h.key('5');
-    assert.deepEqual(got, { screen: 0, sheet: 1 }, 'only the pad on top takes the digit');
-    globalThis.document.layers = []; sheet.pad.isConnected = false;      // the sheet closed
-    h.key('6');
-    assert.deepEqual(got, { screen: 1, sheet: 1 });
-  },
-
   /* Re-inviting someone already invited or on the board is refused as "at most 10 people" */
   async 'BUG-80'(h) {
-    const own = await h.registerB('own80@example.com', '2580');
-    const pal = await h.registerB('pal80@example.com', '7531');
+    const own = await h.registerB('own80@example.com');
+    const pal = await h.registerB('pal80@example.com');
     const others = Array.from({ length: 8 }, (_, i) => `p${i}x80@example.com`);
     const sp = await h.B('/v1/spaces', { boardName: 'Big', emails: ['pal80@example.com', ...others] }, own);   // ten people with the owner
     assert.ok(sp.id);

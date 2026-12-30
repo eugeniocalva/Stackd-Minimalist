@@ -98,7 +98,7 @@ db.migrate(new URL('../proxy/migrations/', import.meta.url));
 const outbox = [];
 const env = {
   APP_TOKEN: store.APP_TOKEN, DB: db, POOL: { get: async () => null, put: async () => {}, delete: async () => {} },
-  PIN_PEPPER: 'p'.repeat(40), CODE_PEPPER: 'c'.repeat(40),
+  CODE_PEPPER: 'c'.repeat(40),
   TERMS_VERSION: legal.TERMS_VERSION, PRIVACY_VERSION: legal.PRIVACY_VERSION,
   MAIL_PROVIDER: 'stub', MAIL_OUTBOX: outbox, ALLOWED_ORIGINS: '',
 };
@@ -106,13 +106,13 @@ const quiet = console.log;
 console.log = () => {};
 const toWorker = async (url, init = {}) => worker.fetch(new Request(url, { method: init.method, headers: { ...init.headers, 'CF-Connecting-IP': '198.51.100.1' }, body: init.body }), env);
 net.setFetch(toWorker);
-const code = (email) => /code is (\d{6})/.exec([...outbox].reverse().find((m) => m.to === email).text)[1];
+const code = (email) => /code is:\n(\d{6})\n/.exec([...outbox].reverse().find((m) => m.to === email).text)[1];
 
 /* device A: this app — register, and the first sync uploads */
 const EMAIL = 'dev@example.com';
 await account.start(EMAIL);
 const { ticket } = await account.verify(EMAIL, code(EMAIL));
-await account.register(EMAIL, ticket, '2580');
+await account.register(EMAIL, ticket);
 assert.equal(account.signedIn(), true);
 assert.ok(vault.get('stackd-session'), 'the session is in protected storage');
 assert.ok(!mem.get(account.ACCOUNT_KEY).includes(vault.get('stackd-session')), 'and not in plain storage');
@@ -148,7 +148,7 @@ const B = async (path, body, token) => {
 const now0 = Date.now();
 await B('/v1/auth/start', { email: EMAIL });
 const tb = (await B('/v1/auth/verify', { email: EMAIL, code: code(EMAIL) })).ticket;
-const bTok = (await B('/v1/auth/signin', { email: EMAIL, ticket: tb, pin: '2580', label: 'iPad' })).token;
+const bTok = (await B('/v1/auth/signin', { email: EMAIL, ticket: tb, label: 'iPad' })).token;
 let pull = await B('/v1/sync', { cursor: 0, changes: [] }, bTok);
 const bTask = pull.changes.find((x) => x.kind === 'task' && x.data.title === 'Call the dentist');
 assert.ok(bTask, 'device B has the tasks');
@@ -273,7 +273,7 @@ assert.equal(sync.mergePlan(local, { counts: (await B('/v1/sync/summary', undefi
   const OTHER = 'pal@example.com';
   await B('/v1/auth/start', { email: OTHER });
   const tp = (await B('/v1/auth/verify', { email: OTHER, code: code(OTHER) })).ticket;
-  const pal = (await B('/v1/auth/register', { email: OTHER, ticket: tp, pin: '7531', adult: true, termsVersion: legal.TERMS_VERSION, privacyVersion: legal.PRIVACY_VERSION, label: 'iPad' })).token;
+  const pal = (await B('/v1/auth/register', { email: OTHER, ticket: tp, adult: true, termsVersion: legal.TERMS_VERSION, privacyVersion: legal.PRIVACY_VERSION, label: 'iPad' })).token;
 
   assert.deepEqual(share.parseEmails('a@x.io, not-mail'), { error: '“not-mail” is not an email address.' });
   assert.deepEqual(share.parseEmails('A@x.io\nb@y.io; a@x.io').emails, ['a@x.io', 'b@y.io']);

@@ -12,7 +12,7 @@
 import { parseCSV } from './formats/csv.js';
 import { parseXML, toValue, localName } from './formats/xml.js';
 import { readXLSX } from './formats/xlsx.js';
-import { sanitize } from './richtext.js';
+import { sanitize, linesToHtml } from './richtext.js';
 
 export const MAX_ROWS = 5000;         // a device's storage holds about ten thousand tasks in all
 export const MAX_COLUMNS = 200;
@@ -495,7 +495,8 @@ export function dateOrderOf(values) {
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 /** Text as other tools keep it (Markdown, mostly) → a description: bold,
     italic and struck text become formatting, a link becomes its text and its
-    address, list and heading marks stay as typed. The file's own angle
+    address, "- item" and "1. item" become lists (PRD 1.7.0 decision 157),
+    heading marks stay as typed. The file's own angle
     brackets are text, never markup. */
 export function toDescription(text, max = 20000) {
   const raw = str(text).replace(/\r\n?/g, '\n');
@@ -513,7 +514,24 @@ function describe(text) {
   s = s.replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/__([^_\n]+)__/g, '<b>$1</b>');
   s = s.replace(/~~([^~\n]+)~~/g, '<s>$1</s>');
   s = s.replace(/\*(?=[^\s*])([^*\n]*?[^\s*])\*/g, '<i>$1</i>').replace(/(^|[\s(])_([^_\s][^_\n]*?)_(?=[\s).,;:!?]|$)/gm, '$1<i>$2</i>');
-  return sanitize(s.replace(/[\uE05C\uE02A\uE05F\uE07E]/g, (c) => KEPT[c]).replace(/\n/g, '<br>'));
+  s = s.replace(/[\uE05C\uE02A\uE05F\uE07E]/g, (c) => KEPT[c]);
+  const MARK = /^([ \t]*)([-*+•]|\d{1,3}[.)])[ \t]+(\S.*)$/;
+  if (!s.split('\n').some((l) => MARK.test(l))) return sanitize(s.replace(/\n/g, '<br>'));
+  /* the level of an item is how far in it stands, compared with the items above it */
+  const levels = [];
+  return sanitize(linesToHtml(s.split('\n').map((l) => {
+    const width = l.match(/^[ \t]*/)[0].replace(/\t/g, '    ').length, m = MARK.exec(l);
+    if (m) {
+      while (levels.length && levels.at(-1).width > width) levels.pop();
+      const type = /\d/.test(m[2]) ? 'ol' : 'ul';
+      if (levels.length && levels.at(-1).width === width) levels.at(-1).type = type; else levels.push({ width, type });
+      return { path: levels.map((x) => x.type), item: true, html: m[3].trim() };
+    }
+    /* set in under an item: its second line; anything else ends the list */
+    if (l.trim() && width && levels.length) return { path: levels.map((x) => x.type), item: false, html: l.trim() };
+    levels.length = 0;
+    return { path: [], item: false, html: l.trim() };
+  })));
 }
 
 /* ── What the file holds, for the guide's questions ──────────────────── */

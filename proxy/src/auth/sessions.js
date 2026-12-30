@@ -29,7 +29,7 @@ export function carried(request) {
   return c ? { token: c, via: 'cookie' } : null;
 }
 
-/** → { kind: 'account', userId, sessionId, pinVersion, sessionPinVersion, tester, via }
+/** → { kind: 'account', userId, sessionId, tester, via }
       | { kind: 'anon' }. A token that is sent but unknown or expired is
     signed_out, so the device forgets it once instead of retrying. */
 export async function identify(request, env, now) {
@@ -37,7 +37,7 @@ export async function identify(request, env, now) {
   if (!t) return { kind: 'anon' };
   if (!env.DB) throw new AuthError('misconfigured', 'Accounts are not set up on this server.', 503);
   const row = await env.DB.prepare(`
-    SELECT s.id AS session_id, s.user_id, s.pin_version AS session_pin, s.last_seen_at, u.pin_version, u.tester
+    SELECT s.id AS session_id, s.user_id, s.last_seen_at, u.tester
     FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`).bind(await sha256(t.token)).first();
   if (!row || now - row.last_seen_at > IDLE_MS) {
     if (row) await env.DB.prepare('DELETE FROM sessions WHERE id = ?').bind(row.session_id).run();
@@ -48,16 +48,16 @@ export async function identify(request, env, now) {
   }
   return {
     kind: 'account', userId: row.user_id, sessionId: row.session_id, via: t.via,
-    pinVersion: row.pin_version, sessionPinVersion: row.session_pin, tester: !!row.tester,
+    tester: !!row.tester,
   };
 }
 
-export async function createSession(env, { userId, platform, label, pinVersion, now }) {
+export async function createSession(env, { userId, platform, label, now }) {
   const id = `s_${newId(16)}`;
   const t = token();
   await env.DB.prepare(`
-    INSERT INTO sessions (id, user_id, token_hash, platform, label, pin_version, created_at, last_seen_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).bind(id, userId, await sha256(t), platform, label, pinVersion, now, now).run();
+    INSERT INTO sessions (id, user_id, token_hash, platform, label, created_at, last_seen_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)`).bind(id, userId, await sha256(t), platform, label, now, now).run();
   return { id, token: t };
 }
 

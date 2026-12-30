@@ -14,7 +14,7 @@
 
 import { AuthError, json } from './auth/http.js';
 import { hit, HOUR, LIMITS as RATE } from './auth/ratelimit.js';
-import { requirePin, requireAccepted } from './account.js';
+import { requireAccepted } from './account.js';
 import { sharedState } from './spaces.js';
 
 export const KINDS = ['list', 'task', 'note', 'meeting', 'settings'];
@@ -135,7 +135,6 @@ function spaceRules(spaceId, role, board) {
 
 export async function syncRoute(request, env, ctx, { path, method, ident, now, cors }) {
   if (ident.kind !== 'account') throw new AuthError('signed_out', 'Sign in first.', 401);
-  requirePin(ident);
   const { userId } = ident;
 
   if (method === 'GET' && path === '/v1/sync/summary') {

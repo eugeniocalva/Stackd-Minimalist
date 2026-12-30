@@ -1,19 +1,19 @@
 /* Settings › Account (PRD-accounts US-01, US-04, US-05, US-06, US-07,
-   US-10): the signed-out card, or the email, sync status, Devices, App
-   lock, Change PIN, export, delete and sign-out. */
+   US-10): the signed-out card, or the email, sync status, Devices,
+   export, delete and sign-out. The app lock is lockscreen.js. */
 
 import { S, STORE_KEY, NOTE_DRAFT_KEY, rerender } from '../store.js';
 import { esc, app } from '../util.js';
 import { icon } from './icons.js';
 import { fmtRelative, fmtDate } from '../dates.js';
-import { overlay, toast, confirmDialog, choiceDialog, promptDialog, downloadFile, openMenu } from './primitives.js';
-import { pinpadHTML, bindPinpad } from './pinpad.js';
+import { overlay, toast, confirmDialog, choiceDialog, promptDialog } from './primitives.js';
 import { openSignIn, openSignOutDialog } from './signin.js';
 import * as account from '../account.js';
 import * as sync from '../sync.js';
 import * as lock from '../lock.js';
 import * as backup from '../backup.js';
 import * as media from '../media.js';
+import { saveFile } from '../files.js';
 import { replaceRecords } from '../store.js';
 import { client } from '../net.js';
 import { APP_HOST, DELETION_URL, PRIVACY_URL, TERMS_URL } from '../legal.js';
@@ -69,7 +69,6 @@ export function accountSectionHTML() {
   const s = sync.state();
   const info = backup.info();
   const list = devices?.devices || [];
-  const lockAfter = lock.AFTER.find(([v]) => v === lock.settings().after)?.[1] || 'After 5 minutes';
   return `
       <span class="section-title list-label" id="settings-account">Account</span>
       ${a.needsAccept ? `
@@ -90,20 +89,6 @@ export function accountSectionHTML() {
       </div>
       ${list.length > 1 ? '<button class="btn btn-ghost btn-block set-under" data-signout-all>Sign out everywhere</button>' : ''}
 
-      <span class="section-title list-label">Security</span>
-      <div class="card list-card">
-        ${row('lock', 'App lock', `${esc(lockAfter)}. The PIN locks the app; it does not encrypt your data.`, '<button class="btn btn-sm btn-secondary" data-lock-after aria-haspopup="menu">Change</button>')}
-        <div class="set-row set-wrap" data-bio-row hidden>
-          <span class="lrow-icon">${icon('lock', 18)}</span>
-          <div class="set-text"><span class="set-title">Unlock with Face ID or fingerprint</span><span class="set-sub">The PIN always works too.</span></div>
-          <div class="segmented solid" role="radiogroup" aria-label="Biometrics">
-            <button class="seg ${lock.settings().biometrics ? 'active' : ''}" role="radio" aria-checked="${lock.settings().biometrics}" data-bio="on">On</button>
-            <button class="seg ${lock.settings().biometrics ? '' : 'active'}" role="radio" aria-checked="${!lock.settings().biometrics}" data-bio="off">Off</button>
-          </div>
-        </div>
-        ${row('lock', 'Change PIN', 'Your other devices ask for the new one.', '<button class="btn btn-sm btn-secondary" data-change-pin>Change</button>')}
-      </div>
-
       <span class="section-title list-label">Account data</span>
       <div class="card list-card">
         ${row('download', 'Export my data', 'One file with your account details and everything synced to it.', '<button class="btn btn-sm btn-secondary" data-export>Export</button>')}
@@ -112,36 +97,6 @@ export function accountSectionHTML() {
       <button class="btn btn-secondary btn-block set-under" data-signout>Sign out of this device</button>
       ${legalLinks()}`;
 }
-
-/* — a sheet with the PIN pad that asks once and checks with `check(pin)` —
-   check resolves null when accepted or an error message to show. */
-export const FORGOT = 'forgot';   // what askPin gives when its `forgot` button is pressed
-export function askPin(title, { text = '', check, forgot = '' } = {}) {
-  return new Promise((resolve) => {
-    let pad;
-    const { ov, close } = overlay(`
-      <div class="sheet steps-sheet" role="dialog" aria-modal="true" aria-labelledby="pin-title">
-        <div class="steps-head"><span></span><span></span><button type="button" class="icon-btn" data-close aria-label="Close">${icon('x')}</button></div>
-        <h2 id="pin-title">${esc(title)}</h2>
-        ${text ? `<p class="step-text">${esc(text)}</p>` : ''}
-        ${pinpadHTML({ label: title })}
-        ${forgot ? `<button type="button" class="btn btn-ghost btn-block" data-forgot>${esc(forgot)}</button>` : ''}
-      </div>`, { onClose: (r) => { pad?.destroy(); resolve(typeof r === 'string' ? r : null); } });
-    ov.querySelector('[data-close]').addEventListener('click', () => close(null));
-    ov.querySelector('[data-forgot]')?.addEventListener('click', () => close(FORGOT));
-    pad = bindPinpad(ov, {
-      onComplete: async (pin) => {
-        const err = check ? await check(pin) : null;
-        if (err) pad.error(err); else close(pin);
-      },
-    });
-    pad.focus();
-  });
-}
-
-const serverPin = async (pin) => {
-  try { await account.checkPin(pin); return null; } catch (e) { return e.message; }
-};
 
 async function loadDevices() {
   loading = true;
@@ -166,14 +121,14 @@ export async function signOutFlow({ everywhere = false } = {}) {
 /** "Remove from this device": everything made here goes, then a fresh start (AC-06.8). */
 export async function removeLocalData() {
   await Promise.all(S.meetings.filter((m) => m.recording).map((m) => media.remove(m.recording.key).catch(() => {})));
-  /* 1.7.0 (BUG-20, BUG-22): with the lock a sign-out left, and what was kept for a Merge */
-  [STORE_KEY, NOTE_DRAFT_KEY, backup.BACKUP_KEY, lock.LOCKOUT_KEY, sync.KEPT_KEY].forEach((k) => localStorage.removeItem(k));
+  /* 1.7.0 (BUG-20, BUG-22): with the lock, and what was kept for a Merge */
+  [STORE_KEY, NOTE_DRAFT_KEY, backup.BACKUP_KEY, lock.LOCK_KEY, sync.KEPT_KEY].forEach((k) => localStorage.removeItem(k));
   globalThis.location?.reload();
 }
 
-/** 1.7.0 (BUG-45): an email code in place of the PIN (AC-10.3). → a ticket, or null. */
-async function emailTicket(email, locked) {
-  const go = await confirmDialog(locked ? 'Your PIN is locked' : 'Use an email code?', `We send a code to ${email}. It is valid for 10 minutes.`, { confirmLabel: 'Send a code' });
+/** A fresh email code before the account is deleted (AC-10.3). → a ticket, or null. */
+async function emailTicket(email) {
+  const go = await confirmDialog('Confirm with an email code', `We send a code to ${email}. It is valid for 10 minutes.`, { confirmLabel: 'Send a code' });
   if (!go) return null;
   try { await account.start(email); } catch (e) { toast(e.message, { ms: 6000 }); return null; }
   const code = await promptDialog('Enter the code from the email', { placeholder: '000000', confirmLabel: 'Continue' });
@@ -217,60 +172,23 @@ export function bindAccountSection(root = app) {
   }));
   q('[data-signout-all]')?.addEventListener('click', () => signOutFlow({ everywhere: true }));
   q('[data-signout]')?.addEventListener('click', () => signOutFlow());
-  q('[data-lock-after]')?.addEventListener('click', (e) => openMenu(e.currentTarget, lock.AFTER.map(([v, label]) => ({
-    label, checked: lock.settings().after === v,
-    onClick: async () => {
-      if (v === lock.settings().after) return;
-      const pin = await askPin('Enter your PIN', { text: 'Changing the app lock asks for your PIN.', check: serverPin });
-      if (!pin) return;
-      lock.setLock({ after: v }); rerender();
-    },
-  }))));
-  lock.biometricsAvailable().then((kind) => {
-    const r = root.querySelector('[data-bio-row]');
-    if (!kind || !r) return;
-    r.hidden = false;
-    r.querySelectorAll('[data-bio]').forEach((b) => b.addEventListener('click', async () => {
-      const on = b.dataset.bio === 'on';
-      if (on === lock.settings().biometrics) return;
-      if (on && !await askPin('Enter your PIN', { text: 'Turning on biometrics asks for your PIN once.', check: serverPin })) return;
-      lock.setLock({ biometrics: on }); rerender();
-    }));
-  });
-  q('[data-change-pin]')?.addEventListener('click', async () => {
-    const old = await askPin('Your current PIN', {});
-    if (!old) return;
-    let first = null;
-    const next = await askPin('Choose a new PIN', { check: async (p) => (/^(\d)\1{3}$/.test(p) || '0123456789'.includes(p) || '9876543210'.includes(p) ? 'Choose a PIN that is not four of the same digit or a straight run.' : (first = p, null)) });
-    if (!next) return;
-    const again = await askPin('Enter it again', { check: async (p) => (p === first ? null : 'The two PINs were different.') });
-    if (!again) return;
-    try { await account.changePin(old, next); toast('PIN changed'); } catch (e) { toast(e.message, { ms: 6000 }); }
-  });
   q('[data-export]')?.addEventListener('click', async () => {
-    try { downloadFile(await account.exportData(), 'stackd-account.json'); toast('Saved stackd-account.json'); } catch (e) { toast(e.message); }
+    try {
+      const done = await saveFile(await account.exportData(), 'stackd-account.json');
+      if (done === 'handed') toast('Your data was exported'); else if (done !== 'cancelled') toast('This device cannot save files.');
+    } catch (e) { toast(e.message || 'The file could not be written.'); }
   });
   q('[data-delete-account]')?.addEventListener('click', async () => {
     const keep = await choiceDialog('Delete your account?',
       `This removes the account and everything synced to it, on the server and for every device. Recordings stay on the devices that made them. ${STORE_LINKS} The steps are also at ${DELETION_URL}.`,
       [{ id: 'keep', label: 'Keep a copy here' }, { id: 'remove', label: 'Remove from here too', danger: true }]);
     if (!keep) return;
-    /* 1.7.0 (BUG-45): the PIN is checked before DELETE is typed; a PIN that
-       is locked or forgotten takes an email code instead (AC-10.3) */
-    let locked = false;
-    const pin = await askPin('Enter your PIN', {
-      text: 'To delete the account.', forgot: 'Forgot your PIN? Use an email code',
-      check: async (p) => {
-        try { await account.checkPin(p); return null; } catch (e) { if (e.code === 'pin_locked') { locked = true; return null; } return e.message; }
-      },
-    });
-    if (!pin) return;
-    const ticket = pin === FORGOT || locked ? await emailTicket(account.current()?.email, locked) : null;
-    if ((pin === FORGOT || locked) && !ticket) return;
+    const ticket = await emailTicket(account.current()?.email);
+    if (!ticket) return;
     const typed = await promptDialog('Type DELETE to confirm', { placeholder: 'DELETE', confirmLabel: 'Delete account' });
     if (typed !== 'DELETE') { if (typed !== null) toast('Nothing was deleted.'); return; }
     try {
-      await account.deleteAccount(ticket ? { ticket, keepData: keep === 'keep' } : { pin, keepData: keep === 'keep' });
+      await account.deleteAccount({ ticket, keepData: keep === 'keep' });
       devices = null;
       if (keep === 'remove') await removeLocalData();
       toast('Your account was deleted');

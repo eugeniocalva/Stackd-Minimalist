@@ -1,0 +1,25 @@
+{
+  "name": "stackd-device-auth",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Asks Face ID, Touch ID or the iPhone's passcode to open Stack'd's app lock; answers only yes or no (PRD 1.7.0 decision 155).",
+  "license": "UNLICENSED",
+  "files": [
+    "ios/Sources",
+    "Package.swift",
+    "StackdDeviceAuth.podspec"
+  ],
+  "keywords": [
+    "capacitor",
+    "plugin",
+    "native"
+  ],
+  "peerDependencies": {
+    "@capacitor/core": ">=8.0.0"
+  },
+  "capacitor": {
+    "ios": {
+      "src": "ios"
+    }
+  }
+}

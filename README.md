@@ -7,10 +7,10 @@ Inter + Manrope, soft surfaces, rounded cards, frosted bottom nav, light + dark.
 Version **1.6.0** (built on the `release/1.6.0` branch; `VERSION` in
 `sw.js` moves to it at release):
 
-- **Accounts and sync**, optional: sign in with an email code and a
-  four-digit PIN, and boards, tasks, notes and meetings follow you across
-  devices. Recordings stay on the device that made them. An app lock,
-  a devices list, export and account deletion come with it.
+- **Accounts and sync**, optional: sign in with an email code,
+  and boards, tasks, notes and meetings follow you across
+  devices. Recordings stay on the device that made them. A devices list,
+  export and account deletion come with it.
 - **Shared boards**: invite people by email to one board; everyone edits
   its cards and lanes, the owner manages who is on it.
 - **The plan follows the account**, so a subscription bought on the phone
@@ -123,8 +123,8 @@ It runs:
   the first sign-in plan, then end to end against the real Worker on a
   local SQLite database: two devices, merge, sign-out, shared boards with
   a second person, and the safety rules for shared boards.
-- `scripts/check-lock.mjs` — the app lock (1.6.0): when it locks, the
-  waits after wrong PINs, the offline verifier.
+- `scripts/check-lock.mjs` — the app lock (1.7.0): when it locks, one
+  prompt per lock, Face ID and Windows Hello, and nothing left of the PIN.
 
 The Worker has its own `npm test` in `proxy/` (plans, pools, schema,
 entitlement, the request pipeline with a stubbed model and a stub
@@ -190,11 +190,12 @@ is enough; HTTPS is required for install + service worker on real devices.
 - **Action** — one card the minutes proposed; it becomes a task when you
   swipe it onto a board.
 - **Plan** — Free, Plus, Pro or Max: what the AI steps may do each month.
-- **Account** — optional (1.6.0): an email and a PIN; what syncs your data
+- **Account** — optional (1.6.0): an email address; what syncs your data
   between devices and carries your plan.
 - **Shared board** — a board several accounts edit; the one who shared it
   is its owner, the others are members.
-- **App lock** — the PIN screen a signed-in device shows after a while away.
+- **App lock** — off by default; turned on, a device asks Face ID (or its
+  passcode) or Windows Hello before it shows the app.
 
 ## What's implemented
 
@@ -232,13 +233,12 @@ is enough; HTTPS is required for install + service worker on real devices.
   always works. Desktop: sidebar with Boards, Notes and Archive & Bin, each
   with live counts
 - **Account and sync (1.6.0, not live yet)** — optional. Settings ›
-  Account: create an account (birth year, email, six-digit code, a
-  four-digit PIN) or sign in (email, code, PIN). Boards, tasks, notes and
+  Account: create an account (birth year, email, six-digit code)
+  or sign in (email, code). Boards, tasks, notes and
   meetings sync on start, focus, reconnect, 2 s after an edit, every 30 s
   while open and on Sync now; recordings stay on their device. First
   sign-in uploads, downloads, or asks Merge / Use my account and keeps a
-  30-day copy. Devices list with sign-out, app lock (PIN, offline too),
-  Change PIN, export, delete. Waits on the server setup and, in the
+  30-day copy. Devices list with sign-out, export, delete. Waits on the server setup and, in the
   phone apps, on the secure-storage plugin (architecture §45)
 - **Shared boards (1.6.0, not live yet)** — New board asks Personal or
   Shared. A shared board is invited by email; the invited person accepts
@@ -298,7 +298,8 @@ is enough; HTTPS is required for install + service worker on real devices.
     switch; deleting forever removes the recording
 - **Task detail** — tap the title to rename; rows for **Due date**,
   **Priority**, **Tags** (picker with suggestions from every tag in use),
-  **Move** (board + lane) and **Reminder**; subtasks with a progress bar
+  **Move** (board + lane) and **Reminder**; subtasks with a progress bar,
+  their text edited with a tap
 - **⋯ menu** — **Move**, **Copy** (any board and lane; subtasks come over
   unticked), **Archive**, **Delete**
 - **Dates** — a calendar dialog (Monday first, month and year arrows) for a
@@ -353,7 +354,7 @@ is enough; HTTPS is required for install + service worker on real devices.
   - *Automations:* the built-in "completed tasks move to Done" rule; custom
     rules are a placeholder for now (kanban "Edit rules" opens this section)
   - *Account (1.6.0):* sign in or create an account, sync status and Sync
-    now, devices, app lock, Change PIN, Export my data, sign out, delete
+    now, devices, Export my data, sign out, delete
     the account, and links to the Privacy Policy and Terms
   - *Shared boards (1.6.0):* the boards you share or are on, with their
     people
@@ -421,8 +422,8 @@ is enough; HTTPS is required for install + service worker on real devices.
   shared boards
 - `src/share.js` — the shared-board calls: create, invite, remove,
   leave, delete, answer an invitation
-- `src/lock.js` and `src/webcrypto.js` — the app lock and its offline
-  PIN check
+- `src/lock.js` and `src/deviceauth.js` — the app lock, and asking Face
+  ID or Windows Hello (`plugins/device-auth`, `desktop/src/lib.rs`)
 - `src/pretheme.js`, `src/filefallback.js` — what used to be inline in
   `index.html` (the theme before first paint; the `file://` loader), so
   the Content-Security-Policy needs no inline script
@@ -458,9 +459,10 @@ is enough; HTTPS is required for install + service worker on real devices.
   - `settings.js` — Settings: theme, dates, priorities, labels, plan,
     Meetings & AI, automations, account, your data
   - `account.js` — Settings › Account
-  - `signin.js`, `pinpad.js` — the sign-in and registration sheet, the
-    PIN pad
-  - `lockscreen.js` — the app lock
+  - `signin.js` — the sign-in and registration sheet
+  - `lockscreen.js` — the locked app and Settings › App lock
+  - `formatbar.js` — the list buttons and list typing of descriptions and
+    notes
   - `sharing.js` — Personal ∕ Shared on New board, inviting, the people
     sheet, invitation cards, Settings › Shared boards
   - `addsheet.js` — add-task sheet

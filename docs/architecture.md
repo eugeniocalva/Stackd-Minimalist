@@ -1573,6 +1573,15 @@ says so and the two documents were updated to match.
 - **One backend.** The Worker in `proxy/` gains a D1 database created with
   the EU jurisdiction (it cannot be added later), a mail adapter and a
   daily clean-up. No second service holds personal data.
+- *Changed in 1.7.0 (PRD 1.7.0 decisions 154 and 155): there is no PIN any
+  more.* A device signs in with the email code alone; `/v1/auth/pin/*`,
+  `pin_required`, `pinVersion`, the pepper `PIN_PEPPER` and the `pin_*`
+  columns are gone (`proxy/migrations/0003_no_pin.sql`), and deleting the
+  account takes a fresh code. The app lock is a setting of each device,
+  off by default, opened by Face ID, Touch ID or the passcode
+  (`plugins/device-auth`) or by Windows Hello (`desktop/src/lib.rs`),
+  through `src/deviceauth.js`; a browser has none. What §29 to §37 say
+  about the PIN is how 1.6.0 was built.
 - **The mailbox is the root of trust; the PIN is the lock.** Signing in on
   a new device takes an email code and the PIN. Resetting the PIN takes
   an email code alone, so whoever controls the mailbox controls the

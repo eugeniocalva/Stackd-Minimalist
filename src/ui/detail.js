@@ -4,7 +4,7 @@
 
 import {
   S, UI, RETENTION_DAYS, priorityName, reminderLabel, laneName,
-  taskById, listById, setPriority, setTags, setTitle, setSchedule, clearSchedule,
+  taskById, listById, setPriority, setTags, setTitle, setSubtaskTitle, setSchedule, clearSchedule,
   setDescription, hasDescription, copyTask, deleteForever, commit, rerender,
   meetingById, meetingTitle,
 } from '../store.js';
@@ -18,7 +18,8 @@ import { openSchedule } from './schedule.js';
 import { openMoveCopy } from './movecopy.js';
 import { openTagPicker } from './tagpicker.js';
 import { openMeeting } from './meeting.js';
-import { sanitize, fromPlain, FORMATS, SHORTCUTS, exec, stateAt } from '../richtext.js';
+import { sanitize, fromPlain, SHORTCUTS, exec, stateAt } from '../richtext.js';
+import { formatButtonsHTML, bindLists } from './formatbar.js';
 
 
 function scheduleNote(t) {
@@ -42,7 +43,7 @@ function subtasksHTML(t, { readOnly = false } = {}) {
           ${t.subtasks.map((s) => `
           <div class="subrow ${s.done ? 'done' : ''}">
             <input type="checkbox" aria-label="${esc(`${s.done ? 'Reopen' : 'Complete'}: ${s.title}`)}" class="check sm" ${s.done ? 'checked' : ''} ${readOnly ? 'disabled' : `data-sub="${s.id}"`}>
-            <span class="s-title">${esc(s.title)}</span>
+            <span class="s-title" ${readOnly ? '' : `data-subtext="${s.id}" role="button" tabindex="0" title="Tap to edit"`}>${esc(s.title)}</span>
             ${readOnly ? '' : `<button class="s-del" data-subdel="${s.id}" aria-label="Delete subtask">${icon('x', 16)}</button>`}
           </div>`).join('')}
           ${readOnly ? '' : `
@@ -76,8 +77,7 @@ function descriptionHTML(t, { readOnly = false } = {}) {
         <span class="section-title" id="desc-label">Description</span>
         <div class="desc-body" data-desc-body contenteditable="true" tabindex="0" role="textbox" aria-multiline="true" aria-labelledby="desc-label" data-placeholder="Add a description…">${html}</div>
         <div class="desc-tools" role="toolbar" aria-label="Text formatting" hidden>
-          ${FORMATS.map(([cmd, label, glyph]) =>
-            `<button type="button" class="ne-tool ne-fmt" data-fmt="${cmd}" aria-pressed="false" aria-label="${label}" title="${label}"><span class="fmt-glyph fmt-${cmd}">${glyph}</span></button>`).join('')}
+          ${formatButtonsHTML()}
           <span class="spacer"></span>
           <button type="button" class="btn btn-sm btn-primary" data-desc-done>Done</button>
         </div>
@@ -85,8 +85,8 @@ function descriptionHTML(t, { readOnly = false } = {}) {
 }
 
 /* what is typed and not yet saved, for the screen that is about to be replaced or left */
-let flushDescription = null;
-window.addEventListener('pagehide', () => flushDescription?.());
+let flushDescription = null, flushSubtask = null;
+window.addEventListener('pagehide', () => { flushDescription?.(); flushSubtask?.(); });
 /* the formatting buttons mirror the style at the caret */
 document.addEventListener('selectionchange', () => {
   const body = document.activeElement;
@@ -118,6 +118,7 @@ function bindDescription(t) {
   card.addEventListener('focusin', () => editing(true));
   card.addEventListener('focusout', (e) => { if (card.contains(e.relatedTarget)) return; flush(); editing(false); });
   const apply = (cmd) => { if (document.activeElement !== body) body.focus(); exec(cmd); changed(); };
+  bindLists(body, changed);
   body.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { e.preventDefault(); body.blur(); return; }
     if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
@@ -138,7 +139,7 @@ function bindDescription(t) {
 }
 
 export function detailHTML() {
-  flushDescription?.();   // the screen being replaced may hold text not saved yet
+  flushDescription?.(); flushSubtask?.();   // the screen being replaced may hold text not saved yet
   const t = taskById(UI.detailId);
   if (!t) { UI.screen = 'list'; return mobileListHTML(); }
   if (t.status !== 'active') return readOnlyHTML(t);
@@ -312,6 +313,40 @@ export function bindDetail() {
         commit();
       } } });
     }));
+  /* a subtask's text, edited in place like the title (decision 160). Saved
+     without a redraw, so the tap that ends it still lands on what it was
+     aimed at: another subtask, its box or its X */
+  app.querySelectorAll('[data-subtext]').forEach((span) => {
+    const edit = () => {
+      const title = () => taskById(t.id)?.subtasks.find((s) => s.id === span.dataset.subtext)?.title;
+      if (title() === undefined) return;
+      const box = document.createElement('textarea');   // a long one wraps while it is edited too
+      box.className = 's-edit'; box.rows = 1; box.value = title(); box.enterKeyHint = 'done';
+      box.setAttribute('aria-label', 'Subtask');
+      const fit = () => { box.style.height = 'auto'; box.style.height = `${box.scrollHeight}px`; };
+      let over = false;
+      const save = () => setSubtaskTitle(t.id, span.dataset.subtext, box.value);
+      const finish = (keep) => {
+        if (over) return; over = true; flushSubtask = null;
+        if (keep) save();
+        const now = title() ?? span.textContent, row = box.parentElement;
+        span.textContent = now;
+        row?.querySelector('.check')?.setAttribute('aria-label', `${row.classList.contains('done') ? 'Reopen' : 'Complete'}: ${now}`);
+        box.replaceWith(span);
+      };
+      span.replaceWith(box); fit(); box.focus(); box.setSelectionRange(box.value.length, box.value.length);
+      flushSubtask = save;
+      box.addEventListener('input', fit);
+      box.addEventListener('blur', () => finish(true));
+      box.addEventListener('keydown', (e) => {
+        if (e.isComposing || (e.key !== 'Enter' && e.key !== 'Escape')) return;
+        e.preventDefault(); e.stopPropagation();
+        finish(e.key === 'Enter'); span.focus();
+      });
+    };
+    span.addEventListener('click', edit);
+    span.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === span) { e.preventDefault(); edit(); } });
+  });
   const input = app.querySelector('.addsub-input');
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && input.value.trim()) {

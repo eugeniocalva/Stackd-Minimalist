@@ -24,6 +24,7 @@
    would run as a formula are written as text, and characters a format
    cannot hold are left out. */
 
+import { bodyLines } from './richtext.js';
 import { zipStore } from './formats/zip.js';
 import { xmlText } from './formats/xml.js';
 import { writeXLSX } from './formats/xlsx-write.js';
@@ -130,9 +131,14 @@ const decode = (s) => s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (all, e) => {
 });
 
 /** A description → the lines of runs it is made of: [[{ text, b, i, u, s }]].
-    The description is already cleaned to b, i, u, s and br; anything else
-    is dropped and its text kept. */
+    The description is already cleaned to b, i, u, s, br and lists; anything
+    else is dropped and its text kept. A line in a list also carries
+    .depth (1 for the first level) and .marker ('•', '1.', '' for an item's
+    second line), PRD 1.7.0 decision 157. */
 export function richLines(html) {
+  if (/<[uo]l>/i.test(String(html ?? ''))) {
+    return bodyLines(html).map((l) => Object.assign(richLines(l.html)[0] || [], l.depth ? { depth: l.depth, marker: l.marker } : {}));
+  }
   const lines = [[]];
   const on = { b: 0, i: 0, u: 0, s: 0 };
   const re = /<(\/?)([a-z]+)[^>]*>|([^<]+)/gi;
@@ -153,7 +159,9 @@ export function richLines(html) {
 
 /** A description → text with the marks the importer reads back: **bold**, *italic*, ~~struck~~. */
 export function toMarkdown(html) {
-  return richLines(html).map((runs) => runs.map((r) => {
+  /* a list as Markdown writes it, four spaces a level: the import reads it back */
+  const lead = (l) => (!l.depth ? '' : '    '.repeat(l.marker ? l.depth - 1 : l.depth) + (l.marker ? `${l.marker === '•' ? '-' : l.marker} ` : ''));
+  return richLines(html).map((runs) => lead(runs) + runs.map((r) => {
     if (!r.text.trim()) return r.text.replace(/[\\*_~]/g, '\\$&');
     const lead = r.text.match(/^\s*/)[0], tail = r.text.match(/\s*$/)[0];
     let core = r.text.trim().replace(/[\\*_~]/g, '\\$&');

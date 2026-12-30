@@ -17,6 +17,7 @@ import { esc, uid } from '../util.js';
 import { icon } from './icons.js';
 import { confirmDialog, toast } from './primitives.js';
 import { buzz } from '../haptics.js';
+import { isDesktop, invoke } from '../desktop.js';
 import { appName } from '../legal.js';
 import { transcribe, cancelUpload, uploadProgress, isOnline } from '../ai.js';
 import { aiButtonState, stopForPlan } from './paywall.js';
@@ -56,6 +57,7 @@ async function startRecording(m) {
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, channelCount: 1 } });
   } catch (e) {
+    if (isDesktop()) invoke('mic_ask_again').catch(() => {});   // a No is not kept for good: there is no address bar to take it back in
     UI.recorderDenied = true; rerender();
     return;
   }
@@ -164,7 +166,7 @@ function sourceHTML(m) {
     <button type="button" class="mic-btn" data-record aria-label="Record" aria-pressed="false">${icon('mic', 30)}</button>
     <span class="source-label">Record</span>
     <span class="hint" data-space></span>
-    ${denied ? `<div class="notice"><span>Microphone access was refused. ${globalThis.Capacitor?.isNativePlatform?.() ? `Allow the microphone for ${appName()} in the phone’s Settings, then try again.` : 'Allow the microphone for this site in the browser’s address bar, then try again.'}</span></div>` : ''}`
+    ${denied ? `<div class="notice"><span>Microphone access was refused. ${globalThis.Capacitor?.isNativePlatform?.() ? `Allow the microphone for ${appName()} in the phone’s Settings, then try again.` : isDesktop() ? `Press the microphone to be asked again. If nothing asks, allow it in Windows Settings › Privacy & security › Microphone.` : 'Allow the microphone for this site in the browser’s address bar, then try again.'}</span></div>` : ''}`
     : '<span class="hint">Recording is not available here; paste or attach a transcript instead.</span>'}
     <div class="source-alt">
       <button type="button" class="btn btn-secondary" data-paste>${icon('clipboard', 18)}Paste transcript</button>
@@ -182,7 +184,7 @@ function recordingHTML() {
       <span class="rec-clock num" data-clock aria-live="off">00:00 <span class="hint">/ ${fmtDuration(MAX_RECORDING_MS)}</span></span>
       <button type="button" class="stop-btn" data-stop aria-label="Stop recording" aria-pressed="true">${icon('stop', 26)}</button>
     </div>
-    <span class="hint">${inApp() ? 'Recording keeps going if the screen locks' : 'Keep Stack’d open and the screen on while recording'}</span>
+    <span class="hint">${inApp() ? 'Recording keeps going if the screen locks' : isDesktop() ? 'Keep this window open and the PC awake while recording' : 'Keep Stack’d open and the screen on while recording'}</span>
   </div>`;
 }
 

@@ -36,7 +36,9 @@ for (const c of ['secure_get', 'secure_set', 'secure_remove']) {
   ok(new RegExp(`fn ${c}\\(`).test(rs), `lib.rs has ${c}`);
   ok(js.includes(`'${c}'`), `secure.js calls ${c}`);
 }
-ok(/generate_handler!\[secure_get, secure_set, secure_remove\]/.test(rs), 'only the three secure commands are offered');
+ok(/generate_handler!\[secure_get, secure_set, secure_remove, auth_status, auth_ask, mic_ask_again\]/.test(rs), 'only the three secure, the two Windows Hello and the microphone commands are offered');
+ok(!/PERMISSION_STATE_ALLOW/.test(rs), 'the app never allows the microphone by itself');
+ok(/Entry::new\(&app\.config\(\)\.identifier/.test(rs), "items are kept under the app's own identifier, so a test build never touches the real session");
 ok(/fn checked_key/.test(rs) && /MAX_VALUE_BYTES/.test(rs), 'keys and sizes are checked on the Rust side too');
 ok(!/\b(println|eprintln|dbg|log::)!?/.test(rs), 'lib.rs logs nothing');
 ok(conf.identifier === 'com.eugeniocalva.stackd.desktop', 'the desktop app has its own id');

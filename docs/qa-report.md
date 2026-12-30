@@ -1151,3 +1151,35 @@ not have been good enough either: the entry above was incomplete.
   on this one; the whole sign-up, the lock and syncing with Windows, with
   stand-ins against the server code. **On the phone only:** build 32, with
   the real Keychain and the live server.
+
+### The PIN removed, the new lock, lists and G4 (2026-12-30)
+
+- **Two checks had been failing since commit `92b8d34`** (the reworded code
+  email): `check-sync` and `check-fixes-sync` read the code out of the old
+  sentence. Only the server's own tests were run before that commit, so it
+  was not noticed. The checks were wrong, not the app; both read the new
+  email now. All 24 checks are run before a commit again.
+- **Found and fixed on the way:**
+  - "Export my data" used a download link, which does nothing in the iPhone
+    app; it goes through the share sheet there, and Windows' Save dialog on
+    the PC;
+  - a connection lost after the code was accepted would have needed a new
+    code; "Almost there" now offers Try again;
+  - with many boards or a low window, Settings fell off the bottom of the
+    sidebar; the sidebar scrolls.
+- **Seen here, in a browser with stand-ins for Face ID, Windows Hello and the
+  protected storage, against the server code on this PC:** creating an account
+  with the code alone; the connection lost midway; signing in as the Windows
+  app and finding the iPhone's task; the state of build 32 updated to this one
+  (opens straight away, still signed in, still syncs, the PIN's leftovers
+  gone); the lock on, one prompt only, opened again; deleting the account with
+  a code; "Say or type" adding and changing a task, and silent while locked;
+  lists typed in a description and in a note; the Plans page without buttons.
+- **Seen on a real Windows build** (a test copy with its own identifier, so the
+  installed app and its session were not touched): it compiles and starts;
+  Windows Hello answers that it can be asked; the Save dialog opens with the
+  backup's name; recording gives an audio/mp4 file, with a pretend microphone;
+  a No to the microphone that the engine had kept goes back to "ask"; Ctrl+K.
+- **Only the owner can see:** Face ID on the iPhone (build 33; the Swift is
+  compiled on GitHub's Mac), the Windows Hello window itself, a recording with
+  the PC's real microphone, and a file actually saved.

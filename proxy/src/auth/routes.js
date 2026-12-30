@@ -1,9 +1,11 @@
-/* /v1/auth/* (architecture §30, "Endpoints" and "Sign-in sequence"). */
+/* /v1/auth/* (architecture §30, "Endpoints" and "Sign-in sequence"): an
+   emailed code, and the device is in. There was a PIN after it until PRD
+   1.7.0 decision 154; an app from before that still sends one, which is
+   ignored, and finds no /v1/auth/pin/* any more. */
 
 import { AuthError, json, body, normalEmail, PLATFORMS, cleanLabel } from './http.js';
 import { startCode, verifyCode, ticketMatches, consumeTicket } from './codes.js';
-import { validPin, hashPin, checkPin, setPin } from './pin.js';
-import { createSession, sessionResponse, revoke } from './sessions.js';
+import { createSession, sessionResponse } from './sessions.js';
 import { newId } from './crypto.js';
 import { send } from '../mail/index.js';
 import { profile, currentVersions } from '../account.js';
@@ -16,11 +18,6 @@ const needEmail = (b) => {
   if (!email) throw new AuthError('bad_request', 'Enter a valid email address.');
   return email;
 };
-function pinOrThrow(pin) {
-  const v = validPin(pin);
-  if (v === 'pin_weak') throw new AuthError('pin_weak', 'Choose a PIN that is not four of the same digit or a straight run.');
-  if (v !== 'ok') throw new AuthError('bad_request', 'The PIN is four digits.');
-}
 const userByEmail = (env, email) => env.DB.prepare('SELECT * FROM users WHERE email = ?').bind(email).first();
 const userById = (env, id) => env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(id).first();
 
@@ -40,13 +37,13 @@ async function linkLegacy(env, userId, legacyId, now) {
 }
 
 async function signedIn(env, ctx, { user, dev, now, cors, mailNew }) {
-  const s = await createSession(env, { userId: user.id, platform: dev.platform, label: dev.label, pinVersion: user.pin_version, now });
+  const s = await createSession(env, { userId: user.id, platform: dev.platform, label: dev.label, now });
   if (mailNew) ctx.later(send(env, { to: user.email, template: 'new_signin', vars: { label: dev.label, at: now } }));
   const account = await profile(env, { userId: user.id, sessionId: s.id }, now);
   return sessionResponse({ account, sessionId: s.id }, { token: s.token, client: dev.client }, cors);
 }
 
-export async function authRoute(request, env, ctx, { path, method, ident, now, cors }) {
+export async function authRoute(request, env, ctx, { path, method, now, cors }) {
   if (method !== 'POST') throw new AuthError('bad_request', 'No such route.', 404);
 
   if (path === '/v1/auth/start') {
@@ -61,7 +58,7 @@ export async function authRoute(request, env, ctx, { path, method, ident, now, c
     const { ticket } = await verifyCode(env, request, email, b.code, { now });
     /* only now, after a correct code, may the answer tell a known email from a new one (AC-02.7) */
     const user = await userByEmail(env, email);
-    return json({ ok: true, ticket, account: user ? 'existing' : 'new', pinLocked: !!user?.pin_locked }, 200, cors);
+    return json({ ok: true, ticket, account: user ? 'existing' : 'new' }, 200, cors);
   }
 
   if (path === '/v1/auth/register') {
@@ -74,13 +71,11 @@ export async function authRoute(request, env, ctx, { path, method, ident, now, c
     if (b.termsVersion !== cur.terms || b.privacyVersion !== cur.privacy) {
       throw new AuthError('accept_required', 'The Terms or the Privacy Policy changed. Read them again to continue.', 409, { current: cur });
     }
-    pinOrThrow(b.pin);
     if (await userByEmail(env, email)) throw new AuthError('conflict', 'This email already has an account. Sign in instead.', 409);
     const id = newId(24);
-    const { salt, hash } = await hashPin(env, id, b.pin);
     await env.DB.batch([
-      env.DB.prepare(`INSERT INTO users (id, email, created_at, adult_confirmed_at, terms_version, privacy_version, accepted_at, pin_salt, pin_hash)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(id, email, now, now, cur.terms, cur.privacy, now, salt, hash),
+      env.DB.prepare(`INSERT INTO users (id, email, created_at, adult_confirmed_at, terms_version, privacy_version, accepted_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)`).bind(id, email, now, now, cur.terms, cur.privacy, now),
       env.DB.prepare('INSERT INTO consent_log (user_id, what, version, at) VALUES (?, \'adult\', \'18+\', ?)').bind(id, now),
       env.DB.prepare('INSERT INTO consent_log (user_id, what, version, at) VALUES (?, \'terms\', ?, ?)').bind(id, cur.terms, now),
       env.DB.prepare('INSERT INTO consent_log (user_id, what, version, at) VALUES (?, \'privacy\', ?, ?)').bind(id, cur.privacy, now),
@@ -97,58 +92,10 @@ export async function authRoute(request, env, ctx, { path, method, ident, now, c
     const key = await ticketMatches(env, b.ticket, email, { now });
     const user = await userByEmail(env, email);
     if (!user) throw new AuthError('conflict', 'There is no account for this email. Create one instead.', 409);
-    /* the ticket survives a wrong PIN, so the user can try again; the PIN's own count still applies */
-    const r = await checkPin(env, user, b.pin);
-    if (!r.ok) throw pinError(r);
     await consumeTicket(env, key);
     await linkLegacy(env, user.id, b.legacyId, now);
     return signedIn(env, ctx, { user, dev, now, cors, mailNew: true });
   }
 
-  if (path === '/v1/auth/pin/reset') {
-    const b = await body(request);
-    const email = needEmail(b);
-    const dev = device(request, b);
-    const key = await ticketMatches(env, b.ticket, email, { now });
-    const user = await userByEmail(env, email);
-    if (!user) throw new AuthError('conflict', 'There is no account for this email.', 409);
-    pinOrThrow(b.pin);
-    await setPin(env, user.id, b.pin);
-    await revoke(env, user.id);                       // every other device, loudly (AC-03.5)
-    await consumeTicket(env, key);
-    ctx.later(send(env, { to: user.email, template: 'pin_reset', vars: { at: now } }));
-    return signedIn(env, ctx, { user: await userById(env, user.id), dev, now, cors, mailNew: false });
-  }
-
-  /* — with a session — */
-  if (ident.kind !== 'account') throw new AuthError('signed_out', 'Sign in first.', 401);
-
-  if (path === '/v1/auth/pin/check') {
-    const b = await body(request);
-    const user = await userById(env, ident.userId);
-    const r = await checkPin(env, user, b.pin);
-    if (!r.ok) throw pinError(r);
-    await env.DB.prepare('UPDATE sessions SET pin_version = ? WHERE id = ? AND user_id = ?').bind(user.pin_version, ident.sessionId, ident.userId).run();
-    return json({ ok: true, pinVersion: user.pin_version }, 200, cors);
-  }
-
-  if (path === '/v1/auth/pin/change') {
-    const b = await body(request);
-    const user = await userById(env, ident.userId);
-    const r = await checkPin(env, user, b.pin);
-    if (!r.ok) throw pinError(r);
-    pinOrThrow(b.newPin);
-    const v = await setPin(env, user.id, b.newPin);
-    await env.DB.prepare('UPDATE sessions SET pin_version = ? WHERE id = ? AND user_id = ?').bind(v, ident.sessionId, ident.userId).run();
-    ctx.later(send(env, { to: user.email, template: 'pin_changed', vars: { at: now } }));
-    return json({ ok: true, pinVersion: v }, 200, cors);
-  }
-
   throw new AuthError('bad_request', 'No such route.', 404);
-}
-
-export function pinError(r) {
-  return r.code === 'pin_locked'
-    ? new AuthError('pin_locked', 'Your PIN is locked after five wrong tries. Reset it with an email code.', 423, { left: 0 })
-    : new AuthError('pin_wrong', `Wrong PIN. ${r.left} ${r.left === 1 ? 'try' : 'tries'} left.`, 401, { left: r.left });
 }

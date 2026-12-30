@@ -27,6 +27,7 @@
     "@capawesome/capacitor-age-signals": "0.5.1",
     "@capgo/capacitor-speech-recognition": "8.6.0",
     "@revenuecat/purchases-capacitor": "^13.7.4",
+    "stackd-device-auth": "file:plugins/device-auth",
     "stackd-secure-storage": "file:plugins/secure-storage"
   },
   "devDependencies": {

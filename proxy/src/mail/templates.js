@@ -1,4 +1,4 @@
-/* The five account emails (PRD-accounts US-09). Plain text, English, no
+/* The three account emails (PRD-accounts US-09; the two about the PIN went with it, PRD 1.7.0 decision 154). Plain text, English, no
    link that signs anyone in, each ending with the owner's footer. */
 
 const LINE = 'You receive this because of activity on your Stack\'d account.';
@@ -15,15 +15,7 @@ export const TEMPLATES = {
   }),
   new_signin: ({ label, at }) => ({
     subject: 'New sign-in to your Stack\'d account',
-    text: `Your Stack'd account was signed in on a new device: ${label}, ${when(at)}.\n\nIf this was not you, reset your PIN in the app with an email code; that signs out every other device.`,
-  }),
-  pin_changed: ({ at }) => ({
-    subject: 'Your Stack\'d PIN was changed',
-    text: `The PIN of your Stack'd account was changed on ${when(at)}. Your other devices will ask for the new PIN.\n\nIf this was not you, reset your PIN in the app with an email code.`,
-  }),
-  pin_reset: ({ at }) => ({
-    subject: 'Your Stack\'d PIN was reset',
-    text: `The PIN of your Stack'd account was reset with an email code on ${when(at)}, and every other device was signed out.\n\nIf this was not you, someone can read your email: secure your mailbox, then reset the PIN again.`,
+    text: `Your Stack'd account was signed in on a new device: ${label}, ${when(at)}.\n\nIf this was not you, someone can read your email: secure your mailbox first. Then open Stack'd and choose Settings › Account › Sign out everywhere.`,
   }),
   deleted: ({ at }) => ({
     subject: 'Your Stack\'d account was deleted',

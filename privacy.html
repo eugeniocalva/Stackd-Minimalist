@@ -39,26 +39,37 @@
   Deleting the app deletes all of it. Our server receives nothing about
   you, except when you press Transcribe or Summarise (below).</p>
 
+  <h2>The Windows app</h2>
+  <p>It keeps the same things in the same way, on the PC and in your
+  Windows user only; if you sign in, the key that keeps you signed in is in
+  Windows Credential Manager. Exports go where you choose to save them.
+  Uninstalling keeps the app's data for a later install, unless you tick
+  "Delete the application data". The app shows its pages with Microsoft
+  Edge WebView2, a part of Windows that Microsoft provides under its own
+  privacy statement.</p>
+
   <h2>With an account</h2>
   <table>
     <tr><th>What we store</th><th>Why</th><th>For how long</th></tr>
     <tr><td>Your email address</td><td>to identify your account and send the account emails listed below</td><td>until you delete the account</td></tr>
     <tr><td>Your boards, lanes, tasks, notes and meetings, with their transcripts, speaker names, minutes and actions, your priority levels, labels and date format</td><td>to keep your devices the same (sync)</td><td>until you delete them or the account; an item deleted for good leaves a marker for 90 days so your other devices learn of it, then nothing</td></tr>
     <tr><td>Your devices: kind (for example "iPhone"), when each signed in and was last used</td><td>to show you where you are signed in and let you sign a device out</td><td>a device unused for 90 days is signed out and removed</td></tr>
-    <tr><td>Your PIN, only as a one-way, keyed hash</td><td>to lock the app and confirm it is you on a new device</td><td>until you change it or delete the account</td></tr>
     <tr><td>That you confirmed you are 18 or over, and when (never your birth year); which version of these documents you accepted, and when</td><td>to show that registration followed the rules</td><td>until you delete the account</td></tr>
     <tr><td>Sign-in codes (only as a keyed hash)</td><td>to check the code you type</td><td>10 minutes, removed within a day</td></tr>
     <tr><td>A keyed hash of your network address, and a counter</td><td>to limit how many codes and syncs can be requested, against abuse</td><td>one hour, removed within a day</td></tr>
   </table>
   <p>Recordings are never stored on our server: they stay on the device
-  that made them. The PIN locks the app; it does not encrypt your data on
-  the device or on the server. Your data is encrypted while it travels
-  between your device and our server.</p>
+  that made them. Your data is encrypted while it travels between your
+  device and our server.</p>
+  <p>The app lock, if you turn it on, asks your iPhone (Face ID, Touch ID
+  or its passcode) or Windows Hello to confirm it is you. Your face, your
+  finger and those codes stay with iOS or Windows; the app only learns yes
+  or no, and our server learns nothing. The lock covers the screen; it does
+  not encrypt your data on the device.</p>
   <p>We use this data only to provide the account and sync. The legal basis
   is the contract with you (the account you asked for). Account emails are
-  the sign-in code, "new sign-in to your account", "your PIN was changed",
-  "your PIN was reset" and "your account was deleted". We send no
-  newsletter and no marketing.</p>
+  the sign-in code, "new sign-in to your account" and "your account was
+  deleted". We send no newsletter and no marketing.</p>
 
   <h2>Shared boards</h2>
   <p>When you share a board, the people you invite see and change its cards

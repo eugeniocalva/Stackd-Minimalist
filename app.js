@@ -37,6 +37,7 @@ import * as media from './src/media.js';
 import { isRecording, recordingMeetingId } from './src/ui/recorder.js';
 import { toast, dismissToast, noticeDialog, focusKey, refocus, caretOf, putCaret, syncInert } from './src/ui/primitives.js';
 import { openPlanRequired, openAllowanceUsed } from './src/ui/paywall.js';
+import { openVoice } from './src/ui/voice.js';
 import { bindSwipeRight, bindSwipeLeft, slideTo } from './src/ui/gestures.js';
 import * as agesignal from './src/agesignal.js';
 import { approvalHTML, bindApproval } from './src/ui/approval.js';
@@ -187,7 +188,6 @@ lock.onLockChange((on) => {
   if (wasLocked && !on) sync.request('unlock');
   wasLocked = on;
 });
-sync.onPinRequired(() => lock.lock('pin_required'));
 /* shared boards (PRD-improvements US-12): a board that left this device says so once;
    a new invitation redraws the menu and the dot */
 sync.onGone((name) => toast(`You are no longer on “${name}”`, { ms: 6000 }));
@@ -232,6 +232,15 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 window.addEventListener('online', () => syncSoon('online'));
 setInterval(() => { if (document.visibilityState === 'visible') syncSoon('poll'); }, sync.POLL_MS);   // PRD-improvements AC-11.1
 ['pointerdown', 'keydown'].forEach((t) => document.addEventListener(t, () => lock.touch(), { passive: true, capture: true }));
+
+/* Ctrl+K (⌘K): "Say or type" from anywhere (PRD 1.7.0 decision 156). In a
+   browser it would go to the address bar. Not over another open sheet. */
+document.addEventListener('keydown', (e) => {
+  if (e.key.toLowerCase() !== 'k' || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.repeat) return;
+  if (!S.onboarded || lock.locked() || agesignal.waiting()) return;
+  e.preventDefault();
+  if (!document.querySelector('.overlay')) openVoice({ typing: true });
+});
 setMediaRemover((keys) => keys.forEach((k) => media.remove(k).catch(() => {})));
 sync.cleanUpDeleted();   // 1.7.0 (BUG-26): signed in, after the first pull instead (sync.js)
 /* recordings on disk that no meeting references: a crash mid-recording left
@@ -288,7 +297,7 @@ document.addEventListener('visibilitychange', () => {
   if (away < AWAY_MS || !S.onboarded || isDesktop.matches || UI.screen === HOME || halfDone()) return;
   goHome();
   /* signed in, the app has just locked (lock.js hears this first): the page
-     behind the PIN is All open tasks now, drawn when it is unlocked */
+     behind the lock is All open tasks now, drawn when it is unlocked */
   if (!lock.locked()) rerender();   // a card, a note or a meeting saves what was typed as it is left
 });
 

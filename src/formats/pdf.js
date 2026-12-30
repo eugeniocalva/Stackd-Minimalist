@@ -127,7 +127,14 @@ export function writePDF(doc, { boxes = true, title = '' } = {}) {
         if (task.meta.length) paragraph(plain(task.meta.join(' · ')), { size: 9, leading: 12, gray: 0.4, keep: more });
         if (task.lines.length) {
           y -= 3;
-          for (const runs of task.lines) paragraph(runs.length ? runs : plain(''), { size: 10, leading: 13 });
+          for (const runs of task.lines) {
+            const at = (runs.depth || 0) * 16;       // a list hangs under its mark (decision 157)
+            wrap(runs.length ? runs : plain(''), 10, WIDTH - at).forEach((line, i) => {
+              need(13); y -= 13;
+              if (!i && runs.marker) { const r = plain('')[0], bytes = bytesOf(runs.marker), w = measure(bytes, false, 10); drawLine([{ bytes, r, w }], MARGIN + at - 4 - w, 10, 0); }
+              drawLine(line, MARGIN + at, 10, 0);
+            });
+          }
         }
         if (task.subtasks.length) y -= 2;
         for (const s of task.subtasks) {

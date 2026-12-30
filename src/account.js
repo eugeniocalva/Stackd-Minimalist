@@ -25,8 +25,7 @@ function write(next, { quiet = false } = {}) {
   if (next) localStorage.setItem(ACCOUNT_KEY, JSON.stringify(next)); else localStorage.removeItem(ACCOUNT_KEY);
   if (!quiet) listeners.forEach((fn) => fn(state));
 }
-/** Merge into the stored account (lock settings, verifier, last activity).
-    quiet: bookkeeping nobody draws (last activity), so nothing re-renders. */
+/** Merge into the stored account. quiet: nothing re-renders. */
 export function patch(fields, { quiet = false } = {}) { if (state) write({ ...state, ...fields }, { quiet }); }
 
 export const signedIn = () => !!state;
@@ -38,9 +37,15 @@ export let ready = Promise.resolve();
 
 export function init() {
   state = read();
+  /* what the PIN left on this device goes (PRD 1.7.0 decision 154) */
+  if (state && ['verifier', 'pinVersion', 'lock', 'lastActiveAt', 'offlineFails', 'offlineWaitUntil'].some((k) => k in state)) {
+    const { verifier, pinVersion, lock, lastActiveAt, offlineFails, offlineWaitUntil, ...rest } = state;
+    write(rest, { quiet: true });
+    secure.remove('stackd-verifier');
+  }
+  localStorage.removeItem('stackd-lockout');
   /* 1.7.0 (BUG-20): signed out by the server (another device, Sign out everywhere,
-     a PIN reset, 90 idle days), a device keeps its data, unsynced changes
-     included; a locked one stays locked to the account (lock.js). Removing the
+     90 idle days), a device keeps its data, unsynced changes included. Removing the
      browser's data when the account was deleted (AC-10.6) needs the server to
      say so, and stays open (review) */
   onSignedOut(() => { if (state) forget(leaving || { keepData: true, reason: 'signed_out' }); });
@@ -85,82 +90,41 @@ export function deviceLabel(ua = globalThis.navigator?.userAgent || '', platform
 export const start = (email) => request('/v1/auth/start', { method: 'POST', body: { email } });
 export const verify = (email, code) => request('/v1/auth/verify', { method: 'POST', body: { email, code } });
 
-/* 1.7.0 (BUG-21): while the app is locked only the account it is locked to
-   may sign in here (lock.js says which: { userId, email }, or null) */
-let lockedTo = () => null;
-export function setLockedTo(fn) { lockedTo = fn; }
-const notTheLockedOne = (who) => Object.assign(new Error(`This device is locked to ${who.email}. Sign in with that email, or remove the data from this device.`), { code: 'not_allowed' });
-function onlyLockedTo(email) {
-  const who = lockedTo();
-  if (who && String(email ?? '').trim().toLowerCase() !== String(who.email ?? '').toLowerCase()) throw notTheLockedOne(who);
-}
-
-async function established(answer, pin) {
+async function established(answer) {
   const a = answer.account;
-  const who = lockedTo();
-  if (who && a.id !== who.userId) {          // 1.7.0 (BUG-21): the same email, another account (the first was deleted)
-    /* the browser already holds that session's cookie in place of this device's: end it */
-    if (!answer.token) await request('/v1/account/signout', { method: 'POST', body: {} }).catch(() => {});
-    throw notTheLockedOne(who);
-  }
   if (answer.token) {
     if (!await secure.set(TOKEN_KEY, answer.token)) throw Object.assign(new Error('This device cannot keep a session safely.'), { code: 'misconfigured' });
     setBearer(answer.token);
   }
   write({
     userId: a.id, email: a.email, sessionId: answer.sessionId, platform: client(),
-    pinVersion: a.pinVersion, accepted: a.accepted, needsAccept: !!a.needsAccept,
-    lock: state?.userId === a.id ? state.lock : { after: '5m', biometrics: false },
-    lastActiveAt: Date.now(), offlineFails: 0, offlineWaitUntil: 0,
+    accepted: a.accepted, needsAccept: !!a.needsAccept,
   });
-  pinProved.forEach((fn) => fn(pin));
   return a;
 }
 
-/* lock.js keeps a device verifier of the PIN for offline unlock (AC-07.3) */
-const pinProved = new Set();
-export function onPinProved(fn) { pinProved.add(fn); }
-
 const common = () => ({ label: deviceLabel(), legacyId: S.plan.subscriberId });
 
-export async function register(email, ticket, pin) {
-  onlyLockedTo(email);   // 1.7.0 (BUG-21)
+export async function register(email, ticket) {
   const a = await request('/v1/auth/register', {
     method: 'POST',
-    body: { email, ticket, pin, adult: true, termsVersion: TERMS_VERSION, privacyVersion: PRIVACY_VERSION, ...common() },
+    body: { email, ticket, adult: true, termsVersion: TERMS_VERSION, privacyVersion: PRIVACY_VERSION, ...common() },
   });
-  return established(a, pin);
+  return established(a);
 }
-export async function signIn(email, ticket, pin) {
-  onlyLockedTo(email);   // 1.7.0 (BUG-21)
-  return established(await request('/v1/auth/signin', { method: 'POST', body: { email, ticket, pin, ...common() } }), pin);
-}
-export async function resetPin(email, ticket, pin) {
-  onlyLockedTo(email);   // 1.7.0 (BUG-21)
-  return established(await request('/v1/auth/pin/reset', { method: 'POST', body: { email, ticket, pin, label: deviceLabel() } }), pin);
+export async function signIn(email, ticket) {
+  return established(await request('/v1/auth/signin', { method: 'POST', body: { email, ticket, ...common() } }));
 }
 
 /* — with a session — */
 
-export async function checkPin(pin) {
-  const r = await request('/v1/auth/pin/check', { method: 'POST', body: { pin }, timeout: 3000 });
-  patch({ pinVersion: r.pinVersion });
-  pinProved.forEach((fn) => fn(pin));
-  return r;
-}
-export async function changePin(pin, newPin) {
-  const r = await request('/v1/auth/pin/change', { method: 'POST', body: { pin, newPin } });
-  patch({ pinVersion: r.pinVersion });
-  pinProved.forEach((fn) => fn(newPin));
-  return r;
-}
 export async function accept() {
   await request('/v1/account/accept', { method: 'POST', body: { termsVersion: TERMS_VERSION, privacyVersion: PRIVACY_VERSION } });
   patch({ accepted: { terms: TERMS_VERSION, privacy: PRIVACY_VERSION }, needsAccept: false });
 }
 export async function refresh() {
   const { account: a } = await request('/v1/account');
-  patch({ email: a.email, pinVersion: a.pinVersion, accepted: a.accepted, needsAccept: !!a.needsAccept });
+  patch({ email: a.email, accepted: a.accepted, needsAccept: !!a.needsAccept });
   return a;
 }
 export const signOutDevice = (sessionId) => request('/v1/account/signout', { method: 'POST', body: { sessionId } });
@@ -179,14 +143,14 @@ export async function exportData() {
   return res.blob();
 }
 
-/** pin, or (email code) ticket when the PIN is locked or forgotten (AC-10.3). */
-export async function deleteAccount({ pin, ticket, keepData }) {
-  await request('/v1/account/delete', { method: 'POST', body: ticket ? { ticket } : { pin } });
+/** ticket: from a fresh email code (AC-10.3). */
+export async function deleteAccount({ ticket, keepData }) {
+  await request('/v1/account/delete', { method: 'POST', body: { ticket } });
   forget({ keepData, reason: 'deleted' });   // 1.7.0 (BUG-22): nothing is kept for a later Merge
 }
 
 const forgetHooks = new Set();
-/** sync.js and lock.js drop their part of the account here. */
+/** sync.js drops its part of the account here. */
 export function onForget(fn) { forgetHooks.add(fn); }
 
 /** The local half of signing out; also what 'signed_out' from the server does. */

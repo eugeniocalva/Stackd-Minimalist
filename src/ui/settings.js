@@ -39,6 +39,7 @@ import { PRIVACY_URL } from '../legal.js';
 import { dataSectionHTML, bindDataSection, settingsPageHTML, bindSettingsPage } from './data.js';
 import { accountSectionHTML, bindAccountSection } from './account.js';
 import { sharedSectionHTML, bindSharedSection } from './sharing.js';
+import { lockSectionHTML, bindLockSection } from './lockscreen.js';
 import * as account from '../account.js';
 
 const THEME_LABEL = { light: 'Light', dark: 'Dark', system: 'System' };
@@ -120,6 +121,7 @@ export function settingsHTML() {
     <div class="scroll-area">
       ${accountSectionHTML()}
       ${sharedSectionHTML()}
+      ${lockSectionHTML()}
 
       <span class="section-title list-label" id="settings-appearance">Appearance</span>
       <div class="card list-card">
@@ -270,6 +272,7 @@ export function bindSettings() {
   bindScrollShadow();
   bindAccountSection(app);
   bindSharedSection(app);
+  bindLockSection(app);
 
   app.querySelectorAll('[data-theme-opt]').forEach((b) =>
     b.addEventListener('click', () => setTheme(b.dataset.themeOpt)));

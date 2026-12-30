@@ -248,6 +248,8 @@ jobs:
             || { echo "::error::@capacitor/splash-screen is missing from the Podfile - the launch screen would not be held until the app is drawn"; exit 1; }
           grep -q "CapacitorStatusBar" ios/App/Podfile \
             || { echo "::error::@capacitor/status-bar is missing from the Podfile - the clock would stay white after the launch screen"; exit 1; }
+          grep -q "StackdDeviceAuth" ios/App/Podfile \
+            || { echo "::error::plugins/device-auth is missing from the Podfile - it is a file: dependency, run npm ci; without it the app lock could not ask Face ID"; exit 1; }
           grep -q "StackdSecureStorage" ios/App/Podfile \
             || { echo "::error::plugins/secure-storage is missing from the Podfile - it is a file: dependency, run npm ci; without it the app cannot sign in"; exit 1; }
 
@@ -294,6 +296,10 @@ jobs:
           SPEECH="The app turns what you say into a task, a note or a board. Your words are recognised on this iPhone and are not sent anywhere."
           /usr/libexec/PlistBuddy -c "Set :NSSpeechRecognitionUsageDescription $SPEECH" "$PLIST" 2>/dev/null \
             || /usr/libexec/PlistBuddy -c "Add :NSSpeechRecognitionUsageDescription string $SPEECH" "$PLIST"
+          # The app lock asks Face ID (plugins/device-auth); without this text iOS stops the app.
+          FACE="Opens Minimalist when you turn on the app lock. Your face is checked by iOS and never reaches the app."
+          /usr/libexec/PlistBuddy -c "Set :NSFaceIDUsageDescription $FACE" "$PLIST" 2>/dev/null \
+            || /usr/libexec/PlistBuddy -c "Add :NSFaceIDUsageDescription string $FACE" "$PLIST"
           /usr/libexec/PlistBuddy -c "Delete :UIBackgroundModes" "$PLIST" 2>/dev/null || true
           /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes array" "$PLIST"
           /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes:0 string audio" "$PLIST"
@@ -371,6 +377,9 @@ jobs:
           speech="$(/usr/libexec/PlistBuddy -c 'Print NSSpeechRecognitionUsageDescription' "$APP/Info.plist" 2>/dev/null || echo absent)"
           echo "NSSpeechRecognitionUsageDescription: $speech"
           [ "$speech" != "absent" ] || { echo "::error::NSSpeechRecognitionUsageDescription is missing - iOS would crash on the first voice add"; exit 1; }
+          face="$(/usr/libexec/PlistBuddy -c 'Print NSFaceIDUsageDescription' "$APP/Info.plist" 2>/dev/null || echo absent)"
+          echo "NSFaceIDUsageDescription: $face"
+          [ "$face" != "absent" ] || { echo "::error::NSFaceIDUsageDescription is missing - iOS would stop the app at the first Face ID prompt"; exit 1; }
           shown="$(/usr/libexec/PlistBuddy -c 'Print CFBundleDisplayName' "$APP/Info.plist" 2>/dev/null || echo absent)"
           echo "CFBundleDisplayName: $shown"
           [ "$shown" = "Minimalist" ] || { echo "::error::the name under the icon is '$shown', not Minimalist"; exit 1; }

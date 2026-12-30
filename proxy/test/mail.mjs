@@ -57,7 +57,7 @@ for (const r of ['', 'someone@gmail.com']) {
 
 /* a refusal is an error that names the status and nothing else */
 for (const status of [400, 401, 429, 500]) {
-  const err = await send(base, { to: 'ana@example.com', template: 'pin_reset', vars: { at: Date.UTC(2026, 10, 27) } },
+  const err = await send(base, { to: 'ana@example.com', template: 'deleted', vars: { at: Date.UTC(2026, 10, 27) } },
     async () => new Response('{"code":"unauthorized","message":"Key not found for ana@example.com"}', { status })).catch((e) => e);
   assert.ok(err instanceof Error);
   assert.equal(err.message, `mail provider answered ${status}`, 'no address, no code, no provider text in what is logged');

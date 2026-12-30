@@ -7,7 +7,8 @@
    caret alone while typing. */
 
 import { NOTE_COLORS, noteIsEmpty } from '../store.js';
-import { sanitize, fromPlain, firstLine, FORMATS, SHORTCUTS, exec, stateAt } from '../richtext.js';
+import { sanitize, fromPlain, firstLine, SHORTCUTS, exec, stateAt } from '../richtext.js';
+import { formatButtonsHTML, bindLists } from './formatbar.js';
 import { esc, uid } from '../util.js';
 import { icon } from './icons.js';
 import { openMenu, confirmDialog } from './primitives.js';
@@ -54,8 +55,7 @@ function checklistHTML(items) {
 function formatRowHTML() {
   return `
     <div class="ne-format" role="toolbar" aria-label="Text formatting">
-      ${FORMATS.map(([cmd, label, glyph]) =>
-        `<button type="button" class="ne-tool ne-fmt" data-fmt="${cmd}" aria-pressed="false" aria-label="${label}" title="${label}"><span class="fmt-glyph fmt-${cmd}">${glyph}</span></button>`).join('')}
+      ${formatButtonsHTML()}
     </div>`;
 }
 
@@ -169,6 +169,7 @@ export function bindEditor(host, opts) {
       set({ body: sanitize(body.innerHTML) });
       updateAdd();
     });
+    bindLists(body);                                  // its edits fire input, which saves
     /* inline styles: shortcuts on the body, buttons on the Format row (AC-02.4).
        1.7.0 (BUG-71): a press while the body is not focused styles the text
        it had selected when it lost focus, not the end of the note; a format

@@ -17,20 +17,20 @@
         return null;
       }
     };
-    const open4 = (url) => invoke("plugin:opener|open_url", { url }).catch(() => {
+    const open5 = (url) => invoke("plugin:opener|open_url", { url }).catch(() => {
     });
     document.addEventListener("click", (e) => {
       const a = e.target?.closest?.("a[href]");
       const url = a && outside(a.getAttribute("href"));
       if (!url) return;
       e.preventDefault();
-      open4(url);
+      open5(url);
     }, true);
     const own3 = window.open.bind(window);
     window.open = (href, ...rest) => {
       const url = outside(String(href ?? ""));
       if (url) {
-        open4(url);
+        open5(url);
         return null;
       }
       return own3(href, ...rest);
@@ -329,7 +329,7 @@
   }
 
   // src/richtext.js
-  var ALLOWED_TAGS = ["br", "b", "i", "u", "s"];
+  var ALLOWED_TAGS = ["br", "b", "i", "u", "s", "ul", "ol", "li"];
   var INLINE_MAP = { b: "b", strong: "b", i: "i", em: "i", u: "u", s: "s", strike: "s", del: "s" };
   var BLOCK = /* @__PURE__ */ new Set(["p", "div", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "pre", "section", "article"]);
   var CELL = /* @__PURE__ */ new Set(["td", "th"]);
@@ -341,8 +341,9 @@
   var escText = (s) => s.replace(/[<>"']/g, (c) => ESC[c]).replace(/&(?!#?\w+;)/g, "&amp;").replace(/&(#x[0-9a-f]+|#\d+);/gi, (all, e) => isChar(numRef(e)) ? all : "&#xFFFD;");
   function sanitize(html) {
     const src = String(html ?? "").replace(DROP_CONTENT, "");
+    if (HAS_LIST.test(src)) return linesToHtml(parseLines(src));
     const out = [];
-    const open4 = [];
+    const open5 = [];
     let last2 = 0, atStart = true, boundary = false, cell = false;
     const flushBoundary = () => {
       if (boundary && !atStart) out.push("<br>");
@@ -360,9 +361,9 @@
       out.push(escText(text2));
     };
     const closeTo = (name) => {
-      const i = open4.lastIndexOf(name);
+      const i = open5.lastIndexOf(name);
       if (i === -1) return;
-      while (open4.length > i) out.push(`</${open4.pop()}>`);
+      while (open5.length > i) out.push(`</${open5.pop()}>`);
     };
     for (const m of src.matchAll(TOKEN)) {
       pushText(src.slice(last2, m.index));
@@ -387,15 +388,120 @@
       const mapped = INLINE_MAP[raw];
       if (!mapped || !ALLOWED_TAGS.includes(mapped)) continue;
       if (closing) closeTo(mapped);
-      else if (!open4.includes(mapped)) {
+      else if (!open5.includes(mapped)) {
         flushBoundary();
         out.push(`<${mapped}>`);
-        open4.push(mapped);
+        open5.push(mapped);
       }
     }
     pushText(src.slice(last2));
-    while (open4.length) out.push(`</${open4.pop()}>`);
+    while (open5.length) out.push(`</${open5.pop()}>`);
     return out.join("").replace(/^(?:\s|<br>)+/, "").replace(/(?:<br>|\s)+((?:<\/[bius]>)*)$/, "$1").replace(/(?:<br>){3,}/g, "<br><br>").replace(/<([bius])><\/\1>/g, "");
+  }
+  var HAS_LIST = /<[uo]l[\s>]/i;
+  var MAX_DEPTH = 5;
+  function parseLines(src) {
+    const lines2 = [], lists = [], open5 = [];
+    let cur = null, item = false, cell = false, last2 = 0;
+    const finish6 = () => {
+      if (!cur) return;
+      cur.html = (cur.html + [...open5].reverse().map((t2) => `</${t2}>`).join("")).replace(/\s+((?:<\/[bius]>)*)$/, "$1").replace(/<([bius])><\/\1>/g, "");
+      if (cur.html) lines2.push(cur);
+      cur = null;
+      cell = false;
+    };
+    const text2 = (t2) => {
+      if (!t2) return;
+      t2 = t2.replace(/[\r\n]+/g, " ");
+      if (!cur) {
+        if (!t2.trim()) return;
+        t2 = t2.replace(/^\s+/, "");
+        cur = { path: [...lists], item: item && lists.length > 0, html: open5.map((x) => `<${x}>`).join("") };
+        item = false;
+      } else if (cell && t2.trim() && !/\s$/.test(cur.html)) cur.html += " ";
+      if (t2.trim()) cell = false;
+      cur.html += escText(t2);
+    };
+    for (const m of src.matchAll(TOKEN)) {
+      text2(src.slice(last2, m.index));
+      last2 = m.index + m[0].length;
+      const raw = m[1] ? m[1].toLowerCase() : null;
+      if (!raw) continue;
+      const closing = m[0][1] === "/";
+      if (raw === "ul" || raw === "ol") {
+        finish6();
+        item = false;
+        if (!closing) lists.push(raw);
+        else if (lists.includes(raw)) lists.length = lists.lastIndexOf(raw);
+      } else if (raw === "li") {
+        finish6();
+        item = !closing;
+      } else if (raw === "br") {
+        if (cur) finish6();
+        else if (!lists.length) lines2.push({ path: [], item: false, html: "" });
+      } else if (BLOCK.has(raw)) finish6();
+      else if (CELL.has(raw)) cell = true;
+      else if (INLINE_MAP[raw]) {
+        const tag = INLINE_MAP[raw];
+        if (!closing) {
+          if (!open5.includes(tag)) {
+            open5.push(tag);
+            if (cur) cur.html += `<${tag}>`;
+          }
+        } else if (open5.includes(tag)) for (let t2; t2 !== tag; ) {
+          t2 = open5.pop();
+          if (cur) cur.html += `</${t2}>`;
+        }
+      }
+    }
+    text2(src.slice(last2));
+    finish6();
+    return lines2;
+  }
+  function linesToHtml(input) {
+    const blank = (l) => !l.html && !l.path.length;
+    const lines2 = input.filter((l, i) => l.html || blank(l) && !(i && blank(input[i - 1])));
+    while (lines2.length && blank(lines2[0])) lines2.shift();
+    while (lines2.length && blank(lines2.at(-1))) lines2.pop();
+    const out = [], stack = [];
+    const closeTo = (n) => {
+      while (stack.length > n) out.push(`</li></${stack.pop()}>`);
+    };
+    let prev = null;
+    for (const l of lines2) {
+      let path = l.path.slice(0, MAX_DEPTH);
+      let k = 0;
+      while (k < path.length && k < stack.length && path[k] === stack[k]) k++;
+      if (path.length > k + 1) path = [...path.slice(0, k), path.at(-1)];
+      const d = path.length;
+      if (!d) {
+        closeTo(0);
+        out.push(prev && !prev.path.length ? "<br>" : "", l.html);
+      } else if (k === d) {
+        const nested = stack.length > d;
+        closeTo(d);
+        out.push(l.item ? "</li><li>" : nested ? "" : "<br>", l.html);
+      } else {
+        closeTo(k);
+        if (!k && prev && blank(prev)) out.push("<br>");
+        out.push(`<${path[k]}><li>`, l.html);
+        stack.push(path[k]);
+      }
+      prev = l;
+    }
+    closeTo(0);
+    return out.join("");
+  }
+  function bodyLines(html) {
+    const count2 = [];
+    return parseLines(sanitize(html)).map((l) => {
+      const depth = l.path.length;
+      count2.length = Math.min(count2.length, depth);
+      if (!depth) return { ...l, depth, marker: "" };
+      if (count2.length < depth || count2[depth - 1].type !== l.path[depth - 1]) count2[depth - 1] = { type: l.path[depth - 1], n: 0 };
+      if (l.item) count2[depth - 1].n += 1;
+      return { ...l, depth, marker: !l.item ? "" : l.path[depth - 1] === "ol" ? `${count2[depth - 1].n}.` : "•" };
+    });
   }
   var fromPlain = (text2) => sanitize(escText(String(text2 ?? "")).replace(/\r?\n/g, "<br>"));
   var ENTITY = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
@@ -442,6 +548,7 @@
     ["underline", "Underline", "U"],
     ["strikeThrough", "Strikethrough", "S"]
   ];
+  var LISTS = [["insertUnorderedList", "Bulleted list", "listBullet"], ["insertOrderedList", "Numbered list", "listNumber"]];
   var SHORTCUTS = { b: "bold", i: "italic", u: "underline", "shift+x": "strikeThrough" };
   function exec(cmd) {
     try {
@@ -458,7 +565,14 @@
         return false;
       }
     };
-    return { bold: q("bold"), italic: q("italic"), underline: q("underline"), strikeThrough: q("strikeThrough") };
+    return {
+      bold: q("bold"),
+      italic: q("italic"),
+      underline: q("underline"),
+      strikeThrough: q("strikeThrough"),
+      insertUnorderedList: q("insertUnorderedList"),
+      insertOrderedList: q("insertOrderedList")
+    };
   }
 
   // src/store.js
@@ -848,9 +962,9 @@
   var taskById = (id) => S.tasks.find((t2) => t2.id === id);
   var isLive = (l) => !!l && (l.status ?? "active") === "active";
   var activeLists = () => S.lists.filter(isLive);
-  var folderBoards = (status3) => {
-    const key = status3 === "archived" ? "archivedAt" : "deletedAt";
-    return S.lists.filter((l) => l.status === status3).sort((a, b) => b[key] - a[key]);
+  var folderBoards = (status4) => {
+    const key = status4 === "archived" ? "archivedAt" : "deletedAt";
+    return S.lists.filter((l) => l.status === status4).sort((a, b) => b[key] - a[key]);
   };
   var boardCardCount = (listId) => S.tasks.filter((t2) => t2.listId === listId && t2.status === "active").length;
   var active = () => {
@@ -871,9 +985,9 @@
   }
   var boardDueTone = (listId) => dueTone(tasksOf(listId));
   var isGone = (x) => x.status === "deleted" || x.listId !== void 0 && listById(x.listId)?.status === "deleted";
-  function folderTasks(status3) {
-    const key = status3 === "archived" ? "archivedAt" : "deletedAt";
-    return S.tasks.filter((t2) => t2.status === status3).sort((a, b) => b[key] - a[key]);
+  function folderTasks(status4) {
+    const key = status4 === "archived" ? "archivedAt" : "deletedAt";
+    return S.tasks.filter((t2) => t2.status === status4).sort((a, b) => b[key] - a[key]);
   }
   var tagged = () => [...S.tasks, ...S.notes].filter((x) => !isGone(x));
   var allTags = () => normalizeTags([...S.labels, ...tagged().flatMap((x) => x.tags)]);
@@ -898,9 +1012,9 @@
   function noteTitle(n) {
     return n.title.trim() || toText(n.body).split("\n").find((l) => l.trim())?.trim() || (n.checklist || []).map((c) => c.text.trim()).find(Boolean) || "Untitled";
   }
-  function folderNotes(status3) {
-    const key = status3 === "archived" ? "archivedAt" : "deletedAt";
-    return S.notes.filter((n) => n.status === status3).sort((a, b) => b[key] - a[key]);
+  function folderNotes(status4) {
+    const key = status4 === "archived" ? "archivedAt" : "deletedAt";
+    return S.notes.filter((n) => n.status === status4).sort((a, b) => b[key] - a[key]);
   }
   var meetingById = (id) => S.meetings.find((m) => m.id === id);
   var activeMeetings = () => S.meetings.filter((m) => m.status === "active");
@@ -913,9 +1027,9 @@
     }
     return ms;
   }
-  function folderMeetings(status3) {
-    const key = status3 === "archived" ? "archivedAt" : "deletedAt";
-    return S.meetings.filter((m) => m.status === status3).sort((a, b) => b[key] - a[key]);
+  function folderMeetings(status4) {
+    const key = status4 === "archived" ? "archivedAt" : "deletedAt";
+    return S.meetings.filter((m) => m.status === status4).sort((a, b) => b[key] - a[key]);
   }
   var actionCounts = (m) => ({
     proposed: m.actions.filter((a) => a.status === "proposed").length,
@@ -923,7 +1037,7 @@
   });
   var minutesStale = (m) => !!(m.minutes && m.transcript && m.transcript.updatedAt > m.minutes.transcriptUpdatedAt);
   var meetingIsEmpty = (m) => !m.recording && !m.transcript && !m.title.trim() && !m.jobs?.transcribe && !m.jobs?.summarise;
-  var folderCount = (status3) => folderTasks(status3).length + folderNotes(status3).length + folderMeetings(status3).length + folderBoards(status3).length;
+  var folderCount = (status4) => folderTasks(status4).length + folderNotes(status4).length + folderMeetings(status4).length + folderBoards(status4).length;
   var tagUseCounts = (name) => ({
     tasks: S.tasks.filter((t2) => !isGone(t2) && own(t2) && t2.tags.some((x) => sameTag(x, name))).length,
     // 1.7.0 (BUG-35)
@@ -1475,11 +1589,11 @@
     commit();
     return prev;
   }
-  function restoreAction(id, actionId, status3 = "proposed") {
+  function restoreAction(id, actionId, status4 = "proposed") {
     const m = meetingById(id);
     const a = actionOf(m, actionId);
     if (!a || a.status !== "dismissed") return;
-    a.status = status3 === "added" && a.taskId ? "added" : "proposed";
+    a.status = status4 === "added" && a.taskId ? "added" : "proposed";
     touchMeeting(m);
     commit();
   }
@@ -1724,6 +1838,14 @@
     touch(t2);
     commit();
   }
+  function setSubtaskTitle(id, subId, title) {
+    const t2 = taskById(id), s = t2?.status === "active" ? t2.subtasks.find((x) => x.id === subId) : null;
+    const next2 = String(title ?? "").replace(/\s+/g, " ").trim();
+    if (!s || !next2 || next2 === s.title) return;
+    s.title = next2;
+    touch(t2);
+    persistQuiet();
+  }
   var DESCRIPTION_MAX = 2e4;
   var hasDescription = (t2) => !!t2.description && !isEmpty(t2.description);
   function setDescription(id, html, { quiet = false } = {}) {
@@ -1947,14 +2069,14 @@
     commit();
   }
   var canRemoveList = (id) => activeLists().some((l) => l.id !== id);
-  function binList(id, status3) {
+  function binList(id, status4) {
     const l = listById(id);
-    if (!l || l.status === status3 || isLive(l) && !canRemoveList(id)) return null;
+    if (!l || l.status === status4 || isLive(l) && !canRemoveList(id)) return null;
     const prev = { status: l.status ?? "active", archivedAt: l.archivedAt ?? null };
     const now2 = Date.now();
-    l.status = status3;
-    l.archivedAt = status3 === "archived" ? now2 : null;
-    l.deletedAt = status3 === "deleted" ? now2 : null;
+    l.status = status4;
+    l.archivedAt = status4 === "archived" ? now2 : null;
+    l.deletedAt = status4 === "deleted" ? now2 : null;
     if (S.currentList === id) S.currentList = activeLists()[0].id;
     if (UI.screen === "detail" && taskById(UI.detailId)?.listId === id) {
       UI.detailId = null;
@@ -2293,7 +2415,7 @@
       settings: { dateFormat: S.dateFormat, priorities: S.priorities, labels: S.labels, imports: S.importLayouts }
     }));
   }
-  function replaceRecords({ lists, tasks, notes, meetings, settings: settings2 }) {
+  function replaceRecords({ lists, tasks, notes, meetings, settings }) {
     const before = {
       lists: S.lists,
       tasks: S.tasks,
@@ -2323,10 +2445,10 @@
         lastError: local?.lastError ?? null
       };
     });
-    if (isDateFormat(settings2.dateFormat)) S.dateFormat = settings2.dateFormat;
-    S.priorities = settings2.priorities;
-    S.labels = settings2.labels;
-    if (Array.isArray(settings2.imports)) S.importLayouts = settings2.imports;
+    if (isDateFormat(settings.dateFormat)) S.dateFormat = settings.dateFormat;
+    S.priorities = settings.priorities;
+    S.labels = settings.labels;
+    if (Array.isArray(settings.imports)) S.importLayouts = settings.imports;
     withSettings(S);
     if (!isLive(listById(S.currentList))) S.currentList = activeLists()[0].id;
     doneOrigin.clear();
@@ -2553,11 +2675,11 @@
     document.querySelectorAll('meta[name="theme-color"]').forEach((m) => {
       if (m.content !== bar2) m.content = bar2;
     });
-    const setting = S.theme === "light" || S.theme === "dark" ? S.theme : "system";
-    if (toldNative === `${setting}/${theme}`) return;
-    toldNative = `${setting}/${theme}`;
-    document.documentElement.dataset.themeSetting = setting;
-    globalThis.webkit?.messageHandlers?.stackdTheme?.postMessage(setting);
+    const setting2 = S.theme === "light" || S.theme === "dark" ? S.theme : "system";
+    if (toldNative === `${setting2}/${theme}`) return;
+    toldNative = `${setting2}/${theme}`;
+    document.documentElement.dataset.themeSetting = setting2;
+    globalThis.webkit?.messageHandlers?.stackdTheme?.postMessage(setting2);
     globalThis.Capacitor?.Plugins?.Keyboard?.setStyle?.({ style: theme === "dark" ? "DARK" : "LIGHT" })?.catch?.(() => {
     });
   }
@@ -2648,6 +2770,8 @@
     palette: '<circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>',
     checklist: '<path d="M21 10.656V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12.344"/><path d="m9 11 3 3L22 4"/>',
     check: '<path d="M20 6 9 17l-5-5"/>',
+    listBullet: '<path d="M9 6h12"/><path d="M9 12h12"/><path d="M9 18h12"/><path d="M4 6h.01"/><path d="M4 12h.01"/><path d="M4 18h.01"/>',
+    listNumber: '<path d="M10 6h11"/><path d="M10 12h11"/><path d="M10 18h11"/><path d="M4 4.5 5 4v5"/><path d="M4 9h2"/><path d="M6.2 19.5H4l1.7-2c.6-.7.4-2-.7-2-.6 0-1 .3-1 .8"/>',
     search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
     /* Meetings (1.5.0) */
     meeting: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
@@ -3346,17 +3470,6 @@
     bind(pop, close);
     choices()[0]?.focus({ preventScroll: true });
   }
-  function downloadFile(blob2, name) {
-    const url = URL.createObjectURL(blob2);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = name;
-    a.hidden = true;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1e4);
-  }
 
   // src/legal.js
   var APP_ORIGIN = "https://app.stackdplatform.com";
@@ -3861,101 +3974,6 @@
     });
   }
 
-  // src/ui/pinpad.js
-  var PIN_LENGTH = 4;
-  function pinpadHTML({ label = "Enter your PIN", error = "", disabled = false } = {}) {
-    const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "del"];
-    return `
-  <div class="pinpad ${disabled ? "is-disabled" : ""}" data-pinpad>
-    <p class="pin-label" data-pin-label>${esc(label)}</p>
-    <div class="pin-dots" role="status" aria-live="polite" data-pin-dots>
-      <span class="sr-only" data-pin-count>0 of ${PIN_LENGTH} digits entered</span>
-      ${Array.from({ length: PIN_LENGTH }, () => '<span class="pin-dot"></span>').join("")}
-    </div>
-    <p class="pin-error" role="alert" data-pin-error>${esc(error)}</p>
-    <div class="pin-keys">
-      ${keys.map((k) => k === "" ? "<span></span>" : k === "del" ? `<button type="button" class="pin-key pin-del" data-key="del" aria-label="Delete last digit" ${disabled ? "disabled" : ""}>${icon("chevronLeft", 22)}</button>` : `<button type="button" class="pin-key" data-key="${k}" aria-label="${k}" ${disabled ? "disabled" : ""}>${k}</button>`).join("")}
-    </div>
-  </div>`;
-  }
-  function bindPinpad(root, { onComplete, onChange: onChange3 = null } = {}) {
-    const pad8 = root.querySelector("[data-pinpad]");
-    const dots = pad8.querySelectorAll(".pin-dot");
-    const count2 = pad8.querySelector("[data-pin-count]");
-    let pin = "";
-    let busy = false;
-    const show4 = () => {
-      dots.forEach((d, i) => d.classList.toggle("on", i < pin.length));
-      count2.textContent = `${pin.length} of ${PIN_LENGTH} digits entered`;
-      onChange3?.(pin.length);
-    };
-    const press = (k) => {
-      if (busy || pad8.classList.contains("is-disabled")) return;
-      if (k === "del") pin = pin.slice(0, -1);
-      else if (/^\d$/.test(k) && pin.length < PIN_LENGTH) pin += k;
-      show4();
-      if (pin.length === PIN_LENGTH) {
-        const done3 = pin;
-        busy = true;
-        Promise.resolve(onComplete(done3)).finally(() => {
-          busy = false;
-        });
-      }
-    };
-    pad8.addEventListener("click", (e) => {
-      const b = e.target.closest("[data-key]");
-      if (b) press(b.dataset.key);
-    });
-    const onKey = (e) => {
-      if (!pad8.isConnected) {
-        document.removeEventListener("keydown", onKey);
-        return;
-      }
-      if (e.target.closest?.("input, textarea, select")) return;
-      const layers = document.querySelectorAll(".overlay");
-      if (layers.length && !layers[layers.length - 1].contains(pad8)) return;
-      if (/^\d$/.test(e.key)) {
-        e.preventDefault();
-        press(e.key);
-      } else if (e.key === "Backspace") {
-        e.preventDefault();
-        press("del");
-      }
-    };
-    document.addEventListener("keydown", onKey);
-    return {
-      clear() {
-        pin = "";
-        show4();
-      },
-      error(msg) {
-        pad8.querySelector("[data-pin-error]").textContent = msg || "";
-        if (msg) {
-          pad8.classList.remove("shake");
-          void pad8.offsetWidth;
-          pad8.classList.add("shake");
-        }
-        pin = "";
-        show4();
-      },
-      label(text2) {
-        pad8.querySelector("[data-pin-label]").textContent = text2;
-      },
-      disable(on) {
-        pad8.classList.toggle("is-disabled", on);
-        pad8.querySelectorAll(".pin-key").forEach((b) => {
-          b.disabled = on;
-        });
-      },
-      focus() {
-        pad8.querySelector(".pin-key")?.focus();
-      },
-      destroy() {
-        document.removeEventListener("keydown", onKey);
-      }
-    };
-  }
-
   // src/net.js
   var TIMEOUT_MS = 2e4;
   var client = () => {
@@ -4095,6 +4113,12 @@
   var ready = Promise.resolve();
   function init() {
     state = read2();
+    if (state && ["verifier", "pinVersion", "lock", "lastActiveAt", "offlineFails", "offlineWaitUntil"].some((k) => k in state)) {
+      const { verifier, pinVersion, lock: lock2, lastActiveAt, offlineFails, offlineWaitUntil, ...rest } = state;
+      write2(rest, { quiet: true });
+      remove("stackd-verifier");
+    }
+    localStorage.removeItem("stackd-lockout");
     onSignedOut(() => {
       if (state) forget(leaving || { keepData: true, reason: "signed_out" });
     });
@@ -4128,23 +4152,8 @@
   }
   var start = (email) => request("/v1/auth/start", { method: "POST", body: { email } });
   var verify = (email, code) => request("/v1/auth/verify", { method: "POST", body: { email, code } });
-  var lockedTo = () => null;
-  function setLockedTo(fn) {
-    lockedTo = fn;
-  }
-  var notTheLockedOne = (who) => Object.assign(new Error(`This device is locked to ${who.email}. Sign in with that email, or remove the data from this device.`), { code: "not_allowed" });
-  function onlyLockedTo(email) {
-    const who = lockedTo();
-    if (who && String(email ?? "").trim().toLowerCase() !== String(who.email ?? "").toLowerCase()) throw notTheLockedOne(who);
-  }
-  async function established(answer3, pin) {
+  async function established(answer3) {
     const a = answer3.account;
-    const who = lockedTo();
-    if (who && a.id !== who.userId) {
-      if (!answer3.token) await request("/v1/account/signout", { method: "POST", body: {} }).catch(() => {
-      });
-      throw notTheLockedOne(who);
-    }
     if (answer3.token) {
       if (!await set(TOKEN_KEY, answer3.token)) throw Object.assign(new Error("This device cannot keep a session safely."), { code: "misconfigured" });
       setBearer(answer3.token);
@@ -4154,49 +4163,21 @@
       email: a.email,
       sessionId: answer3.sessionId,
       platform: client(),
-      pinVersion: a.pinVersion,
       accepted: a.accepted,
-      needsAccept: !!a.needsAccept,
-      lock: state?.userId === a.id ? state.lock : { after: "5m", biometrics: false },
-      lastActiveAt: Date.now(),
-      offlineFails: 0,
-      offlineWaitUntil: 0
+      needsAccept: !!a.needsAccept
     });
-    pinProved.forEach((fn) => fn(pin));
     return a;
   }
-  var pinProved = /* @__PURE__ */ new Set();
-  function onPinProved(fn) {
-    pinProved.add(fn);
-  }
   var common = () => ({ label: deviceLabel(), legacyId: S.plan.subscriberId });
-  async function register(email, ticket, pin) {
-    onlyLockedTo(email);
+  async function register(email, ticket) {
     const a = await request("/v1/auth/register", {
       method: "POST",
-      body: { email, ticket, pin, adult: true, termsVersion: TERMS_VERSION, privacyVersion: PRIVACY_VERSION, ...common() }
+      body: { email, ticket, adult: true, termsVersion: TERMS_VERSION, privacyVersion: PRIVACY_VERSION, ...common() }
     });
-    return established(a, pin);
+    return established(a);
   }
-  async function signIn(email, ticket, pin) {
-    onlyLockedTo(email);
-    return established(await request("/v1/auth/signin", { method: "POST", body: { email, ticket, pin, ...common() } }), pin);
-  }
-  async function resetPin(email, ticket, pin) {
-    onlyLockedTo(email);
-    return established(await request("/v1/auth/pin/reset", { method: "POST", body: { email, ticket, pin, label: deviceLabel() } }), pin);
-  }
-  async function checkPin(pin) {
-    const r = await request("/v1/auth/pin/check", { method: "POST", body: { pin }, timeout: 3e3 });
-    patch({ pinVersion: r.pinVersion });
-    pinProved.forEach((fn) => fn(pin));
-    return r;
-  }
-  async function changePin(pin, newPin) {
-    const r = await request("/v1/auth/pin/change", { method: "POST", body: { pin, newPin } });
-    patch({ pinVersion: r.pinVersion });
-    pinProved.forEach((fn) => fn(newPin));
-    return r;
+  async function signIn(email, ticket) {
+    return established(await request("/v1/auth/signin", { method: "POST", body: { email, ticket, ...common() } }));
   }
   async function accept() {
     await request("/v1/account/accept", { method: "POST", body: { termsVersion: TERMS_VERSION, privacyVersion: PRIVACY_VERSION } });
@@ -4204,7 +4185,7 @@
   }
   async function refresh() {
     const { account: a } = await request("/v1/account");
-    patch({ email: a.email, pinVersion: a.pinVersion, accepted: a.accepted, needsAccept: !!a.needsAccept });
+    patch({ email: a.email, accepted: a.accepted, needsAccept: !!a.needsAccept });
     return a;
   }
   var signOutDevice = (sessionId) => request("/v1/account/signout", { method: "POST", body: { sessionId } });
@@ -4225,21 +4206,21 @@
     const res = await request("/v1/account/export", { raw: true, timeout: 6e4 });
     return res.blob();
   }
-  async function deleteAccount({ pin, ticket, keepData }) {
-    await request("/v1/account/delete", { method: "POST", body: ticket ? { ticket } : { pin } });
+  async function deleteAccount({ ticket, keepData }) {
+    await request("/v1/account/delete", { method: "POST", body: { ticket } });
     forget({ keepData, reason: "deleted" });
   }
   var forgetHooks = /* @__PURE__ */ new Set();
   function onForget(fn) {
     forgetHooks.add(fn);
   }
-  function forget({ keepData = true, reason: reason2 = "user" } = {}) {
+  function forget({ keepData = true, reason = "user" } = {}) {
     if (!state) return;
     const was = state;
     setBearer(null);
     remove(TOKEN_KEY);
     write2(null);
-    forgetHooks.forEach((fn) => fn({ keepData, reason: reason2, was }));
+    forgetHooks.forEach((fn) => fn({ keepData, reason, was }));
   }
 
   // src/agesignal.js
@@ -4454,7 +4435,7 @@
     }
     return out;
   }
-  function scan(xml2, { open: open4, close, text: text2 }) {
+  function scan(xml2, { open: open5, close, text: text2 }) {
     const n = xml2.length;
     let i = 0;
     while (i < n) {
@@ -4512,11 +4493,11 @@
       while (sp < tag.length && !space(tag[sp])) sp++;
       const name = tag.slice(0, sp);
       if (!name) throw new Error("a tag with no name");
-      if (open4) open4(name, tag.slice(sp), self);
+      if (open5) open5(name, tag.slice(sp), self);
       if (self && close) close(name);
     }
   }
-  var MAX_DEPTH = 60;
+  var MAX_DEPTH2 = 60;
   var MAX_NODES = 15e5;
   var NO_KIDS = Object.freeze([]);
   var NO_ATTRS = Object.freeze(/* @__PURE__ */ Object.create(null));
@@ -4526,7 +4507,7 @@
     let nodes = 0;
     scan(String(xml2 ?? ""), {
       open: (name, inside) => {
-        if (stack.length > MAX_DEPTH) throw new Error("too deep");
+        if (stack.length > MAX_DEPTH2) throw new Error("too deep");
         if (++nodes > MAX_NODES) throw new Error("too large");
         const node = { name, attrs: inside.trim() ? attrs(inside) : NO_ATTRS, kids: NO_KIDS, text: "" };
         const parent = stack.at(-1);
@@ -5154,9 +5135,9 @@
       }
       return fromDocument(toValue(root));
     }
-    const read5 = parseCSV(body, { keep: MAX_ROWS2 + 2 });
-    if (read5.dropped) throw tooMany(read5.length - 1 + read5.dropped);
-    const rows = read5.map((r) => r.map((c) => /^''*[=+\-@\t\r]/.test(c) ? c.slice(1) : c));
+    const read6 = parseCSV(body, { keep: MAX_ROWS2 + 2 });
+    if (read6.dropped) throw tooMany(read6.length - 1 + read6.dropped);
+    const rows = read6.map((r) => r.map((c) => /^''*[=+\-@\t\r]/.test(c) ? c.slice(1) : c));
     return { kind: "table", table: tableFromRows(rows) };
   }
   function fromDocument(doc2) {
@@ -5216,8 +5197,8 @@
     }
     return readFile(name, decodeText(buffer));
   }
-  function tableOfPart(read5, part) {
-    if (!part.rows) return tableFromPart(read5.doc, read5.parts, part.path);
+  function tableOfPart(read6, part) {
+    if (!part.rows) return tableFromPart(read6.doc, read6.parts, part.path);
     if (part.count > MAX_ROWS2) throw tooMany(part.count, "This sheet");
     return tableFromRows(part.rows);
   }
@@ -5401,7 +5382,23 @@
     s = s.replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>").replace(/__([^_\n]+)__/g, "<b>$1</b>");
     s = s.replace(/~~([^~\n]+)~~/g, "<s>$1</s>");
     s = s.replace(/\*(?=[^\s*])([^*\n]*?[^\s*])\*/g, "<i>$1</i>").replace(/(^|[\s(])_([^_\s][^_\n]*?)_(?=[\s).,;:!?]|$)/gm, "$1<i>$2</i>");
-    return sanitize(s.replace(/[\uE05C\uE02A\uE05F\uE07E]/g, (c) => KEPT[c]).replace(/\n/g, "<br>"));
+    s = s.replace(/[\uE05C\uE02A\uE05F\uE07E]/g, (c) => KEPT[c]);
+    const MARK = /^([ \t]*)([-*+•]|\d{1,3}[.)])[ \t]+(\S.*)$/;
+    if (!s.split("\n").some((l) => MARK.test(l))) return sanitize(s.replace(/\n/g, "<br>"));
+    const levels = [];
+    return sanitize(linesToHtml(s.split("\n").map((l) => {
+      const width = l.match(/^[ \t]*/)[0].replace(/\t/g, "    ").length, m = MARK.exec(l);
+      if (m) {
+        while (levels.length && levels.at(-1).width > width) levels.pop();
+        const type = /\d/.test(m[2]) ? "ol" : "ul";
+        if (levels.length && levels.at(-1).width === width) levels.at(-1).type = type;
+        else levels.push({ width, type });
+        return { path: levels.map((x) => x.type), item: true, html: m[3].trim() };
+      }
+      if (l.trim() && width && levels.length) return { path: levels.map((x) => x.type), item: false, html: l.trim() };
+      levels.length = 0;
+      return { path: [], item: false, html: l.trim() };
+    })));
   }
   var tally = (values) => {
     const m = /* @__PURE__ */ new Map();
@@ -5621,11 +5618,11 @@ ${title.toLowerCase()}`);
     return items;
   }
   function lifecycle(r, now2) {
-    const status3 = pick(r.status, STATUSES, "active");
+    const status4 = pick(r.status, STATUSES, "active");
     return {
-      status: status3,
-      archivedAt: status3 === "archived" ? time(r.archivedAt) ?? now2 : null,
-      deletedAt: status3 === "deleted" ? time(r.deletedAt) ?? now2 : null
+      status: status4,
+      archivedAt: status4 === "archived" ? time(r.archivedAt) ?? now2 : null,
+      deletedAt: status4 === "deleted" ? time(r.deletedAt) ?? now2 : null
       // never null: purgeDeleted() would drop it at once
     };
   }
@@ -5803,14 +5800,14 @@ ${title.toLowerCase()}`);
   }
   function cleanRecords(raw, now2 = Date.now()) {
     obj(raw, "no records");
-    const settings2 = obj(raw.settings, "no settings");
+    const settings = obj(raw.settings, "no settings");
     const lists = unique(list(raw.lists, "boards that are not a list").map((r) => cleanBoard(r, now2)), "boards");
     if (!lists.some((l) => l.status === "active")) bad("no boards");
     const rawTasks = list(raw.tasks, "tasks that are not a list");
     const rawNotes = list(raw.notes, "notes that are not a list");
     const rawMeetings = list(raw.meetings, "meetings that are not a list");
     if (rawTasks.length + rawNotes.length + rawMeetings.length > MAX_RECORDS) bad("too many records");
-    const priorities = unique(list(settings2.priorities, "priorities that are not a list").map(cleanPriority), "priorities");
+    const priorities = unique(list(settings.priorities, "priorities that are not a list").map(cleanPriority), "priorities");
     const ctx = {
       now: now2,
       firstBoard: lists.find((l) => l.status === "active"),
@@ -5823,11 +5820,11 @@ ${title.toLowerCase()}`);
       notes: unique(rawNotes.map((r, i) => cleanNote(r, i, ctx)), "notes"),
       meetings: unique(rawMeetings.map((r, i) => cleanMeeting(r, i, ctx)), "meetings"),
       settings: {
-        dateFormat: isDateFormat(settings2.dateFormat) ? settings2.dateFormat : null,
+        dateFormat: isDateFormat(settings.dateFormat) ? settings.dateFormat : null,
         // null: keep this device's
         priorities,
-        labels: tagsOf(settings2.labels),
-        ...settings2.imports !== void 0 ? { imports: cleanLayouts(settings2.imports) } : {}
+        labels: tagsOf(settings.labels),
+        ...settings.imports !== void 0 ? { imports: cleanLayouts(settings.imports) } : {}
       }
     };
   }
@@ -5858,8 +5855,8 @@ ${title.toLowerCase()}`);
   }
   var BACKUP_KEY = "stackd-v2-backup";
   var BACKUP_DAYS = 30;
-  function keep(reason2, now2 = Date.now()) {
-    localStorage.setItem(BACKUP_KEY, JSON.stringify({ savedAt: now2, reason: reason2, doc: exportDocument(now2) }));
+  function keep(reason, now2 = Date.now()) {
+    localStorage.setItem(BACKUP_KEY, JSON.stringify({ savedAt: now2, reason, doc: exportDocument(now2) }));
   }
   function slot() {
     try {
@@ -6060,13 +6057,13 @@ ${title.toLowerCase()}`);
   function setBlocked(fn) {
     blocked = fn;
   }
-  function request2(reason2 = "edit") {
+  function request2(reason = "edit") {
     if (!signedIn() || !(doc || (doc = load()))) return;
     clearTimeout(timer);
     timer = setTimeout(() => {
       timer = null;
       run();
-    }, reason2 === "edit" ? DEBOUNCE_MS : 0);
+    }, reason === "edit" ? DEBOUNCE_MS : 0);
   }
   async function now() {
     if (!signedIn() || !(doc || (doc = load()))) return status;
@@ -6210,13 +6207,8 @@ ${title.toLowerCase()}`);
       const pending = pendingNow();
       if (e.code === "offline" || e.code === "timeout") setStatus({ state: "offline", pending });
       else setStatus({ state: "paused", pending, paused: { code: e.code, message: e.message, at: Date.now() } });
-      if (e.code === "pin_required") pinRequired.forEach((fn) => fn());
       if (e.code === "accept_required") patch({ needsAccept: true });
     }
-  }
-  var pinRequired = /* @__PURE__ */ new Set();
-  function onPinRequired(fn) {
-    pinRequired.add(fn);
   }
   function latestByKey(changes) {
     const out = /* @__PURE__ */ new Map();
@@ -6238,8 +6230,8 @@ ${title.toLowerCase()}`);
     const lists = [...S.lists.filter((l) => !incomingLists.some((x) => x?.id === l.id)), ...incomingLists];
     const boardHere = !space2 || lists.some((l) => l?.id === space2);
     const held = {};
-    const settings2 = changes.find((c) => c.kind === "settings" && !c.deleted)?.data;
-    const priorities = Array.isArray(settings2?.priorities) ? settings2.priorities : S.priorities;
+    const settings = changes.find((c) => c.kind === "settings" && !c.deleted)?.data;
+    const priorities = Array.isArray(settings?.priorities) ? settings.priorities : S.priorities;
     const order = { settings: 0, list: 1, task: 2, note: 3, meeting: 4 };
     const share = space2 ? S.lists.find((l) => l.id === space2)?.share || shared().spaces.find((s) => s.id === space2) || { role: "member" } : null;
     for (const c of [...changes].sort((a, b) => order[a.kind] - order[b.kind])) {
@@ -6386,16 +6378,16 @@ ${title.toLowerCase()}`);
       const live = all.filter((c) => !c.deleted);
       const lists = boardOrder(live.filter((c) => c.kind === "list").map((c) => cleanRemote("list", c.data, { lists: [], priorities: [] })));
       const set3 = live.find((c) => c.kind === "settings");
-      const settings2 = set3 ? cleanRemote("settings", set3.data, { lists, priorities: [] }) : { dateFormat: S.dateFormat, priorities: S.priorities, labels: S.labels };
-      const read5 = (kind) => live.filter((c) => c.kind === kind).flatMap((c) => {
+      const settings = set3 ? cleanRemote("settings", set3.data, { lists, priorities: [] }) : { dateFormat: S.dateFormat, priorities: S.priorities, labels: S.labels };
+      const read6 = (kind) => live.filter((c) => c.kind === kind).flatMap((c) => {
         try {
-          return [cleanRemote(kind, c.data, { lists, priorities: settings2.priorities })];
+          return [cleanRemote(kind, c.data, { lists, priorities: settings.priorities })];
         } catch {
           return [];
         }
       });
       if (lists.some((l) => l.status === "active")) {
-        replaceRecords({ lists, tasks: read5("task"), notes: read5("note"), meetings: read5("meeting"), settings: settings2 });
+        replaceRecords({ lists, tasks: read6("task"), notes: read6("note"), meetings: read6("meeting"), settings });
       }
       for (const [key, r] of collect(S)) {
         const c = all.find((x) => `${x.kind}:${x.id}` === key);
@@ -6431,31 +6423,27 @@ ${title.toLowerCase()}`);
     }
     setStatus({ state: "synced", pending: 0, lastSyncAt: null, paused: null });
   }
-  onForget(({ keepData = true, reason: reason2 } = {}) => reset({ keepShadow: keepData && reason2 !== "deleted" }));
+  onForget(({ keepData = true, reason } = {}) => reset({ keepShadow: keepData && reason !== "deleted" }));
   var pendingCount = () => pendingNow();
 
   // src/ui/signin.js
   var RESEND_S = 60;
   var plural2 = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
   var countsLine = (c) => [plural2(c.list, "board"), plural2(c.task, "task"), plural2(c.note, "note"), plural2(c.meeting, "meeting")].join(", ");
-  function openSignIn({ mode = null, email = "" } = {}) {
+  function openSignIn({ mode = null } = {}) {
     const avail = availability();
     if (!avail.ok) {
       toast(avail.reason === "file" ? "Open Stack'd from its website to sign in." : avail.reason === "legacy" ? "Sign in at the new address." : "Sign-in arrives in the next update of the app.", { ms: 5e3 });
       return;
     }
-    const st = { mode, step: mode ? mode === "create" ? "age" : "email" : "choose", email, ticket: null, known: null, first: null, error: "", sentAt: 0 };
-    const fixed = !!email;
+    const st = { mode, step: mode ? mode === "create" ? "age" : "email" : "choose", email: "", ticket: null, known: null, error: "", sentAt: 0 };
     const history2 = [];
-    let pad8 = null;
     let resendTimer = null;
     let turn = 0;
     const { ov, close } = overlay(
       '<div class="sheet steps-sheet" role="dialog" aria-modal="true" aria-labelledby="step-title"></div>',
       { onClose: () => {
         turn += 1;
-        pad8?.destroy();
-        pad8 = null;
         clearInterval(resendTimer);
       } }
     );
@@ -6482,8 +6470,8 @@ ${title.toLowerCase()}`);
     };
     const stepCount = () => {
       const storeAdult = current2()?.age === "adult";
-      const order = (st.mode === "create" || st.known === false) && !storeAdult ? ["age", "email", "code", "pin"] : ["email", "code", "pin"];
-      const i = order.indexOf(st.step.startsWith("pin") ? "pin" : st.step);
+      const order = (st.mode === "create" || st.known === false) && !storeAdult ? st.known === false && st.mode !== "create" ? ["email", "code", "age"] : ["age", "email", "code"] : ["email", "code"];
+      const i = order.indexOf(st.step);
       return i === -1 ? "" : `Step ${i + 1} of ${order.length}`;
     };
     function head(title) {
@@ -6497,13 +6485,11 @@ ${title.toLowerCase()}`);
     }
     function draw3() {
       turn += 1;
-      pad8?.destroy();
-      pad8 = null;
       clearInterval(resendTimer);
       if (st.step === "age") {
         const store2 = current2()?.age;
-        if (store2 === "adult") {
-          st.step = st.known === false ? "pin-new" : "email";
+        if (store2 === "adult" && st.known !== false) {
+          st.step = "email";
         } else if (store2 === "minor") {
           st.step = "age-minor";
         }
@@ -6525,20 +6511,26 @@ ${title.toLowerCase()}`);
         html = until ? `${head("No account yet")}
            <p class="step-text">Accounts open from the year after your 18th birthday. You can keep using Stack'd on this device without one.</p>
            <button type="button" class="btn btn-secondary btn-block" data-close>Close</button>` : `${head("What year were you born?")}
+           ${st.known === false ? `<p class="step-text">There is no account for <strong>${esc(st.email)}</strong> yet. Continue creates one.</p>` : ""}
            <label class="sr-only" for="birth-year">Year of birth</label>
            <select class="input" id="birth-year" data-year>
              <option value="" selected disabled>Year</option>
              ${Array.from({ length: 101 }, (_, i) => year - i).map((y) => `<option value="${y}">${y}</option>`).join("")}
            </select>
+           <p class="step-error" role="alert">${esc(st.error)}</p>
            <button type="button" class="btn btn-primary btn-block" data-next disabled>Continue</button>`;
       } else if (s === "email") {
         html = `${head(st.mode === "create" ? "Your email" : "Sign in with your email")}
-        ${fixed ? `<p class="step-text">We send a code to <strong>${esc(st.email)}</strong>.</p>` : `
         <label class="sr-only" for="acct-email">Email</label>
-        <input class="input" id="acct-email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="you@example.com" value="${esc(st.email)}" data-email>`}
+        <input class="input" id="acct-email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="you@example.com" value="${esc(st.email)}" data-email>
         <p class="hint">By continuing you accept the <a href="${TERMS_URL}" target="_blank" rel="noopener">Terms</a> and the <a href="${PRIVACY_URL}" target="_blank" rel="noopener">Privacy Policy</a>.</p>
         <p class="step-error" role="alert">${esc(st.error)}</p>
         <button type="button" class="btn btn-primary btn-block" data-next>Send a code</button>`;
+      } else if (s === "again") {
+        html = `${head("Almost there")}
+        <p class="step-text">Your email is confirmed; the last step did not go through.</p>
+        <p class="step-error" role="alert">${esc(st.error)}</p>
+        <button type="button" class="btn btn-primary btn-block" data-next>Try again</button>`;
       } else if (s === "code") {
         html = `${head("Enter the code")}
         <p class="step-text">We sent a six-digit code to <strong>${esc(st.email)}</strong>. It is valid for 10 minutes.</p>
@@ -6547,23 +6539,6 @@ ${title.toLowerCase()}`);
         <p class="step-error" role="alert">${esc(st.error)}</p>
         <button type="button" class="btn btn-primary btn-block" data-next>Continue</button>
         <button type="button" class="btn btn-ghost btn-block" data-resend>Send a new code</button>`;
-      } else if (s === "pin-new" || s === "pin-confirm" || s === "pin-enter" || s === "pin-reset" || s === "pin-reset-confirm") {
-        const titles = {
-          "pin-new": ["Choose a PIN", "Four digits. The same PIN works on all your devices."],
-          "pin-confirm": ["Enter it again", ""],
-          "pin-enter": ["Enter your PIN", ""],
-          "pin-reset": ["Choose a new PIN", "Your other devices will be signed out."],
-          "pin-reset-confirm": ["Enter it again", ""]
-        };
-        const [title, text2] = titles[s];
-        html = `${head(title)}
-        ${text2 ? `<p class="step-text">${esc(text2)}</p>` : ""}
-        ${pinpadHTML({ label: title, error: st.error })}
-        ${s === "pin-enter" ? '<button type="button" class="btn btn-ghost btn-block" data-forgot>Forgot your PIN? Reset it</button>' : ""}`;
-      } else if (s === "locked") {
-        html = `${head("Your PIN is locked")}
-        <p class="step-text">Five wrong PINs in a row lock it on every device. Choose a new one; your other devices will be signed out.</p>
-        <button type="button" class="btn btn-primary btn-block" data-reset>Choose a new PIN</button>`;
       }
       sheet2.innerHTML = html;
       bind();
@@ -6582,6 +6557,10 @@ ${title.toLowerCase()}`);
         go(st.mode === "create" ? "age" : "email");
       }));
       const s = st.step;
+      if (s === "again") {
+        q("[data-next]").addEventListener("click", () => finish6(!st.known));
+        q("[data-next]").focus();
+      }
       if (s === "age") {
         const sel = q("[data-year]"), next2 = q("[data-next]");
         sel?.addEventListener("change", () => {
@@ -6592,7 +6571,7 @@ ${title.toLowerCase()}`);
             draw3();
             return;
           }
-          if (st.known === false) go("pin-new");
+          if (st.known === false) finish6(true);
           else go("email");
         });
         q("#step-title")?.focus();
@@ -6600,7 +6579,7 @@ ${title.toLowerCase()}`);
       if (s === "email") {
         const input = q("[data-email]");
         const send = async () => {
-          if (!fixed) st.email = input.value.trim();
+          st.email = input.value.trim();
           if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(st.email)) {
             st.error = "Enter a valid email address.";
             draw3();
@@ -6620,10 +6599,10 @@ ${title.toLowerCase()}`);
           if (wanted()) go("code");
         };
         q("[data-next]").addEventListener("click", send);
-        input?.addEventListener("keydown", (e) => {
+        input.addEventListener("keydown", (e) => {
           if (e.key === "Enter") send();
         });
-        (input || q("[data-next]")).focus();
+        input.focus();
       }
       if (s === "code") {
         const input = q("[data-code]"), resend = q("[data-resend]");
@@ -6647,16 +6626,17 @@ ${title.toLowerCase()}`);
             if (!wanted()) return;
             st.ticket = r.ticket;
             st.known = r.account === "existing";
-            if (fixed && !st.known) {
-              st.error = "There is no account for this email any more. Remove the data from this device instead.";
-              draw3();
+            if (st.known) {
+              await finish6(false);
               return;
             }
-            if (!st.known) {
-              if (st.mode !== "create") await ask();
-              if (!wanted()) return;
-              go(ageRefusedUntil() || st.mode !== "create" ? "age" : "pin-new");
-            } else go(r.pinLocked ? "locked" : "pin-enter");
+            if (st.mode !== "create") await ask();
+            if (!wanted()) return;
+            if (isMinor()) {
+              st.step = "age-minor";
+              draw3();
+            } else if (ageRefusedUntil() || st.mode !== "create" && current2()?.age !== "adult") go("age");
+            else await finish6(true);
           } catch (e) {
             if (wanted()) {
               st.error = e.message;
@@ -6688,67 +6668,33 @@ ${title.toLowerCase()}`);
         });
         input.focus();
       }
-      if (s.startsWith("pin-")) {
-        pad8 = bindPinpad(sheet2, { onComplete: (pin) => onPin(pin) });
-        pad8.focus();
-        q("[data-forgot]")?.addEventListener("click", () => go("pin-reset"));
-      }
-      q("[data-reset]")?.addEventListener("click", () => go("pin-reset"));
     }
-    let firstPin = null;
-    async function onPin(pin) {
-      const s = st.step;
-      if (s === "pin-new" || s === "pin-reset") {
-        if (/^(\d)\1{3}$/.test(pin) || "0123456789".includes(pin) || "9876543210".includes(pin)) {
-          pad8.error("Choose a PIN that is not four of the same digit or a straight run.");
-          return;
-        }
-        firstPin = pin;
-        go(s === "pin-new" ? "pin-confirm" : "pin-reset-confirm");
-        return;
-      }
-      if ((s === "pin-confirm" || s === "pin-reset-confirm") && pin !== firstPin) {
-        firstPin = null;
-        st.error = "The two PINs were different. Choose one again.";
-        history2.pop();
-        st.step = s === "pin-confirm" ? "pin-new" : "pin-reset";
-        draw3();
-        return;
-      }
-      if (s === "pin-confirm" && isMinor()) {
+    async function finish6(create) {
+      if (create && isMinor()) {
         st.step = "age-minor";
         draw3();
         return;
       }
-      pad8.disable(true);
-      const mine = turn;
+      const wanted = wait(sheet2.querySelector("[data-next]"), create ? "Creating your account…" : "Signing in…");
       try {
-        if (s === "pin-confirm") await register(st.email, st.ticket, pin);
-        else if (s === "pin-reset-confirm") await resetPin(st.email, st.ticket, pin);
-        else await signIn(st.email, st.ticket, pin);
+        if (create) await register(st.email, st.ticket);
+        else await signIn(st.email, st.ticket);
       } catch (e) {
-        if (turn !== mine) return;
-        if (e.code === "pin_locked") {
-          go("locked");
-          return;
-        }
-        if (e.code === "ticket_expired") {
-          st.error = e.message;
-          history2.length = 0;
-          go("email");
-          return;
-        }
-        if (e.code === "conflict" && !fixed) {
+        if (!wanted()) return;
+        if (e.code === "conflict") {
           st.known = !st.known;
-          go(st.known ? "pin-enter" : "age");
+          if (st.known) await finish6(false);
+          else go("age");
           return;
         }
-        pad8.disable(false);
-        pad8.error(e.message);
+        history2.length = 0;
+        st.step = e.code === "ticket_expired" ? "email" : "again";
+        st.error = e.message;
+        draw3();
         return;
       }
       if (ov.isConnected) close();
-      toast(s === "pin-confirm" ? "Account created" : s === "pin-reset-confirm" ? "PIN reset · other devices were signed out" : "Signed in");
+      toast(create ? "Account created" : "Signed in");
       await startSync();
     }
     draw3();
@@ -7754,7 +7700,7 @@ ${title.toLowerCase()}`);
   function cardHTML(tier, current4) {
     const price = prices[tier] || PLAN_PRICES[tier];
     const isCurrent = current4 === tier;
-    const action = !available2() ? "" : isCurrent ? '<span class="tag tag-done">Current plan</span>' : isMinor() ? `<span class="hint">${esc(MINOR_LINE)}</span>` : `<button type="button" class="btn ${current4 === "free" || current4 === "tester" ? "btn-primary" : "btn-secondary"} btn-sm" data-buy="${tier}">${current4 === "free" || current4 === "tester" ? "Subscribe" : PAID_TIERS.indexOf(tier) > PAID_TIERS.indexOf(current4) ? "Upgrade" : "Switch"}</button>`;
+    const action = isCurrent ? '<span class="tag tag-done">Current plan</span>' : !available2() ? "" : isMinor() ? `<span class="hint">${esc(MINOR_LINE)}</span>` : `<button type="button" class="btn ${current4 === "free" || current4 === "tester" ? "btn-primary" : "btn-secondary"} btn-sm" data-buy="${tier}">${current4 === "free" || current4 === "tester" ? "Subscribe" : PAID_TIERS.indexOf(tier) > PAID_TIERS.indexOf(current4) ? "Upgrade" : "Switch"}</button>`;
     return `
   <div class="plan-card ${isCurrent ? "is-current" : ""}">
     <div class="plan-head">
@@ -7776,7 +7722,7 @@ ${title.toLowerCase()}`);
     const p = S.plan;
     const current4 = p.tier;
     const paid = PAID_TIERS.includes(current4);
-    const status3 = !p.checkedAt ? "Not checked yet" : current4 === "free" ? "Free · the AI steps need a plan" : current4 === "tester" ? "Tester · allowance resets daily" : `Renews ${p.renewsAt ? fmtDate(p.renewsAt, S.dateFormat) : "monthly"}`;
+    const status4 = !p.checkedAt ? "Not checked yet" : current4 === "free" ? "Free · the AI steps need a plan" : current4 === "tester" ? "Tester · allowance resets daily" : `Renews ${p.renewsAt ? fmtDate(p.renewsAt, S.dateFormat) : "monthly"}`;
     const bars = p.checkedAt && current4 !== "free" ? `
     ${bar("Audio", p.audioSecondsLeft, p.audioSecondsTotal, `${fmtHours(p.audioSecondsLeft)} of ${fmtHours(p.audioSecondsTotal)}`)}
     ${bar("Summaries", p.summariesLeft, p.summariesTotal, `${p.summariesLeft} of ${p.summariesTotal}`)}` : "";
@@ -7785,7 +7731,7 @@ ${title.toLowerCase()}`);
   <div class="card plan-current">
     <div class="plan-head">
       <span class="plan-name">${planName(current4)}</span>
-      <span class="hint">${esc(status3)}</span>
+      <span class="hint">${esc(status4)}</span>
     </div>
     ${bars}
     <div class="plan-actions">
@@ -7797,7 +7743,7 @@ ${title.toLowerCase()}`);
   <div class="plan-cards">
     ${PAID_TIERS.map((t2) => cardHTML(t2, current4)).join("")}
   </div>
-  <p class="hint set-hint">${available2() ? "Monthly subscriptions renew automatically until cancelled in your store account. The allowance resets on the renewal date; unused minutes and summaries do not carry over." : "Subscribe in the Minimalist app on iPhone; the plan then applies there. Monthly subscriptions renew until cancelled."}
+  <p class="hint set-hint">${available2() ? "Monthly subscriptions renew automatically until cancelled in your store account. The allowance resets on the renewal date; unused minutes and summaries do not carry over." : `Plans are bought in the iPhone app. ${signedIn() ? `They belong to your account, so they work ${isDesktop() ? "on this PC" : "here"} too.` : `Sign in with the same account on both and they work ${isDesktop() ? "on this PC" : "here"} too.`} Monthly subscriptions renew until cancelled.`}
     <a href="${TERMS_URL}" target="_blank" rel="noopener">Terms</a> · <a href="${PRIVACY_URL}" target="_blank" rel="noopener">Privacy</a></p>`;
   }
   async function refresh2(btn) {
@@ -8083,8 +8029,25 @@ ${title.toLowerCase()}`);
       });
     }
   }
+  async function saveDialog(blob2, name) {
+    let file;
+    try {
+      const type = blob2.type.split(";")[0], ext = /\.[a-z0-9]+$/i.exec(name)?.[0];
+      file = await window.showSaveFilePicker({ suggestedName: name, ...type && ext ? { types: [{ accept: { [type]: [ext] } }] } : {} });
+    } catch (e) {
+      return e?.name === "AbortError" ? "cancelled" : null;
+    }
+    const out = await file.createWritable();
+    await out.write(blob2);
+    await out.close();
+    return "handed";
+  }
   async function saveFile(blob2, name) {
     if (native2()) return shareNative(blob2, name);
+    if (isDesktop() && typeof window.showSaveFilePicker === "function") {
+      const done3 = await saveDialog(blob2, name);
+      if (done3) return done3;
+    }
     if (typeof document === "undefined" || !globalThis.URL?.createObjectURL) return "unavailable";
     const url = URL.createObjectURL(blob2);
     const a = document.createElement("a");
@@ -8126,9 +8089,9 @@ ${title.toLowerCase()}`);
       refuse("This file is too large to import.");
       return;
     }
-    let read5;
+    let read6;
     try {
-      read5 = await readUpload(file.name, await file.arrayBuffer());
+      read6 = await readUpload(file.name, await file.arrayBuffer());
     } catch (e) {
       refuse(e instanceof GuideError ? e.message : "This file could not be read.");
       return;
@@ -8153,12 +8116,12 @@ ${title.toLowerCase()}`);
       step: 0
     };
     try {
-      if (read5.kind === "parts") {
-        G.read = read5;
-        G.parts = read5.parts;
-        if (typeof read5.doc?.name === "string" && read5.doc.name.trim()) G.where.name = read5.doc.name.trim().slice(0, 80);
+      if (read6.kind === "parts") {
+        G.read = read6;
+        G.parts = read6.parts;
+        if (typeof read6.doc?.name === "string" && read6.doc.name.trim()) G.where.name = read6.doc.name.trim().slice(0, 80);
         let first = null, why = null;
-        for (const p of [read5.suggested, ...read5.parts.filter((x) => x !== read5.suggested)]) {
+        for (const p of [read6.suggested, ...read6.parts.filter((x) => x !== read6.suggested)]) {
           try {
             usePart(p);
             first = p;
@@ -8168,10 +8131,10 @@ ${title.toLowerCase()}`);
           }
         }
         if (!first) throw why;
-        if (!G.trusted && S.importLayouts.length && read5.parts.length <= 12) {
-          const known = read5.parts.find((p) => {
+        if (!G.trusted && S.importLayouts.length && read6.parts.length <= 12) {
+          const known = read6.parts.find((p) => {
             try {
-              return p !== first && S.importLayouts.some((l) => l.signature === signature(tableOfPart(read5, p).columns));
+              return p !== first && S.importLayouts.some((l) => l.signature === signature(tableOfPart(read6, p).columns));
             } catch {
               return false;
             }
@@ -8181,7 +8144,7 @@ ${title.toLowerCase()}`);
             if (!G.trusted) usePart(first);
           }
         }
-      } else useTable(read5.table);
+      } else useTable(read6.table);
     } catch (e) {
       G = null;
       refuse(e instanceof GuideError ? e.message : "This file could not be read.");
@@ -8377,14 +8340,14 @@ ${title.toLowerCase()}`);
   function datesHTML() {
     const cols = [G.mapping.due, G.mapping.start].filter(Boolean).map((c) => G.table.columns.indexOf(c));
     const sample = G.table.rows.map((r) => cols.map((i) => r[i]).find((v) => /^\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}/.test(v || ""))).find(Boolean) || "";
-    const read5 = (order) => {
+    const read6 = (order) => {
       const d = parseDate(sample, order);
       return d ? fmtDate(d.date, "ymd") : "";
     };
     const option = (order, label) => `
         <button type="button" class="guide-row guide-choice" role="radio" aria-checked="${G.dateOrder === order}" data-date-order="${order}">
           <span class="guide-radio" aria-hidden="true"></span>
-          <span class="guide-left"><span class="set-title">${label}</span><span class="guide-sample">${esc(sample)} is ${esc(read5(order))}</span></span>
+          <span class="guide-left"><span class="set-title">${label}</span><span class="guide-sample">${esc(sample)} is ${esc(read6(order))}</span></span>
         </button>`;
     return chrome("Dates", "The dates in this file can be read two ways. Which comes first, the day or the month?", `
       <div class="card list-card" role="radiogroup" aria-label="How dates are written">
@@ -8838,8 +8801,21 @@ ${title.toLowerCase()}`);
           body.push(para("TaskTitle", run2(task.title)));
           if (task.meta.length) body.push(para("TaskMeta", run2(task.meta.join(" · "))));
           if (task.lines.length) {
-            const inner = task.lines.map((runs, i) => (i ? "<w:r><w:br/></w:r>" : "") + runs.map((r) => run2(r.text, `${r.b ? "<w:b/>" : ""}${r.i ? "<w:i/>" : ""}${r.s ? "<w:strike/>" : ""}${r.u ? '<w:u w:val="single"/>' : ""}`)).join("")).join("");
-            body.push(para("TaskText", inner));
+            const marked = (runs) => runs.map((r) => run2(r.text, `${r.b ? "<w:b/>" : ""}${r.i ? "<w:i/>" : ""}${r.s ? "<w:strike/>" : ""}${r.u ? '<w:u w:val="single"/>' : ""}`)).join("");
+            let plain = [];
+            const flush = () => {
+              if (plain.length) body.push(para("TaskText", plain.map((runs, i) => (i ? "<w:r><w:br/></w:r>" : "") + marked(runs)).join("")));
+              plain = [];
+            };
+            for (const runs of task.lines) {
+              if (!runs.depth) {
+                plain.push(runs);
+                continue;
+              }
+              flush();
+              body.push(`<w:p><w:pPr><w:pStyle w:val="TaskText"/><w:spacing w:before="20"/><w:ind w:left="${runs.depth * 340}" w:hanging="${runs.marker ? 340 : 0}"/></w:pPr>${runs.marker ? run2(`${runs.marker}	`) : ""}${marked(runs)}</w:p>`);
+            }
+            flush();
           }
           for (const s of task.subtasks) {
             body.push(para("Subtask", boxes ? `${run2(s.done ? "☑" : "☐", '<w:rFonts w:ascii="Segoe UI Symbol" w:hAnsi="Segoe UI Symbol"/>')}${run2("	")}${run2(s.title)}` : `${run2("•	")}${run2(s.title)}${s.done ? run2(" (done)", '<w:color w:val="666666"/>') : ""}`));
@@ -9256,7 +9232,18 @@ ${title.toLowerCase()}`);
           if (task.meta.length) paragraph(plain(task.meta.join(" · ")), { size: 9, leading: 12, gray: 0.4, keep: more });
           if (task.lines.length) {
             y -= 3;
-            for (const runs of task.lines) paragraph(runs.length ? runs : plain(""), { size: 10, leading: 13 });
+            for (const runs of task.lines) {
+              const at = (runs.depth || 0) * 16;
+              wrap(runs.length ? runs : plain(""), 10, WIDTH2 - at).forEach((line, i) => {
+                need(13);
+                y -= 13;
+                if (!i && runs.marker) {
+                  const r = plain("")[0], bytes = bytesOf(runs.marker), w = measure(bytes, false, 10);
+                  drawLine([{ bytes, r, w }], MARGIN + at - 4 - w, 10, 0);
+                }
+                drawLine(line, MARGIN + at, 10, 0);
+              });
+            }
           }
           if (task.subtasks.length) y -= 2;
           for (const s of task.subtasks) {
@@ -9413,6 +9400,9 @@ ${xref}
     return n > 0 && n <= 1114111 ? String.fromCodePoint(n) : "";
   });
   function richLines(html) {
+    if (/<[uo]l>/i.test(String(html ?? ""))) {
+      return bodyLines(html).map((l) => Object.assign(richLines(l.html)[0] || [], l.depth ? { depth: l.depth, marker: l.marker } : {}));
+    }
     const lines2 = [[]];
     const on = { b: 0, i: 0, u: 0, s: 0 };
     const re = /<(\/?)([a-z]+)[^>]*>|([^<]+)/gi;
@@ -9434,14 +9424,15 @@ ${xref}
     return lines2.length === 1 && !lines2[0].length ? [] : lines2;
   }
   function toMarkdown(html) {
-    return richLines(html).map((runs) => runs.map((r) => {
+    const lead = (l) => !l.depth ? "" : "    ".repeat(l.marker ? l.depth - 1 : l.depth) + (l.marker ? `${l.marker === "•" ? "-" : l.marker} ` : "");
+    return richLines(html).map((runs) => lead(runs) + runs.map((r) => {
       if (!r.text.trim()) return r.text.replace(/[\\*_~]/g, "\\$&");
-      const lead = r.text.match(/^\s*/)[0], tail = r.text.match(/\s*$/)[0];
+      const lead2 = r.text.match(/^\s*/)[0], tail = r.text.match(/\s*$/)[0];
       let core = r.text.trim().replace(/[\\*_~]/g, "\\$&");
       if (r.s) core = `~~${core}~~`;
       if (r.i) core = `*${core}*`;
       if (r.b) core = `**${core}**`;
-      return lead + core + tail;
+      return lead2 + core + tail;
     }).join("")).join("\n");
   }
   var dayText = (d) => d ? d.time ? `${d.date} ${d.time}` : d.date : "";
@@ -10084,174 +10075,145 @@ ${xref}
     refocus2("[data-restore-pick]");
   }
 
-  // src/webcrypto.js
-  var hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
-  var randomHex = (n) => hex(crypto.getRandomValues(new Uint8Array(n)));
-  async function pbkdf2Hex(secret, saltHex, iterations = 1e5) {
-    const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), "PBKDF2", false, ["deriveBits"]);
-    const salt = new Uint8Array(saltHex.match(/../g).map((h) => parseInt(h, 16)));
-    return hex(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations }, key, 256));
+  // src/deviceauth.js
+  var onWindows = () => isDesktop() && desktopOS() === "windows";
+  var plugin6 = () => {
+    const cap2 = globalThis.Capacitor;
+    const p = cap2?.isNativePlatform?.() ? cap2.Plugins?.DeviceAuth : null;
+    return typeof p?.ask === "function" ? p : null;
+  };
+  var possible = () => !!plugin6() || onWindows();
+  var NAMES2 = { face: "Face ID", touch: "Touch ID", passcode: "your iPhone’s passcode", hello: "Windows Hello" };
+  var nameOf2 = (kind) => NAMES2[kind] || (onWindows() ? NAMES2.hello : NAMES2.passcode);
+  async function status2() {
+    try {
+      if (onWindows()) return { ready: await invoke("auth_status") === true, kind: "hello" };
+      const r = await plugin6()?.status();
+      return { ready: !!r?.ready, kind: r?.kind || null };
+    } catch {
+      return { ready: false, kind: null };
+    }
+  }
+  async function ask2(reason) {
+    try {
+      const r = onWindows() ? await invoke("auth_ask", { reason }) : (await plugin6()?.ask({ reason }))?.result;
+      return ["ok", "unavailable"].includes(r) ? r : "cancelled";
+    } catch {
+      return "cancelled";
+    }
   }
 
   // src/lock.js
-  var AFTER = [["immediately", "Immediately"], ["5m", "After 5 minutes"], ["1h", "After 1 hour"], ["off", "Off"]];
+  var AFTER = [["off", "Off"], ["immediately", "Immediately"], ["5m", "After 5 minutes"], ["1h", "After 1 hour"]];
   var AFTER_MS = { immediately: 0, "5m": 5 * 6e4, "1h": 36e5 };
-  var VERIFIER_KEY = "stackd-verifier";
-  function shouldLock({ after = "5m", lastActiveAt = 0, now: now2 = Date.now(), booting = false }) {
-    if (after === "off") return false;
-    if (booting) return true;
-    return now2 - lastActiveAt >= (AFTER_MS[after] ?? AFTER_MS["5m"]);
+  var LOCK_KEY = "stackd-lock";
+  function shouldLock({ after = "off", lastActiveAt = 0, now: now2 = Date.now(), booting = false }) {
+    if (!(after in AFTER_MS)) return false;
+    const away = now2 - lastActiveAt;
+    return booting && after === "immediately" || away < 0 || away >= AFTER_MS[after];
   }
-  var backoffMs = (fails) => fails < 5 ? 0 : 3e4 * 2 ** (fails - 5);
-  async function makeVerifier(pin) {
-    const salt = randomHex(16);
-    return { salt, hash: await pbkdf2Hex(pin, salt) };
-  }
-  async function checkVerifier(pin, v) {
-    return !!v?.salt && await pbkdf2Hex(pin, v.salt) === v.hash;
-  }
+  var read4 = () => {
+    try {
+      const v = JSON.parse(localStorage.getItem(LOCK_KEY));
+      return v && v.after in AFTER_MS ? v : null;
+    } catch {
+      return null;
+    }
+  };
+  var write3 = (v) => {
+    if (v) localStorage.setItem(LOCK_KEY, JSON.stringify(v));
+    else localStorage.removeItem(LOCK_KEY);
+  };
+  var setting = () => possible() ? read4()?.after || "off" : "off";
   var isLocked = false;
-  var reason = null;
+  var asking = false;
+  var askNow = false;
   var listeners4 = /* @__PURE__ */ new Set();
   var locked = () => isLocked;
-  var LOCKOUT_KEY = "stackd-lockout";
-  var lockout = null;
-  var lockedOut = () => lockout;
-  function setLockout(v) {
-    lockout = v;
-    if (v) localStorage.setItem(LOCKOUT_KEY, JSON.stringify(v));
-    else localStorage.removeItem(LOCKOUT_KEY);
-  }
-  var SIGNED_OUT = "This device was signed out. Sign in again, or remove the data from this device.";
-  var lockReason = () => reason;
   function onLockChange(fn) {
     listeners4.add(fn);
   }
   var emit = () => listeners4.forEach((fn) => fn(isLocked));
-  var settings = () => current()?.lock || { after: "5m", biometrics: false };
-  function lock(why = null) {
-    if (!signedIn() || settings().after === "off" && why !== "pin_required") return;
-    reason = why;
-    if (!isLocked) {
-      isLocked = true;
-      emit();
-    }
-  }
-  function unlocked() {
-    isLocked = false;
-    reason = null;
-    patch({ lastActiveAt: Date.now(), offlineFails: 0, offlineWaitUntil: 0 }, { quiet: true });
+  function lock() {
+    if (isLocked || asking || setting() === "off") return;
+    isLocked = askNow = true;
     emit();
+  }
+  function askByItself() {
+    const yes2 = askNow && globalThis.document?.visibilityState !== "hidden";
+    if (yes2) askNow = false;
+    return yes2;
+  }
+  function open3() {
+    isLocked = false;
+    const v = read4();
+    if (v) write3({ ...v, lastActiveAt: Date.now() });
+    emit();
+  }
+  var once2 = async (reason) => {
+    if (asking) return "cancelled";
+    asking = true;
+    try {
+      return await ask2(reason);
+    } finally {
+      asking = false;
+    }
+  };
+  async function unlock() {
+    if (!isLocked) return "ok";
+    const r = await once2(`Unlock ${appName()}`);
+    if (r === "ok") {
+      open3();
+      return "ok";
+    }
+    if (r === "unavailable") {
+      write3(null);
+      open3();
+      return "gone";
+    }
+    return "cancelled";
+  }
+  async function change(after) {
+    const r = await once2(after === "off" ? "Turn off the app lock" : "Turn on the app lock");
+    if (r === "ok" || after === "off" && r === "unavailable") {
+      write3(after === "off" ? null : { after, lastActiveAt: Date.now() });
+      return "ok";
+    }
+    return r;
   }
   var touchedAt = 0;
   function touch2(now2 = Date.now()) {
-    if (!signedIn() || isLocked || now2 - touchedAt < 15e3) return;
+    if (isLocked || now2 - touchedAt < 15e3) return;
     touchedAt = now2;
-    patch({ lastActiveAt: now2 }, { quiet: true });
-  }
-  async function verifier() {
-    return needed() ? JSON.parse(await get(VERIFIER_KEY) || "null") : current()?.verifier || null;
-  }
-  async function keepVerifier(pin) {
-    const v = await makeVerifier(pin);
-    if (needed()) await set(VERIFIER_KEY, JSON.stringify(v));
-    else patch({ verifier: v }, { quiet: true });
-  }
-  async function unlockWithPin(pin) {
-    if (lockout) return { ok: false, code: "signed_out", message: SIGNED_OUT };
-    const a = current();
-    if (!a) return { ok: true };
-    const now2 = Date.now();
-    if (a.offlineWaitUntil > now2) return { ok: false, code: "wait", waitMs: a.offlineWaitUntil - now2, message: "Too many wrong PINs. Wait a moment." };
-    try {
-      await checkPin(pin);
-      unlocked();
-      return { ok: true };
-    } catch (e) {
-      if (e.code === "pin_wrong" || e.code === "pin_locked") return { ok: false, code: e.code, left: e.left, message: e.message };
-      if (e.code === "signed_out") return { ok: false, code: "signed_out", message: SIGNED_OUT };
-      if (reason === "pin_required") return { ok: false, code: "wait", waitMs: 0, message: "Connect to the internet to enter the new PIN." };
-      if (await checkVerifier(pin, await verifier())) {
-        unlocked();
-        return { ok: true };
-      }
-      const fails = (a.offlineFails || 0) + 1;
-      const wait = backoffMs(fails);
-      patch({ offlineFails: fails, offlineWaitUntil: wait ? Date.now() + wait : 0 }, { quiet: true });
-      return wait ? { ok: false, code: "wait", waitMs: wait, message: `Wrong PIN. Try again in ${Math.round(wait / 1e3)} seconds.` } : { ok: false, code: "pin_wrong", left: null, message: "Wrong PIN." };
-    }
-  }
-  var bio = () => globalThis.Capacitor?.Plugins?.Biometric;
-  async function biometricsAvailable() {
-    if (!globalThis.Capacitor?.isNativePlatform?.() || typeof bio()?.isAvailable !== "function") return false;
-    try {
-      const r = await bio().isAvailable();
-      return r?.available ? r.kind || "other" : false;
-    } catch {
-      return false;
-    }
-  }
-  async function unlockWithBiometrics() {
-    if (!settings().biometrics || !await biometricsAvailable()) return false;
-    try {
-      await bio().verify({ reason: `Unlock ${appName()}` });
-      unlocked();
-      return true;
-    } catch {
-      return false;
-    }
-  }
-  function setLock(patch2) {
-    patch({ lock: { ...settings(), ...patch2 } });
+    const v = read4();
+    if (v) write3({ ...v, lastActiveAt: now2 });
   }
   function init2() {
-    setLockedTo(() => {
-      const a2 = current();
-      return !isLocked ? null : lockout || a2 && { userId: a2.userId, email: a2.email };
-    });
-    onPinProved((pin) => {
-      keepVerifier(pin).catch(() => {
-      });
-      if (isLocked) {
-        setLockout(null);
-        unlocked();
-      }
-    });
-    onForget(({ was } = {}) => {
-      remove(VERIFIER_KEY);
-      if (isLocked && was) {
-        setLockout({ userId: was.userId, email: was.email });
-        reason = "signed_out";
-      } else {
-        isLocked = false;
-        reason = null;
-      }
-      emit();
-    });
-    try {
-      lockout = JSON.parse(localStorage.getItem(LOCKOUT_KEY)) || null;
-    } catch {
-      lockout = null;
-    }
-    if (lockout && current()) setLockout(null);
-    if (lockout) {
-      isLocked = true;
-      reason = "signed_out";
-    }
-    const a = current();
-    if (a && shouldLock({ after: settings().after, lastActiveAt: a.lastActiveAt, booting: true })) {
-      isLocked = true;
-    }
-    let hiddenAt = 0;
-    globalThis.document?.addEventListener?.("visibilitychange", () => {
-      if (!signedIn()) return;
-      if (document.visibilityState === "hidden") {
-        hiddenAt = Date.now();
+    const v = read4();
+    if (setting() !== "off" && shouldLock({ after: v.after, lastActiveAt: v.lastActiveAt || 0, booting: true })) isLocked = askNow = true;
+    let leftAt2 = 0;
+    const left = () => {
+      leftAt2 = asking ? 0 : Date.now();
+      if (leftAt2) {
+        touchedAt = 0;
         touch2();
-        return;
       }
-      if (hiddenAt && shouldLock({ after: settings().after, lastActiveAt: hiddenAt })) lock();
-    });
+    };
+    const back = () => {
+      const at = leftAt2;
+      leftAt2 = 0;
+      if (at && setting() !== "off" && shouldLock({ after: setting(), lastActiveAt: at })) lock();
+    };
+    globalThis.document?.addEventListener?.("visibilitychange", () => document.visibilityState === "hidden" ? left() : back());
+    if (isDesktop()) {
+      const timed2 = () => ["5m", "1h"].includes(setting());
+      window.addEventListener("blur", () => {
+        if (timed2() && !leftAt2) left();
+      });
+      window.addEventListener("focus", () => {
+        if (timed2()) back();
+      });
+    }
   }
 
   // src/ui/account.js
@@ -10300,7 +10262,6 @@ ${xref}
     const s = state2();
     const info2 = info();
     const list3 = devices?.devices || [];
-    const lockAfter = AFTER.find(([v]) => v === settings().after)?.[1] || "After 5 minutes";
     return `
       <span class="section-title list-label" id="settings-account">Account</span>
       ${a.needsAccept ? `
@@ -10323,20 +10284,6 @@ ${xref}
       </div>
       ${list3.length > 1 ? '<button class="btn btn-ghost btn-block set-under" data-signout-all>Sign out everywhere</button>' : ""}
 
-      <span class="section-title list-label">Security</span>
-      <div class="card list-card">
-        ${row("lock", "App lock", `${esc(lockAfter)}. The PIN locks the app; it does not encrypt your data.`, '<button class="btn btn-sm btn-secondary" data-lock-after aria-haspopup="menu">Change</button>')}
-        <div class="set-row set-wrap" data-bio-row hidden>
-          <span class="lrow-icon">${icon("lock", 18)}</span>
-          <div class="set-text"><span class="set-title">Unlock with Face ID or fingerprint</span><span class="set-sub">The PIN always works too.</span></div>
-          <div class="segmented solid" role="radiogroup" aria-label="Biometrics">
-            <button class="seg ${settings().biometrics ? "active" : ""}" role="radio" aria-checked="${settings().biometrics}" data-bio="on">On</button>
-            <button class="seg ${settings().biometrics ? "" : "active"}" role="radio" aria-checked="${!settings().biometrics}" data-bio="off">Off</button>
-          </div>
-        </div>
-        ${row("lock", "Change PIN", "Your other devices ask for the new one.", '<button class="btn btn-sm btn-secondary" data-change-pin>Change</button>')}
-      </div>
-
       <span class="section-title list-label">Account data</span>
       <div class="card list-card">
         ${row("download", "Export my data", "One file with your account details and everything synced to it.", '<button class="btn btn-sm btn-secondary" data-export>Export</button>')}
@@ -10345,41 +10292,6 @@ ${xref}
       <button class="btn btn-secondary btn-block set-under" data-signout>Sign out of this device</button>
       ${legalLinks()}`;
   }
-  var FORGOT = "forgot";
-  function askPin(title, { text: text2 = "", check: check2, forgot = "" } = {}) {
-    return new Promise((resolve2) => {
-      let pad8;
-      const { ov, close } = overlay(`
-      <div class="sheet steps-sheet" role="dialog" aria-modal="true" aria-labelledby="pin-title">
-        <div class="steps-head"><span></span><span></span><button type="button" class="icon-btn" data-close aria-label="Close">${icon("x")}</button></div>
-        <h2 id="pin-title">${esc(title)}</h2>
-        ${text2 ? `<p class="step-text">${esc(text2)}</p>` : ""}
-        ${pinpadHTML({ label: title })}
-        ${forgot ? `<button type="button" class="btn btn-ghost btn-block" data-forgot>${esc(forgot)}</button>` : ""}
-      </div>`, { onClose: (r) => {
-        pad8?.destroy();
-        resolve2(typeof r === "string" ? r : null);
-      } });
-      ov.querySelector("[data-close]").addEventListener("click", () => close(null));
-      ov.querySelector("[data-forgot]")?.addEventListener("click", () => close(FORGOT));
-      pad8 = bindPinpad(ov, {
-        onComplete: async (pin) => {
-          const err = check2 ? await check2(pin) : null;
-          if (err) pad8.error(err);
-          else close(pin);
-        }
-      });
-      pad8.focus();
-    });
-  }
-  var serverPin = async (pin) => {
-    try {
-      await checkPin(pin);
-      return null;
-    } catch (e) {
-      return e.message;
-    }
-  };
   async function loadDevices() {
     loading = true;
     try {
@@ -10409,11 +10321,11 @@ ${xref}
   async function removeLocalData() {
     await Promise.all(S.meetings.filter((m) => m.recording).map((m) => remove2(m.recording.key).catch(() => {
     })));
-    [STORE_KEY, NOTE_DRAFT_KEY, BACKUP_KEY, LOCKOUT_KEY, KEPT_KEY].forEach((k) => localStorage.removeItem(k));
+    [STORE_KEY, NOTE_DRAFT_KEY, BACKUP_KEY, LOCK_KEY, KEPT_KEY].forEach((k) => localStorage.removeItem(k));
     globalThis.location?.reload();
   }
-  async function emailTicket(email, locked2) {
-    const go = await confirmDialog(locked2 ? "Your PIN is locked" : "Use an email code?", `We send a code to ${email}. It is valid for 10 minutes.`, { confirmLabel: "Send a code" });
+  async function emailTicket(email) {
+    const go = await confirmDialog("Confirm with an email code", `We send a code to ${email}. It is valid for 10 minutes.`, { confirmLabel: "Send a code" });
     if (!go) return null;
     try {
       await start(email);
@@ -10479,50 +10391,13 @@ ${xref}
     }));
     q("[data-signout-all]")?.addEventListener("click", () => signOutFlow({ everywhere: true }));
     q("[data-signout]")?.addEventListener("click", () => signOutFlow());
-    q("[data-lock-after]")?.addEventListener("click", (e) => openMenu(e.currentTarget, AFTER.map(([v, label]) => ({
-      label,
-      checked: settings().after === v,
-      onClick: async () => {
-        if (v === settings().after) return;
-        const pin = await askPin("Enter your PIN", { text: "Changing the app lock asks for your PIN.", check: serverPin });
-        if (!pin) return;
-        setLock({ after: v });
-        rerender();
-      }
-    }))));
-    biometricsAvailable().then((kind) => {
-      const r = root.querySelector("[data-bio-row]");
-      if (!kind || !r) return;
-      r.hidden = false;
-      r.querySelectorAll("[data-bio]").forEach((b) => b.addEventListener("click", async () => {
-        const on = b.dataset.bio === "on";
-        if (on === settings().biometrics) return;
-        if (on && !await askPin("Enter your PIN", { text: "Turning on biometrics asks for your PIN once.", check: serverPin })) return;
-        setLock({ biometrics: on });
-        rerender();
-      }));
-    });
-    q("[data-change-pin]")?.addEventListener("click", async () => {
-      const old = await askPin("Your current PIN", {});
-      if (!old) return;
-      let first = null;
-      const next2 = await askPin("Choose a new PIN", { check: async (p) => /^(\d)\1{3}$/.test(p) || "0123456789".includes(p) || "9876543210".includes(p) ? "Choose a PIN that is not four of the same digit or a straight run." : (first = p, null) });
-      if (!next2) return;
-      const again2 = await askPin("Enter it again", { check: async (p) => p === first ? null : "The two PINs were different." });
-      if (!again2) return;
-      try {
-        await changePin(old, next2);
-        toast("PIN changed");
-      } catch (e) {
-        toast(e.message, { ms: 6e3 });
-      }
-    });
     q("[data-export]")?.addEventListener("click", async () => {
       try {
-        downloadFile(await exportData(), "stackd-account.json");
-        toast("Saved stackd-account.json");
+        const done3 = await saveFile(await exportData(), "stackd-account.json");
+        if (done3 === "handed") toast("Your data was exported");
+        else if (done3 !== "cancelled") toast("This device cannot save files.");
       } catch (e) {
-        toast(e.message);
+        toast(e.message || "The file could not be written.");
       }
     });
     q("[data-delete-account]")?.addEventListener("click", async () => {
@@ -10532,33 +10407,15 @@ ${xref}
         [{ id: "keep", label: "Keep a copy here" }, { id: "remove", label: "Remove from here too", danger: true }]
       );
       if (!keep2) return;
-      let locked2 = false;
-      const pin = await askPin("Enter your PIN", {
-        text: "To delete the account.",
-        forgot: "Forgot your PIN? Use an email code",
-        check: async (p) => {
-          try {
-            await checkPin(p);
-            return null;
-          } catch (e) {
-            if (e.code === "pin_locked") {
-              locked2 = true;
-              return null;
-            }
-            return e.message;
-          }
-        }
-      });
-      if (!pin) return;
-      const ticket = pin === FORGOT || locked2 ? await emailTicket(current()?.email, locked2) : null;
-      if ((pin === FORGOT || locked2) && !ticket) return;
+      const ticket = await emailTicket(current()?.email);
+      if (!ticket) return;
       const typed = await promptDialog("Type DELETE to confirm", { placeholder: "DELETE", confirmLabel: "Delete account" });
       if (typed !== "DELETE") {
         if (typed !== null) toast("Nothing was deleted.");
         return;
       }
       try {
-        await deleteAccount(ticket ? { ticket, keepData: keep2 === "keep" } : { pin, keepData: keep2 === "keep" });
+        await deleteAccount({ ticket, keepData: keep2 === "keep" });
         devices = null;
         if (keep2 === "remove") await removeLocalData();
         toast("Your account was deleted");
@@ -10567,6 +10424,68 @@ ${xref}
         toast(e.message, { ms: 6e3 });
       }
     });
+  }
+
+  // src/ui/lockscreen.js
+  function lockHTML() {
+    return `
+  <main class="screen lock-screen" role="main" aria-label="Stack'd is locked">
+    <div class="lock-card">
+      <span class="lock-icon" aria-hidden="true">${icon("lock", 22)}</span>
+      <h1 class="lock-title">Stack'd is locked</h1>
+      <button type="button" class="btn btn-primary btn-block" data-unlock>Unlock with ${esc(nameOf2(null))}</button>
+    </div>
+  </main>`;
+  }
+  function bindLock() {
+    const btn = app.querySelector("[data-unlock]");
+    const go = async () => {
+      if (await unlock() === "gone") toast(GONE(), { ms: 8e3 });
+    };
+    btn.addEventListener("click", go);
+    btn.focus();
+    status2().then(({ kind }) => {
+      if (btn.isConnected) btn.textContent = `Unlock with ${nameOf2(kind)}`;
+    });
+    if (askByItself()) go();
+  }
+  var GONE = () => `App lock was turned off: this ${isDesktop() ? "PC has no Windows Hello" : "iPhone has no passcode"} any more.`;
+  function lockSectionHTML() {
+    if (!possible()) return "";
+    const now2 = setting(), label = AFTER.find(([v]) => v === now2)[1];
+    const name = `<span data-lock-name>${esc(nameOf2(null))}</span>`;
+    return `
+      <span class="section-title list-label" id="settings-lock">App lock</span>
+      <div class="card list-card">
+        <div class="set-row set-wrap">
+          <span class="lrow-icon">${icon("lock", 18)}</span>
+          <div class="set-text"><span class="set-title">${esc(label)}</span><span class="set-sub">${now2 === "off" ? `The app opens without asking. It can ask for ${name} first.` : `${name} opens it on this device. It locks the screen; it does not encrypt your data.`}</span></div>
+          <button class="btn btn-sm btn-secondary" data-lock-after aria-haspopup="menu" aria-label="Change the app lock">Change</button>
+        </div>
+      </div>`;
+  }
+  function bindLockSection(root = app) {
+    const btn = root.querySelector("[data-lock-after]");
+    if (!btn) return;
+    status2().then(({ kind }) => root.querySelectorAll("[data-lock-name]").forEach((n) => {
+      n.textContent = nameOf2(kind);
+    }));
+    btn.addEventListener("click", () => openMenu(btn, AFTER.map(([v, label]) => ({
+      label,
+      checked: setting() === v,
+      onClick: async () => {
+        if (v === setting()) return;
+        const r = await change(v);
+        if (r === "unavailable") {
+          noticeDialog("Nothing to unlock with yet", isDesktop() ? "Set up Windows Hello first: Windows Settings › Accounts › Sign-in options. A face, a fingerprint or a PIN for Windows will do." : "Set a passcode on this iPhone first: Settings › Face ID & Passcode.");
+          return;
+        }
+        if (r === "ok") {
+          toast(v === "off" ? "App lock is off" : `App lock: ${label.toLowerCase()}`);
+          rerender();
+        }
+      }
+    }))));
   }
 
   // src/ui/settings.js
@@ -10647,6 +10566,7 @@ ${xref}
     <div class="scroll-area">
       ${accountSectionHTML()}
       ${sharedSectionHTML()}
+      ${lockSectionHTML()}
 
       <span class="section-title list-label" id="settings-appearance">Appearance</span>
       <div class="card list-card">
@@ -10799,6 +10719,7 @@ ${xref}
     bindScrollShadow();
     bindAccountSection(app);
     bindSharedSection(app);
+    bindLockSection(app);
     app.querySelectorAll("[data-theme-opt]").forEach((b) => b.addEventListener("click", () => setTheme(b.dataset.themeOpt)));
     app.querySelectorAll("[data-date-format]").forEach((b) => b.addEventListener("click", () => setDateFormat(b.dataset.dateFormat)));
     app.querySelectorAll("[data-prio]").forEach((row2) => {
@@ -10873,18 +10794,18 @@ ${xref}
     });
     const url = app.querySelector("[data-proxy-url]");
     if (url) {
-      let asking = false;
+      let asking2 = false;
       const save2 = async () => {
-        if (asking || url.value.trim() === (S.ai.proxyUrl || "")) return;
+        if (asking2 || url.value.trim() === (S.ai.proxyUrl || "")) return;
         let host = "";
         try {
           host = new URL(url.value.trim()).hostname;
         } catch {
         }
         const known = !host || host === "localhost" || host === "stackdplatform.com" || host.endsWith(".stackdplatform.com");
-        asking = !known;
+        asking2 = !known;
         const refused = !known && !await confirmDialog(`Send your meetings to ${host}?`, "Recordings and transcripts would go to this address instead of the Stack'd service, with your subscriber id. Only use an address you run yourself.", { confirmLabel: "Use it", danger: true });
-        asking = false;
+        asking2 = false;
         if (refused) {
           url.value = S.ai.proxyUrl || "";
           return;
@@ -11672,6 +11593,44 @@ ${xref}
     deleteWithUndo(task.id);
   }
 
+  // src/ui/formatbar.js
+  var formatButtonsHTML = () => FORMATS.map(([cmd, label, glyph]) => `<button type="button" class="ne-tool ne-fmt" data-fmt="${cmd}" aria-pressed="false" aria-label="${label}" title="${label}"><span class="fmt-glyph fmt-${cmd}">${glyph}</span></button>`).join("") + '<span class="fmt-gap" aria-hidden="true"></span>' + LISTS.map(([cmd, label, name]) => `<button type="button" class="ne-tool ne-fmt" data-fmt="${cmd}" aria-pressed="false" aria-label="${label}" title="${label}">${icon(name, 20)}</button>`).join("");
+  var listMark = (before) => /^[-*•][ \u00a0]$/.test(before) ? "insertUnorderedList" : /^1[.)][ \u00a0]$/.test(before) ? "insertOrderedList" : null;
+  var itemAt = (body) => {
+    const n = getSelection()?.anchorNode;
+    const li = (n?.nodeType === 1 ? n : n?.parentElement)?.closest("li");
+    return li && body.contains(li) ? li : null;
+  };
+  function bindLists(body, changed = () => {
+  }) {
+    body.addEventListener("keydown", (e) => {
+      if (e.key !== "Tab" || e.ctrlKey || e.metaKey || e.altKey) return;
+      const li = itemAt(body);
+      if (!li) return;
+      e.preventDefault();
+      if (!e.shiftKey && !li.previousElementSibling) return;
+      exec(e.shiftKey ? "outdent" : "indent");
+      changed();
+    });
+    body.addEventListener("input", (e) => {
+      if (e.inputType !== "insertText" || !/^[ \u00a0]$/.test(e.data || "") || itemAt(body)) return;
+      const s = getSelection(), n = s.anchorNode;
+      if (!s.isCollapsed || n?.nodeType !== 3) return;
+      const cmd = listMark(n.data.slice(0, s.anchorOffset));
+      const before = n.previousSibling;
+      const starts2 = (!before || ["BR", "DIV", "P", "UL", "OL"].includes(before.nodeName)) && (n.parentNode === body || ["DIV", "P"].includes(n.parentNode.nodeName));
+      if (!cmd || !starts2) return;
+      const r = document.createRange();
+      r.setStart(n, 0);
+      r.setEnd(n, s.anchorOffset);
+      s.removeAllRanges();
+      s.addRange(r);
+      document.execCommand("delete");
+      exec(cmd);
+      changed();
+    });
+  }
+
   // src/ui/tagpicker.js
   function openTagPicker({ tags, onChange: onChange3, onClose = null }) {
     let selected = [...tags];
@@ -11778,7 +11737,7 @@ ${xref}
   function formatRowHTML() {
     return `
     <div class="ne-format" role="toolbar" aria-label="Text formatting">
-      ${FORMATS.map(([cmd, label, glyph]) => `<button type="button" class="ne-tool ne-fmt" data-fmt="${cmd}" aria-pressed="false" aria-label="${label}" title="${label}"><span class="fmt-glyph fmt-${cmd}">${glyph}</span></button>`).join("")}
+      ${formatButtonsHTML()}
     </div>`;
   }
   function editorHTML(v, { mode = "composer", expanded = true, formatOpen = false } = {}) {
@@ -11884,6 +11843,7 @@ ${xref}
         set3({ body: sanitize(body.innerHTML) });
         updateAdd();
       });
+      bindLists(body);
       let lastRange = null;
       body.addEventListener("blur", () => {
         const s = window.getSelection();
@@ -12154,7 +12114,7 @@ ${xref}
   function readOnlyHTML(n) {
     const archived = n.status === "archived";
     const left = archived ? 0 : daysLeft(n.deletedAt, RETENTION_DAYS);
-    const status3 = archived ? `Archived ${fmtRelative(n.archivedAt)}` : left === 0 ? "Removed today" : `Removed in ${left} day${left === 1 ? "" : "s"}`;
+    const status4 = archived ? `Archived ${fmtRelative(n.archivedAt)}` : left === 0 ? "Removed today" : `Removed in ${left} day${left === 1 ? "" : "s"}`;
     const items = n.checklist ? sortedChecklist(n.checklist) : [];
     const hasTitle = !!n.title.trim();
     return `
@@ -12167,7 +12127,7 @@ ${xref}
     <div class="scroll-area">
       <div class="notice ${archived ? "notice-neutral" : ""}">
         ${icon(archived ? "archive" : "trash", 18)}
-        <span>${status3}. Restore it to edit.</span>
+        <span>${status4}. Restore it to edit.</span>
       </div>
       <div class="card note-ro" aria-label="${esc(noteTitle(n))}${n.color ? `, ${colorName(n.color)}` : ""}">
         ${colorBarHTML(n.color)}
@@ -12490,6 +12450,8 @@ ${xref}
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, channelCount: 1 } });
     } catch (e) {
+      if (isDesktop()) invoke("mic_ask_again").catch(() => {
+      });
       UI.recorderDenied = true;
       rerender();
       return;
@@ -12628,7 +12590,7 @@ ${xref}
     <button type="button" class="mic-btn" data-record aria-label="Record" aria-pressed="false">${icon("mic", 30)}</button>
     <span class="source-label">Record</span>
     <span class="hint" data-space></span>
-    ${denied ? `<div class="notice"><span>Microphone access was refused. ${globalThis.Capacitor?.isNativePlatform?.() ? `Allow the microphone for ${appName()} in the phone’s Settings, then try again.` : "Allow the microphone for this site in the browser’s address bar, then try again."}</span></div>` : ""}` : '<span class="hint">Recording is not available here; paste or attach a transcript instead.</span>'}
+    ${denied ? `<div class="notice"><span>Microphone access was refused. ${globalThis.Capacitor?.isNativePlatform?.() ? `Allow the microphone for ${appName()} in the phone’s Settings, then try again.` : isDesktop() ? `Press the microphone to be asked again. If nothing asks, allow it in Windows Settings › Privacy & security › Microphone.` : "Allow the microphone for this site in the browser’s address bar, then try again."}</span></div>` : ""}` : '<span class="hint">Recording is not available here; paste or attach a transcript instead.</span>'}
     <div class="source-alt">
       <button type="button" class="btn btn-secondary" data-paste>${icon("clipboard", 18)}Paste transcript</button>
       <button type="button" class="btn btn-secondary" data-attach>${icon("attach", 18)}Attach file</button>
@@ -12644,7 +12606,7 @@ ${xref}
       <span class="rec-clock num" data-clock aria-live="off">00:00 <span class="hint">/ ${fmtDuration(MAX_RECORDING_MS)}</span></span>
       <button type="button" class="stop-btn" data-stop aria-label="Stop recording" aria-pressed="true">${icon("stop", 26)}</button>
     </div>
-    <span class="hint">${inApp() ? "Recording keeps going if the screen locks" : "Keep Stack’d open and the screen on while recording"}</span>
+    <span class="hint">${inApp() ? "Recording keeps going if the screen locks" : isDesktop() ? "Keep this window open and the PC awake while recording" : "Keep Stack’d open and the screen on while recording"}</span>
   </div>`;
   }
   function transcribeHTML(m) {
@@ -13580,7 +13542,7 @@ ${xref}
   function readOnlyHTML2(m) {
     const archived = m.status === "archived";
     const left = archived ? 0 : daysLeft(m.deletedAt, RETENTION_DAYS);
-    const status3 = archived ? `Archived ${fmtRelative(m.archivedAt)}` : left === 0 ? "Removed today" : `Removed in ${left} day${left === 1 ? "" : "s"}`;
+    const status4 = archived ? `Archived ${fmtRelative(m.archivedAt)}` : left === 0 ? "Removed today" : `Removed in ${left} day${left === 1 ? "" : "s"}`;
     return `
   <div class="screen detail-screen is-readonly meeting-screen">
     <header class="page-head detail-top">
@@ -13591,7 +13553,7 @@ ${xref}
     <div class="scroll-area">
       <div class="notice ${archived ? "notice-neutral" : ""}">
         ${icon(archived ? "archive" : "trash", 18)}
-        <span>${status3}. Restore it to edit.</span>
+        <span>${status4}. Restore it to edit.</span>
       </div>
       <h1 class="note-ro-title ${m.title.trim() ? "" : "untitled"}">${esc(meetingTitle(m))}</h1>
       <span class="hint mdate">${esc(dateLine(m))}</span>
@@ -13746,19 +13708,19 @@ ${xref}
   var FIRST_WORD_MS = 5e3;
   var STOP_GRACE_MS = 3e3;
   var cap = () => globalThis.Capacitor;
-  var plugin6 = () => cap()?.Plugins?.SpeechRecognition;
+  var plugin7 = () => cap()?.Plugins?.SpeechRecognition;
   var native3 = () => !!cap()?.isNativePlatform?.();
   var BrowserSR = () => globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
   var browserOnDevice = (SR) => !!SR && typeof SR.available === "function" && "processLocally" in (SR.prototype || {});
   function engine() {
-    if (native3()) return typeof plugin6()?.start === "function" ? "native" : "none";
+    if (native3()) return typeof plugin7()?.start === "function" ? "native" : "none";
     return browserOnDevice(BrowserSR()) ? "browser" : "none";
   }
-  async function status2() {
+  async function status3() {
     const kind = engine();
     if (kind === "none") return { engine: kind, state: "none", permission: null };
     if (kind === "native") {
-      const p = plugin6();
+      const p = plugin7();
       let permission = "prompt", onDevice = false;
       try {
         permission = (await p.checkPermissions())?.speechRecognition || "prompt";
@@ -13783,7 +13745,7 @@ ${xref}
   async function askPermission() {
     if (engine() !== "native") return "granted";
     try {
-      return (await plugin6().requestPermissions())?.speechRecognition || "denied";
+      return (await plugin7().requestPermissions())?.speechRecognition || "denied";
     } catch {
       return "denied";
     }
@@ -13878,7 +13840,7 @@ ${xref}
     return { tap: () => session2.tap(), cancel: () => session2.cancel() };
   }
   async function startNative2(session2, hints2, wire) {
-    const p = plugin6();
+    const p = plugin7();
     const handles = [];
     wire(() => {
       p.stop().catch(() => {
@@ -15136,7 +15098,7 @@ ${xref}
     }
     return out;
   }
-  function read4(text2, ctx) {
+  function read5(text2, ctx) {
     return command(text2, ctx) || parse3(text2, ctx);
   }
 
@@ -15181,9 +15143,10 @@ ${xref}
     return S.tasks.filter((t2) => t2.status === "active" && live.has(t2.listId));
   };
   var plainText = (html) => String(html || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
-  function openVoice({ text: text2 = null } = {}) {
+  function openVoice({ text: text2 = null, typing = false } = {}) {
+    const TITLE2 = typing ? "Say or type" : "Add by voice";
     let session2 = null, closed = false, heardText = "";
-    const { ov, close } = overlay(`<div class="sheet voice-sheet" role="dialog" aria-modal="true" aria-label="Add by voice"></div>`, {
+    const { ov, close } = overlay(`<div class="sheet voice-sheet" role="dialog" aria-modal="true" aria-label="${TITLE2}"></div>`, {
       onClose: () => {
         closed = true;
         session2?.cancel();
@@ -15198,16 +15161,16 @@ ${xref}
       <button class="icon-btn" data-close aria-label="Close">${icon("x")}</button></div>`;
     const bindClose = () => q("[data-close]")?.addEventListener("click", () => close());
     function drawListen({ note = "", canListen = true } = {}) {
-      sheet2.innerHTML = `${head("Add by voice")}
+      sheet2.innerHTML = `${head(TITLE2)}
       <p class="v-privacy">${icon("lock", 14)} Your words stay on this ${where3()}.</p>
-      <div class="v-heard" data-heard aria-live="polite">${heardText ? esc(heardText) : ""}</div>
+      ${typing && !canListen ? "" : `<div class="v-heard" data-heard aria-live="polite">${heardText ? esc(heardText) : ""}</div>`}
       ${canListen ? `
       <div class="v-mic-wrap">
         <button class="v-mic" data-mic aria-label="Start listening">${icon("mic", 28)}</button>
         <span class="v-state" data-state>${esc(note || "Tap to talk")}</span>
-      </div>` : `<p class="v-note" data-state>${esc(note)}</p>`}
+      </div>` : note ? `<p class="v-note" data-state>${esc(note)}</p>` : ""}
       <form class="v-type" data-type>
-        <input class="input" name="t" placeholder="${canListen ? "Or type it here" : "Type what to add"}" autocomplete="off" enterkeyhint="go" maxlength="400">
+        <input class="input" name="t" aria-label="What to add, change or delete" placeholder="${typing ? "Add buy milk to Home for tomorrow" : canListen ? "Or type it here" : "Type what to add"}" autocomplete="off" enterkeyhint="go" maxlength="400">
         <button class="v-go" aria-label="Read it">${icon("chevronRight")}</button>
       </form>
       <button class="v-link" data-examples>What can I say?</button>`;
@@ -15222,12 +15185,28 @@ ${xref}
         if (!t2) return;
         session2?.cancel();
         session2 = null;
-        read5(t2);
+        read6(t2);
       });
       q("[data-mic]")?.addEventListener("click", () => {
         if (session2) session2.tap();
         else start2();
       });
+    }
+    async function begin2() {
+      if (!typing) {
+        drawListen();
+        start2();
+        return;
+      }
+      drawListen({ canListen: false, note: "" });
+      q("[data-type] input").focus();
+      const st = await status3().catch(() => null);
+      if (closed || !q("[data-type]")) return;
+      const typed = q("[data-type] input").value;
+      drawListen(st?.state === "ready" ? {} : { canListen: false, note: "This PC can’t listen without the internet, so type it." });
+      const input = q("[data-type] input");
+      input.value = typed;
+      input.focus();
     }
     function setListening(on, note) {
       const mic = q("[data-mic]");
@@ -15238,7 +15217,7 @@ ${xref}
     }
     async function start2() {
       if (session2 || closed) return;
-      const st = await status2().catch(() => ({ engine: engine(), state: "none", permission: null }));
+      const st = await status3().catch(() => ({ engine: engine(), state: "none", permission: null }));
       if (closed) return;
       if (st.state !== "ready") {
         drawListen({ canListen: false, note: st.state === "none" ? `This ${where3()} can't listen without the internet, so type what to add.` : "English speech is not on this device. Type what to add, or add English in the device's settings." });
@@ -15275,14 +15254,14 @@ ${xref}
             setListening(false, "Nothing was heard. Tap to try again.");
             return;
           }
-          read5(r.text);
+          read6(r.text);
         }
       });
     }
-    function read5(sentence) {
+    function read6(sentence) {
       heardText = sentence;
       const ctx = voiceContext();
-      const r = read4(sentence, ctx);
+      const r = read5(sentence, ctx);
       if (r.kind === "change") return changeCard(r, ctx);
       if (r.kind === "delete") return deleteCard(r, ctx);
       if (r.kind === "task") return taskCard(r);
@@ -15291,7 +15270,7 @@ ${xref}
       return notUnderstood(sentence);
     }
     function notUnderstood(sentence) {
-      sheet2.innerHTML = `${head("Add by voice")}
+      sheet2.innerHTML = `${head(TITLE2)}
       <h3 class="v-title">I didn't understand that</h3>
       <p class="v-said">You said: <q>${esc(sentence)}</q></p>
       <div class="v-actions"><button class="btn btn-secondary" data-form>Open the form</button><button class="btn btn-primary" data-again>Try again</button></div>
@@ -15303,8 +15282,7 @@ ${xref}
       });
       q("[data-again]").addEventListener("click", () => {
         heardText = "";
-        drawListen();
-        start2();
+        begin2();
       });
       q("[data-examples]").addEventListener("click", openExamples);
     }
@@ -15622,11 +15600,8 @@ ${xref}
       buzz("MEDIUM");
       toast(message, { action: { label: "Undo", onClick: undo } });
     }
-    if (text2 !== null) read5(text2);
-    else {
-      drawListen();
-      start2();
-    }
+    if (text2 !== null) read6(text2);
+    else begin2();
     return { close };
   }
   function dueLabel(due, dueTime) {
@@ -15671,7 +15646,7 @@ ${xref}
       <div class="sheet-handle"></div>
       <div class="sheet-head"><span class="section-title">What can I say?</span><button class="icon-btn" data-close aria-label="Close">${icon("x")}</button></div>
       ${shownExamples().map(([group, lines2]) => `<div class="say-group"><span class="microlabel">${esc(group)}</span>${lines2.map((l) => `<div class="say">${esc(l)}</div>`).join("")}</div>`).join("")}
-      <p class="tip">${icon("plus", 14)} Press and hold + to start talking straight away.</p>
+      <p class="tip">${isDesktop2.matches ? "Ctrl + K opens this from anywhere." : `${icon("plus", 14)} Press and hold + to start talking straight away.`}</p>
     </div>`);
     ov.querySelector("[data-close]").addEventListener("click", () => close());
     ov.querySelector("[data-close]").focus();
@@ -15749,7 +15724,7 @@ ${xref}
           ${t2.subtasks.map((s) => `
           <div class="subrow ${s.done ? "done" : ""}">
             <input type="checkbox" aria-label="${esc(`${s.done ? "Reopen" : "Complete"}: ${s.title}`)}" class="check sm" ${s.done ? "checked" : ""} ${readOnly ? "disabled" : `data-sub="${s.id}"`}>
-            <span class="s-title">${esc(s.title)}</span>
+            <span class="s-title" ${readOnly ? "" : `data-subtext="${s.id}" role="button" tabindex="0" title="Tap to edit"`}>${esc(s.title)}</span>
             ${readOnly ? "" : `<button class="s-del" data-subdel="${s.id}" aria-label="Delete subtask">${icon("x", 16)}</button>`}
           </div>`).join("")}
           ${readOnly ? "" : `
@@ -15774,14 +15749,18 @@ ${xref}
         <span class="section-title" id="desc-label">Description</span>
         <div class="desc-body" data-desc-body contenteditable="true" tabindex="0" role="textbox" aria-multiline="true" aria-labelledby="desc-label" data-placeholder="Add a description…">${html}</div>
         <div class="desc-tools" role="toolbar" aria-label="Text formatting" hidden>
-          ${FORMATS.map(([cmd, label, glyph]) => `<button type="button" class="ne-tool ne-fmt" data-fmt="${cmd}" aria-pressed="false" aria-label="${label}" title="${label}"><span class="fmt-glyph fmt-${cmd}">${glyph}</span></button>`).join("")}
+          ${formatButtonsHTML()}
           <span class="spacer"></span>
           <button type="button" class="btn btn-sm btn-primary" data-desc-done>Done</button>
         </div>
       </div>`;
   }
   var flushDescription = null;
-  window.addEventListener("pagehide", () => flushDescription?.());
+  var flushSubtask = null;
+  window.addEventListener("pagehide", () => {
+    flushDescription?.();
+    flushSubtask?.();
+  });
   document.addEventListener("selectionchange", () => {
     const body = document.activeElement;
     if (!body?.matches?.("[data-desc-body]")) return;
@@ -15824,6 +15803,7 @@ ${xref}
       exec(cmd);
       changed();
     };
+    bindLists(body, changed);
     body.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
         e.preventDefault();
@@ -15855,6 +15835,7 @@ ${xref}
   }
   function detailHTML() {
     flushDescription?.();
+    flushSubtask?.();
     const t2 = taskById(UI.detailId);
     if (!t2) {
       UI.screen = "list";
@@ -16038,6 +16019,55 @@ ${xref}
         commit();
       } } });
     }));
+    app.querySelectorAll("[data-subtext]").forEach((span) => {
+      const edit = () => {
+        const title = () => taskById(t2.id)?.subtasks.find((s) => s.id === span.dataset.subtext)?.title;
+        if (title() === void 0) return;
+        const box = document.createElement("textarea");
+        box.className = "s-edit";
+        box.rows = 1;
+        box.value = title();
+        box.enterKeyHint = "done";
+        box.setAttribute("aria-label", "Subtask");
+        const fit = () => {
+          box.style.height = "auto";
+          box.style.height = `${box.scrollHeight}px`;
+        };
+        let over = false;
+        const save2 = () => setSubtaskTitle(t2.id, span.dataset.subtext, box.value);
+        const finish6 = (keep2) => {
+          if (over) return;
+          over = true;
+          flushSubtask = null;
+          if (keep2) save2();
+          const now2 = title() ?? span.textContent, row2 = box.parentElement;
+          span.textContent = now2;
+          row2?.querySelector(".check")?.setAttribute("aria-label", `${row2.classList.contains("done") ? "Reopen" : "Complete"}: ${now2}`);
+          box.replaceWith(span);
+        };
+        span.replaceWith(box);
+        fit();
+        box.focus();
+        box.setSelectionRange(box.value.length, box.value.length);
+        flushSubtask = save2;
+        box.addEventListener("input", fit);
+        box.addEventListener("blur", () => finish6(true));
+        box.addEventListener("keydown", (e) => {
+          if (e.isComposing || e.key !== "Enter" && e.key !== "Escape") return;
+          e.preventDefault();
+          e.stopPropagation();
+          finish6(e.key === "Enter");
+          span.focus();
+        });
+      };
+      span.addEventListener("click", edit);
+      span.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && e.target === span) {
+          e.preventDefault();
+          edit();
+        }
+      });
+    });
     const input = app.querySelector(".addsub-input");
     input.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && input.value.trim()) {
@@ -16052,7 +16082,7 @@ ${xref}
     const o = t2.origin || t2;
     const from = `${listById(o.listId)?.name || "Deleted board"} · ${laneName(o.listId, o.lane)}`;
     const left = archived ? 0 : daysLeft(t2.deletedAt, RETENTION_DAYS);
-    const status3 = archived ? `Archived ${fmtRelative(t2.archivedAt)}` : left === 0 ? "Removed today" : `Removed in ${left} day${left === 1 ? "" : "s"}`;
+    const status4 = archived ? `Archived ${fmtRelative(t2.archivedAt)}` : left === 0 ? "Removed today" : `Removed in ${left} day${left === 1 ? "" : "s"}`;
     const note = scheduleNote(t2);
     const row2 = (label, value) => `
         <div class="kv-row">
@@ -16069,7 +16099,7 @@ ${xref}
     <div class="scroll-area">
       <div class="notice ${archived ? "notice-neutral" : ""}">
         ${icon(archived ? "archive" : "trash", 18)}
-        <span>${status3} · from ${esc(from)}. Restore it to edit.</span>
+        <span>${status4} · from ${esc(from)}. Restore it to edit.</span>
       </div>
       <div class="detail-head">
         <div class="detail-title-row">
@@ -16406,7 +16436,7 @@ ${xref}
       } } });
     }, 250);
   }
-  function open3(id) {
+  function open4(id) {
     if (!taskById(id)) return;
     UI.detailId = id;
     UI.detailFrom = "all";
@@ -16440,11 +16470,11 @@ ${xref}
       c.addEventListener("change", () => complete(c.dataset.agendaCheck, c.closest(".ag-row")));
     });
     app.querySelectorAll("[data-agenda-id]").forEach((row2) => {
-      row2.addEventListener("click", () => open3(row2.dataset.agendaId));
+      row2.addEventListener("click", () => open4(row2.dataset.agendaId));
       row2.addEventListener("keydown", (e) => {
         if (e.target === row2 && (e.key === "Enter" || e.key === " ")) {
           e.preventDefault();
-          open3(row2.dataset.agendaId);
+          open4(row2.dataset.agendaId);
         }
       });
     });
@@ -16768,6 +16798,7 @@ ${xref}
   <div class="shell">
     <aside class="sidebar">
       <div class="brand">${markSVG({ height: 12, className: "brand-mark" })}<div class="brand-name">STACK'D</div></div>
+      <button type="button" class="side-say" data-say aria-keyshortcuts="Control+K Meta+K">${icon("mic", 16)}<span class="name">Say or type…</span><kbd aria-hidden="true">${/Mac/.test(navigator.platform || "") ? "⌘ K" : "Ctrl K"}</kbd></button>
       ${invitations().length ? `<div class="side-invites">${invitesHTML()}</div>` : ""}
       <span class="section-title side-label">Boards</span>
       <div class="side-item side-notes ${onAgenda ? "active" : ""}" data-open-agenda role="button" tabindex="0" aria-label="All open tasks, ${openAcrossBoards().length} open${toneSaid(dueTone(openAcrossBoards()))}">
@@ -16814,6 +16845,7 @@ ${xref}
   function bindDesktop() {
     bindBoardRows(".side-item[data-id]");
     app.querySelector("[data-newlist]").addEventListener("click", newBoard);
+    app.querySelector("[data-say]").addEventListener("click", () => openVoice({ typing: true }));
     bindFolderLinks();
     bindInvites(app);
     bindSharedChip(app);
@@ -16870,78 +16902,6 @@ ${xref}
       bindReorder(row2, row2, taskReorder(t2, ".tgrid-row"));
     });
     bindKanban();
-  }
-
-  // src/ui/lockscreen.js
-  function lockHTML() {
-    const a = current();
-    const out = lockedOut();
-    if (out) return `
-  <main class="screen lock-screen" role="main" aria-label="Stack'd is locked">
-    <div class="lock-card">
-      <span class="lock-icon" aria-hidden="true">${icon("lock", 22)}</span>
-      <h1 class="lock-title">Stack'd is locked</h1>
-      <p class="hint">This device was signed out of ${esc(out.email)}. Sign in again to open it, or remove the data from this device.</p>
-      <button type="button" class="btn btn-primary btn-block" data-signin-again>Sign in again</button>
-      <button type="button" class="btn btn-ghost btn-block danger" data-remove-here>Remove the data from this device</button>
-    </div>
-  </main>`;
-    const changed = lockReason() === "pin_required";
-    return `
-  <main class="screen lock-screen" role="main" aria-label="Stack'd is locked">
-    <div class="lock-card">
-      <span class="lock-icon" aria-hidden="true">${icon("lock", 22)}</span>
-      <h1 class="lock-title">Stack'd is locked</h1>
-      <p class="hint">${changed ? "Your PIN was changed on another device. Enter the new PIN." : esc(a?.email || "")}</p>
-      ${pinpadHTML({ label: changed ? "Enter the new PIN" : "Enter your PIN" })}
-      <button type="button" class="btn btn-ghost btn-block" data-bio hidden>${icon("lock", 16)}Use Face ID or fingerprint</button>
-      <button type="button" class="btn btn-ghost btn-block" data-forgot>Forgot your PIN?</button>
-    </div>
-  </main>`;
-  }
-  var waitTimer = null;
-  function bindLock() {
-    const out = lockedOut();
-    if (out) {
-      app.querySelector("[data-signin-again]").addEventListener("click", () => openSignIn({ mode: "signin", email: out.email }));
-      app.querySelector("[data-remove-here]").addEventListener("click", async () => {
-        const ok = await confirmDialog("Remove the data from this device?", "The boards, tasks, notes and meetings on this device are deleted, and the recordings made on it. What was synced stays in the account.", { confirmLabel: "Remove", danger: true });
-        if (ok) await removeLocalData();
-      });
-      app.querySelector("[data-signin-again]").focus();
-      return;
-    }
-    const pad8 = bindPinpad(app, {
-      onComplete: async (pin) => {
-        const r = await unlockWithPin(pin);
-        if (r.ok || r.code === "signed_out") return;
-        if (r.code === "wait" && r.waitMs) {
-          pad8.error(r.message);
-          pad8.disable(true);
-          clearTimeout(waitTimer);
-          waitTimer = setTimeout(() => {
-            pad8.disable(false);
-            pad8.error("");
-          }, r.waitMs);
-          return;
-        }
-        pad8.error(r.message);
-        if (r.code === "pin_locked") app.querySelector("[data-forgot]").textContent = "Reset your PIN with an email code";
-      }
-    });
-    pad8.focus();
-    app.querySelector("[data-forgot]").addEventListener("click", async () => {
-      const ok = await confirmDialog("Reset your PIN?", "We send a code to your email. After the reset, your other devices are signed out.", { confirmLabel: "Send a code" });
-      if (ok) openSignIn({ mode: "signin", email: current()?.email });
-    });
-    biometricsAvailable().then((kind) => {
-      if (!kind || !settings().biometrics) return;
-      const b = app.querySelector("[data-bio]");
-      if (!b) return;
-      b.hidden = false;
-      b.addEventListener("click", () => unlockWithBiometrics());
-      unlockWithBiometrics();
-    });
   }
 
   // src/ui/approval.js
@@ -17101,7 +17061,6 @@ ${xref}
     if (wasLocked && !on) request2("unlock");
     wasLocked = on;
   });
-  onPinRequired(() => lock("pin_required"));
   onGone((name) => toast(`You are no longer on “${name}”`, { ms: 6e3 }));
   var shownInvites = "";
   onShared((sh) => {
@@ -17129,13 +17088,13 @@ ${xref}
     }
     rerender();
   });
-  function syncSoon(reason2) {
+  function syncSoon(reason) {
     if (!signedIn()) return;
     if (!started()) {
       if (!locked()) startSync();
       return;
     }
-    request2(reason2);
+    request2(reason);
   }
   ready.then(() => syncSoon("boot"));
   onChange2(() => render());
@@ -17151,6 +17110,12 @@ ${xref}
     if (document.visibilityState === "visible") syncSoon("poll");
   }, POLL_MS);
   ["pointerdown", "keydown"].forEach((t2) => document.addEventListener(t2, () => touch2(), { passive: true, capture: true }));
+  document.addEventListener("keydown", (e) => {
+    if (e.key.toLowerCase() !== "k" || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.repeat) return;
+    if (!S.onboarded || locked() || waiting()) return;
+    e.preventDefault();
+    if (!document.querySelector(".overlay")) openVoice({ typing: true });
+  });
   setMediaRemover((keys) => keys.forEach((k) => remove2(k).catch(() => {
   })));
   cleanUpDeleted();
@@ -17303,12 +17268,12 @@ ${xref}
         layer.style.transform = at(p);
         dim.style.opacity = String(p);
       },
-      settle: (open4) => {
-        if (open4) app.querySelectorAll(".bottom-nav [data-nav]").forEach((b) => b.classList.toggle("active", b.dataset.nav === "lists"));
+      settle: (open5) => {
+        if (open5) app.querySelectorAll(".bottom-nav [data-nav]").forEach((b) => b.classList.toggle("active", b.dataset.nav === "lists"));
         dim.style.transition = "opacity 220ms ease";
-        dim.style.opacity = open4 ? "1" : "0";
-        slideTo(layer, at(open4 ? 1 : 0), () => {
-          if (open4) {
+        dim.style.opacity = open5 ? "1" : "0";
+        slideTo(layer, at(open5 ? 1 : 0), () => {
+          if (open5) {
             UI.menuSlide = false;
             UI.screen = "lists";
             rerender();
@@ -17332,15 +17297,15 @@ ${xref}
         under.style.transform = behind(p);
         shade.style.opacity = String(1 - p);
       },
-      settle: (open4) => {
+      settle: (open5) => {
         under.style.transition = "transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1)";
-        under.style.transform = behind(open4 ? 1 : 0);
+        under.style.transform = behind(open5 ? 1 : 0);
         shade.style.transition = "opacity 220ms ease";
-        shade.style.opacity = open4 ? "0" : "1";
-        slideTo(app, at(open4 ? 1 : 0), () => {
+        shade.style.opacity = open5 ? "0" : "1";
+        slideTo(app, at(open5 ? 1 : 0), () => {
           app.style.transform = "";
           app.classList.remove("is-peeking");
-          if (open4) {
+          if (open5) {
             if (to === "folders") UI.detailId = null;
             UI.screen = to;
             rerender();
@@ -17364,13 +17329,13 @@ ${xref}
         if (m) m.style.transform = at(p);
         dim.style.opacity = String(1 - p);
       },
-      settle: (open4) => {
-        if (open4) app.querySelectorAll(".bottom-nav [data-nav]").forEach((b) => b.classList.toggle("active", b.dataset.nav === to));
+      settle: (open5) => {
+        if (open5) app.querySelectorAll(".bottom-nav [data-nav]").forEach((b) => b.classList.toggle("active", b.dataset.nav === to));
         dim.style.transition = "opacity 220ms ease";
-        dim.style.opacity = open4 ? "0" : "1";
+        dim.style.opacity = open5 ? "0" : "1";
         const done3 = () => {
           app.classList.remove("is-leaving");
-          if (open4 && UI.screen === "lists") {
+          if (open5 && UI.screen === "lists") {
             UI.screen = to;
             rerender();
             if (sameAsLeft()) putScroll(app, cameFrom.scroll);
@@ -17381,7 +17346,7 @@ ${xref}
           endPeek(peek);
         };
         const m = menu();
-        if (m) slideTo(m, at(open4 ? 1 : 0), done3);
+        if (m) slideTo(m, at(open5 ? 1 : 0), done3);
         else done3();
       }
     };

@@ -64,7 +64,7 @@ assert.equal(imp.dateOrderOf(['03/04/2026', '04/25/2026']), 'mdy');
 assert.equal(imp.dateOrderOf(['03/04/2026', '05/06/2026']), 'ambiguous');
 assert.equal(imp.dateOrderOf(['2026-04-03', '']), 'none');
 assert.equal(imp.toDescription('Read the **new** plan, _then_ ~~wait~~ call.\n\n- one\n[site](https://example.test "t") and [https://example.test](https://example.test)'),
-  'Read the <b>new</b> plan, <i>then</i> <s>wait</s> call.<br><br>- one<br>site (https://example.test) and https://example.test');
+  'Read the <b>new</b> plan, <i>then</i> <s>wait</s> call.<br><br><ul><li>one</li></ul>site (https://example.test) and https://example.test');
 assert.equal(imp.toDescription('<script>alert(1)</script><img src=x onerror=alert(2)> 2 * 3 * 4'), '&lt;script&gt;alert(1)&lt;/script&gt;&lt;img src=x onerror=alert(2)&gt; 2 * 3 * 4', 'markup in a file is text');
 assert.deepEqual(imp.parseChecklist('[x] Call A; then B'), [{ title: 'Call A; then B', done: true }], 'a box on one line is one item, whatever it holds');
 {

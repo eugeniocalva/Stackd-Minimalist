@@ -6,6 +6,10 @@
    cannot know what the browser, or the person, then does with it: so the
    result says "handed", never "saved".
 
+   In the Windows app Windows' own Save dialog asks where (PRD 1.7.0 part
+   G4); closing it is "cancelled". If the dialog cannot open, the file goes
+   to Downloads, as in a browser.
+
    In the iPhone app a download link does nothing. There the
    file is written to the app's cache with the Filesystem plugin and handed
    to the system's share sheet with the Share plugin (decision 13): Save to
@@ -14,6 +18,8 @@
    in the cache is removed once the sheet has answered. Capacitor puts its
    plugins on window.Capacitor.Plugins before any page script runs, so they
    are used from there, with no import (a bare import would blank the app). */
+
+import { isDesktop } from './desktop.js';
 
 const native = () => !!globalThis.Capacitor?.isNativePlatform?.();
 const plugins = () => globalThis.Capacitor?.Plugins || {};
@@ -43,9 +49,26 @@ async function shareNative(blob, name) {
   }
 }
 
+/** → 'handed' | 'cancelled', or null when no dialog could be shown. */
+async function saveDialog(blob, name) {
+  let file;
+  try {
+    const type = blob.type.split(';')[0], ext = /\.[a-z0-9]+$/i.exec(name)?.[0];
+    file = await window.showSaveFilePicker({ suggestedName: name, ...(type && ext ? { types: [{ accept: { [type]: [ext] } }] } : {}) });
+  } catch (e) { return e?.name === 'AbortError' ? 'cancelled' : null; }   // null: too long after the click, or no such dialog
+  const out = await file.createWritable();
+  await out.write(blob);
+  await out.close();
+  return 'handed';
+}
+
 /** @returns {Promise<'handed' | 'cancelled' | 'unavailable'>} Throws when writing the file failed. */
 export async function saveFile(blob, name) {
   if (native()) return shareNative(blob, name);
+  if (isDesktop() && typeof window.showSaveFilePicker === 'function') {
+    const done = await saveDialog(blob, name);
+    if (done) return done;
+  }
   if (typeof document === 'undefined' || !globalThis.URL?.createObjectURL) return 'unavailable';
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');

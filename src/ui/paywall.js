@@ -14,6 +14,8 @@ import { allowance, errorFor, isOnline, ALLOWANCE_TTL_MS } from '../ai.js';
 import { available, offerings, buy, restore, manageUrl, PAID_TIERS, platform } from '../purchases.js';
 import { TERMS_URL, PRIVACY_URL } from '../legal.js';
 import * as agesignal from '../agesignal.js';
+import * as account from '../account.js';
+import { isDesktop } from '../desktop.js';
 
 /* the store says the user is under 18 (docs/prd-age-signals.md §04, 3) */
 const MINOR_LINE = 'Plans need a parent’s approval, given in your store account.';
@@ -85,8 +87,8 @@ export const renewalLine = (price) => `${price} per month, renews automatically 
 function cardHTML(tier, current) {
   const price = prices[tier] || PLAN_PRICES[tier];
   const isCurrent = current === tier;
-  const action = !available() ? ''
-    : isCurrent ? '<span class="tag tag-done">Current plan</span>'
+  const action = isCurrent ? '<span class="tag tag-done">Current plan</span>'
+    : !available() ? ''
     : agesignal.isMinor() ? `<span class="hint">${esc(MINOR_LINE)}</span>`
     : `<button type="button" class="btn ${current === 'free' || current === 'tester' ? 'btn-primary' : 'btn-secondary'} btn-sm" data-buy="${tier}">${current === 'free' || current === 'tester' ? 'Subscribe' : PAID_TIERS.indexOf(tier) > PAID_TIERS.indexOf(current) ? 'Upgrade' : 'Switch'}</button>`;
   return `
@@ -139,7 +141,9 @@ export function planSectionHTML() {
   </div>
   <p class="hint set-hint">${available()
     ? 'Monthly subscriptions renew automatically until cancelled in your store account. The allowance resets on the renewal date; unused minutes and summaries do not carry over.'
-    : 'Subscribe in the Minimalist app on iPhone; the plan then applies there. Monthly subscriptions renew until cancelled.'}
+    : `Plans are bought in the iPhone app. ${account.signedIn()
+      ? `They belong to your account, so they work ${isDesktop() ? 'on this PC' : 'here'} too.`
+      : `Sign in with the same account on both and they work ${isDesktop() ? 'on this PC' : 'here'} too.`} Monthly subscriptions renew until cancelled.`}
     <a href="${TERMS_URL}" target="_blank" rel="noopener">Terms</a> · <a href="${PRIVACY_URL}" target="_blank" rel="noopener">Privacy</a></p>`;
 }
 

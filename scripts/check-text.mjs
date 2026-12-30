@@ -1,9 +1,10 @@
 /* Checks for src/richtext.js (note bodies: sanitised HTML subset) — `npm run
    check`. Pure string module, so no browser stand-ins are needed. */
 import assert from 'node:assert/strict';
-import { ALLOWED_TAGS, sanitize, fromPlain, toText, firstLine, isEmpty, FORMATS, SHORTCUTS } from '../src/richtext.js';
+import { bodyLines, ALLOWED_TAGS, sanitize, fromPlain, toText, firstLine, isEmpty, FORMATS, SHORTCUTS } from '../src/richtext.js';
+import { listMark } from '../src/ui/formatbar.js';
 
-assert.deepEqual(ALLOWED_TAGS, ['br', 'b', 'i', 'u', 's']);
+assert.deepEqual(ALLOWED_TAGS, ['br', 'b', 'i', 'u', 's', 'ul', 'ol', 'li']);
 assert.deepEqual(FORMATS.map((f) => f[0]), ['bold', 'italic', 'underline', 'strikeThrough']);
 assert.deepEqual(Object.values(SHORTCUTS), ['bold', 'italic', 'underline', 'strikeThrough']);
 
@@ -35,7 +36,7 @@ assert.equal(sanitize('<b>a</b><b>b</b>'), '<b>a</b><b>b</b>');
 assert.equal(sanitize('<div><b>a</b></div><div><br></div><div>b</div>'), '<b>a</b><br><br>b');
 assert.equal(sanitize('<b>bold<div>next line</div></b>'), '<b>bold<br>next line</b>');
 assert.equal(sanitize('<h1>Title</h1><p>Some <strong>bold</strong>, <em>it</em> and <a href="https://x.y" target="_blank">a link</a>.</p><ul><li>one</li><li>two</li></ul>'),
-  'Title<br>Some <b>bold</b>, <i>it</i> and a link.<br>one<br>two');
+  'Title<br>Some <b>bold</b>, <i>it</i> and a link.<ul><li>one</li><li>two</li></ul>');
 assert.equal(sanitize('<p class=MsoNormal><b><span style=\'font-size:12.0pt;font-family:"Calibri"\'>Bold</span></b> plain<o:p></o:p></p><p class=MsoNormal><u>under</u></p>'),
   '<b>Bold</b> plain<br><u>under</u>');
 assert.equal(sanitize('<span style="font-weight:bold">css bold</span>'), 'css bold', 'CSS-only styling is not kept (tags only)');
@@ -49,6 +50,32 @@ assert.equal(sanitize('<br onclick="x()">a'), 'a');                       // att
 for (const s of ['one<br>two', 'a &lt; b', '<div>x</div><div>y</div>', '<b>q</b> &amp; r', '<b><i>x</i></b><br><u>y</u>', '<b>open', '<b><i>x</b>y</i>']) {
   assert.equal(sanitize(sanitize(s)), sanitize(s));
 }
+
+/* lists (PRD 1.7.0 decision 157): one way to write each, whatever they come from; and stable */
+for (const [from, to, why] of [
+  ['<p>Intro:</p><ul>\n<li><p>one</p></li>\n<li><p>two <strong>b</strong></p></li>\n</ul><p>After</p>', 'Intro:<ul><li>one</li><li>two <b>b</b></li></ul>After', 'as Trello copies it'],
+  ['<ul><li>a</li><ul><li>b</li></ul><li>c</li></ul>', '<ul><li>a<ul><li>b</li></ul></li><li>c</li></ul>', 'as Chrome indents it'],
+  ['<ol><li>a<br>second line</li><li>b</li></ol>', '<ol><li>a<br>second line</li><li>b</li></ol>', 'a line break in an item'],
+  ['a<br><br><ul><li>x</li></ul><br>b', 'a<br><br><ul><li>x</li></ul><br>b', 'blank lines around a list'],
+  ['a<br><ul><li>x</li></ul><div>b</div>', 'a<ul><li>x</li></ul>b', 'a break the list already makes'],
+  ['<ul><li></li><li><br></li><li>x</li></ul>', '<ul><li>x</li></ul>', 'empty items go'],
+  ['<ul><li></li></ul>', '', 'an empty list is nothing'],
+  ['<b>a<ul><li>x</li></ul></b>c', '<b>a</b><ul><li><b>x</b></li></ul>c', 'a style across a list'],
+  ['<ul onclick="x()" class=y><li style="a"><img src=x onerror=alert(1)>pic<script>1</script></li></ul>', '<ul><li>pic</li></ul>', 'nothing else gets through'],
+  ['<li>alone</li><li>too</li>', 'alone<br>too', 'items without a list are lines'],
+  [`${'<ul><li>x'.repeat(9)}${'</li></ul>'.repeat(9)}`, null, 'too deep'],
+  ['</ul></li>a<ul><li>b', 'a<ul><li>b</li></ul>', 'unbalanced'],
+]) {
+  const s = sanitize(from);
+  if (to !== null) assert.equal(s, to, why);
+  assert.equal(sanitize(s), s, `stable: ${why}`);
+  assert.equal((s.match(/<ul>|<ol>/g) || []).length, (s.match(/<\/ul>|<\/ol>/g) || []).length, `balanced: ${why}`);
+}
+assert.equal((sanitize('<ul><li>x'.repeat(9)).match(/<ul>/g)).length, 5, 'five levels at most');
+assert.equal(toText('a<ul><li>one</li><li>two</li></ul>b'), 'a\none\ntwo\nb');
+assert.equal(isEmpty('<ul><li></li></ul>'), true);
+assert.deepEqual(bodyLines('t<ol><li>a<ul><li>b</li></ul></li><li>c</li></ol>').map((l) => [l.depth, l.marker, l.html]), [[0, '', 't'], [1, '1.', 'a'], [2, '•', 'b'], [1, '2.', 'c']]);
+assert.deepEqual(['- ', '* ', '1. ', '1) ', '-', '2. ', 'a- '].map(listMark), ['insertUnorderedList', 'insertUnorderedList', 'insertOrderedList', 'insertOrderedList', null, null, null]);
 
 // null / undefined are empty bodies
 assert.equal(sanitize(null), '');

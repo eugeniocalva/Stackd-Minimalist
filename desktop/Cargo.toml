@@ -23,9 +23,16 @@ tauri = { version = "=2.13.1", features = [] }
 tauri-plugin-single-instance = "=2.5.5"
 tauri-plugin-window-state = "=2.5.1"
 tauri-plugin-opener = "=2.7.3"
-# The session token and the lock's PIN check: Windows Credential Manager, the
-# Mac's Keychain (decision 145). No Linux store: there is no Linux app.
+# The session token: Windows Credential Manager, the Mac's Keychain
+# (decision 145). No Linux store: there is no Linux app.
 keyring = { version = "=3.6.3", default-features = false, features = ["windows-native", "apple-native"] }
+
+# Windows Hello for the app lock (decision 155): the version Tauri itself uses.
+[target.'cfg(windows)'.dependencies]
+windows = { version = "=0.62.2", features = ["Security_Credentials_UI", "Win32_Foundation", "Win32_System_WinRT"] }
+windows-future = "=0.3.2"
+# To ask for the microphone again after a No: the version Tauri itself uses.
+webview2-com = "=0.39.1"
 
 [profile.release]
 codegen-units = 1

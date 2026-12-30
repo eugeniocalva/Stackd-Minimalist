@@ -836,4 +836,21 @@ assert.equal(S.meetings.length, 0);
   Object.assign(UI, keep);
 }
 
+/* a subtask's text can be changed (PRD 1.7.0 decision 160) */
+{
+  store.addTask({ title: 'Has a subtask', listId: store.activeLists()[0].id });
+  const card = S.tasks.findLast((x) => x.title === 'Has a subtask');
+  card.subtasks.push({ id: 'sub1', title: 'Send the emial', done: true }, { id: 'sub2', title: 'Other', done: false });
+  card.updatedAt = 1;
+  store.setSubtaskTitle(card.id, 'sub1', '  Send the\n email ');
+  assert.deepEqual(card.subtasks.map((s) => [s.id, s.title, s.done]), [['sub1', 'Send the email', true], ['sub2', 'Other', false]], 'only the text, on one line');
+  assert.ok(card.updatedAt > 1, 'the task counts as changed, so it syncs');
+  assert.match(localStorage.getItem('stackd-v2'), /Send the email/, 'saved');
+  store.setSubtaskTitle(card.id, 'sub1', '   ');
+  assert.equal(card.subtasks[0].title, 'Send the email', 'emptied, it keeps its text');
+  store.archiveTask(card.id);
+  store.setSubtaskTitle(card.id, 'sub1', 'Changed'); store.setSubtaskTitle(card.id, 'gone', 'x');
+  assert.equal(card.subtasks[0].title, 'Send the email', 'an archived task is read only');
+}
+
 console.log('check-store: all assertions passed');

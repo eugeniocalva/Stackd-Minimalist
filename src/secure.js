@@ -1,5 +1,5 @@
 /* Protected storage in the shells (PRD-accounts AC-04.6): the session
-   token and the lock's PIN verifier. On the iPhone they go to the Keychain
+   token. On the iPhone it goes to the Keychain
    through our own plugin, plugins/secure-storage (PRD 1.7.0 decision 144),
    reached through the bridge like every other plugin (no import, so the
    module build keeps loading on the web): Capacitor.Plugins.SecureStorage
