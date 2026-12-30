@@ -284,9 +284,12 @@ export function bindListsMenu() {
 
 /* — mobile: bottom nav pill + FAB (hidden on the detail screen) — */
 
+/* Tasks is All open tasks, the page the app opens on; a board is reached from
+   Boards, which stays lit while one is open (PRD 1.7.0 decision 150). */
+const tabOf = (screen) => (screen === 'list' ? 'lists' : screen);
 export function mobileNavHTML() {
   const item = (screen, label, name) => `
-    <button class="nav-item ${UI.screen === screen ? 'active' : ''}" data-nav="${screen}" aria-label="${label}">
+    <button class="nav-item ${tabOf(UI.screen) === screen ? 'active' : ''}" data-nav="${screen}" aria-label="${label}"${tabOf(UI.screen) === screen ? ' aria-current="page"' : ''}>
       <span class="nav-icon">${icon(name, 24)}</span>
       ${screen === 'lists' && invitations().length ? '<span class="nav-dot" aria-hidden="true"></span>' : ''}
       <span class="nav-item-indicator"></span>
@@ -295,7 +298,7 @@ export function mobileNavHTML() {
   <nav class="bottom-nav">
     <div class="nav-pill">
       ${item('lists', invitations().length ? 'Boards, an invitation is waiting' : 'Boards', 'grid')}
-      ${item('list', 'Tasks', 'tasks')}
+      ${item('all', 'All open tasks', 'tasks')}
       ${item('notes', 'Notes', 'note')}
       ${item('folders', 'Archive & Bin', 'archive')}
     </div>
@@ -310,6 +313,7 @@ export function bindMobileNav() {
       if (UI.screen === target) return;
       if (target === 'folders') { openFolder(UI.folder); return; }
       if (target === 'notes') { openNotes(); return; }
+      if (target === 'all') { openAgenda(); return; }
       UI.screen = target; rerender();
     }));
   /* one "+" everywhere: it opens the Add menu (PRD-improvements US-09) */

@@ -110,8 +110,14 @@ const V1_REMINDER_TIME = { 'Morning · 9:00 AM': '09:00', 'Noon · 12:00 PM': '1
 export let S = migrate();
 
 /* transient UI state (not persisted) */
+/** The page the app opens on, on every device: All open tasks (PRD 1.7.0
+    decision 149). It was the last open board until build 31. */
+export const HOME = 'all';
+/** Coming back after this long opens HOME again (decision 151); sooner, the
+    app is where it was left. */
+export const AWAY_MS = 30 * 60_000;
 export const UI = {
-  screen: 'list',        // 'lists' | 'list' | 'detail' | 'folders' | 'settings' | 'notes' | 'note' | 'meetings' | 'meeting'
+  screen: HOME,          // 'all' | 'lists' | 'list' | 'detail' | 'folders' | 'settings' | 'notes' | 'note' | 'meetings' | 'meeting'
   folder: 'archived',    // which tab the folders screen shows
   folderKind: 'tasks',   // 'tasks' | 'notes' | 'meetings' | 'boards' — segment inside a folder
   menuSlide: false,      // the next render of the main menu slides in from the left (swipe)
@@ -123,7 +129,7 @@ export const UI = {
   recorderDenied: false, // the microphone permission was refused on the last attempt
   sortMenu: false,
   detailFrom: null,      // 'all' when a card was opened from All open tasks, so Back returns there
-  lastPage: 'list',      // the last top-level page shown: the menu marks All open tasks when it is 'all' (decision 130)
+  lastPage: HOME,        // the last top-level page shown: the menu marks All open tasks when it is 'all' (decision 130)
   refocusAddsub: false,
   composer: { expanded: false, formatOpen: false, focus: null },   // Notes composer; focus = field to refocus after a render
   query: '',             // search text of the current screen; cleared on screen / board change
@@ -580,7 +586,8 @@ export function setAgendaSort(sort) {
 
 const touch = (t) => { t.updatedAt = Date.now(); };
 const nextOrder = () => Math.max(0, ...S.tasks.map((t) => t.order + 1));
-const leaveDetail = (id) => { if (UI.detailId === id) { UI.detailId = null; UI.screen = 'list'; } };
+/* an open card that is archived or deleted leads back to the page it was opened from: All open tasks or its board */
+const leaveDetail = (id) => { if (UI.detailId === id) { UI.detailId = null; UI.screen = UI.detailFrom === 'all' ? 'all' : 'list'; } };
 
 /* The lane a card was in when it went to Done, for this session only
    (PRD-improvements AC-01.2 to 01.4): never saved, exported or synced, so

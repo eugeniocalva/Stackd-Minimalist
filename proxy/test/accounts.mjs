@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import worker from '../src/index.js';
 import { d1 } from './d1.mjs';
 import { validPin } from '../src/auth/pin.js';
+import { PIN_ROUNDS } from '../src/auth/crypto.js';
 import { invalid } from '../src/sync.js';
 import { retention } from '../src/retention.js';
 import { periodKey } from '../src/plans.js';
@@ -56,6 +57,9 @@ const reg = (email, ticket, pin = '2580', extra = {}) => ({ email, ticket, pin, 
 assert.deepEqual(['2580', '0000', '1234', '4321', '7890', '0987', '123', 'abcd', 1234].map(validPin),
   ['ok', 'pin_weak', 'pin_weak', 'pin_weak', 'ok', 'ok', 'bad_request', 'bad_request', 'bad_request']);
 assert.equal(validPin('3456'), 'pin_weak'); assert.equal(validPin('9876'), 'pin_weak'); assert.equal(validPin('1357'), 'ok');
+
+/* the PIN's hash has to fit in the 10 ms of computing Cloudflare's free plan gives a request (PRD 1.7.0 decision 152) */
+assert.ok(PIN_ROUNDS <= 10_000 && PIN_ROUNDS >= 5_000, `${PIN_ROUNDS} rounds`);
 
 /* ── not set up: every account route says so, the 1.5.0 routes still work ── */
 {

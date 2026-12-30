@@ -42,10 +42,18 @@ export async function hmac(secret, text) {
   return hex(await crypto.subtle.sign('HMAC', key, enc.encode(text)));
 }
 
-/** PBKDF2-HMAC-SHA256, 32 bytes, as hex. 100 000 rounds is the Workers
-    runtime's ceiling; the pepper in front of it is what protects a
-    10 000-value PIN if the database alone is taken. */
-export async function pbkdf2(secret, saltHex, iterations = 100_000) {
+/** Rounds for the PIN's hash. 10 000, not the runtime's ceiling of 100 000
+    (PRD 1.7.0 decision 152): Cloudflare's free plan stops a request after
+    10 ms of computing, and 100 000 rounds take 16 to 28 ms, so creating an
+    account or signing in could be refused at the PIN. The rounds are not what
+    protects a PIN: it has 10 000 values, tried in minutes at either number.
+    The pepper does (a Worker secret, so the database alone is useless), with
+    the lock after five wrong tries. Changing this makes every stored PIN
+    wrong: it was lowered while there was no account. */
+export const PIN_ROUNDS = 10_000;
+
+/** PBKDF2-HMAC-SHA256, 32 bytes, as hex. */
+export async function pbkdf2(secret, saltHex, iterations = PIN_ROUNDS) {
   const key = await crypto.subtle.importKey('raw', enc.encode(secret), 'PBKDF2', false, ['deriveBits']);
   const salt = new Uint8Array(saltHex.match(/../g).map((h) => parseInt(h, 16)));
   return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations }, key, 256));

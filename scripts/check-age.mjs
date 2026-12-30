@@ -35,6 +35,9 @@ const plugin = {
   requestAgeRange: async (o) => { calls.push(`requestAgeRange ${JSON.stringify(o)}`); if (next.err) throw next.err; return next.request; },
 };
 let os = 'ios';
+/* a build that carries Apple's capability: scripts/build-www.mjs marks <html> */
+const html = { dataset: { ageRange: 'on' } };
+globalThis.document = { documentElement: html };
 globalThis.Capacitor = { isNativePlatform: () => os !== 'web', getPlatform: () => os, Plugins: { AgeSignals: plugin } };
 const fresh = () => { age.useFake(undefined); calls.length = 0; };
 
@@ -93,6 +96,38 @@ assert.equal(await age.check(), null);
 fresh(); plugin.getRegulatoryRequirements = async () => { throw new Error('NOT_SUPPORTED'); };
 assert.equal(await age.check(), null, 'no answer about the region: no sheet, no answer');
 
+/* slow is not lost: what the store says after the limit still counts */
+let answerNow;
+plugin.getRegulatoryRequirements = async () => REGULATED;
+plugin.requestAgeRange = () => new Promise((r) => { answerNow = r; });
+fresh();
+assert.equal(await age.ask({ timeoutMs: 20 }), null, 'no answer within the limit');
+answerNow({ status: 'SHARED', ageRange: { upperBound: 17 } });
+await new Promise((r) => setTimeout(r, 5));
+assert.equal(age.isMinor(), true, 'a minor told late is still a minor');
+
+/* a build without the capability never asks Apple, whatever Apple would do:
+   its request never answers there (owner's test of build 30) */
+plugin.getRegulatoryRequirements = () => { calls.push('getRegulatoryRequirements'); return new Promise(() => {}); };
+plugin.requestAgeRange = () => { calls.push('requestAgeRange'); return new Promise(() => {}); };
+for (const mark of [undefined, 'off', '']) {
+  html.dataset = mark === undefined ? {} : { ageRange: mark };
+  fresh();
+  t0 = Date.now();
+  assert.equal(await age.ask(), null); assert.equal(await age.check(), null);
+  assert.ok(Date.now() - t0 < 100, 'nothing to wait for');
+  assert.deepEqual(calls, [], 'Apple is not asked without the capability');
+}
+html.dataset = { ageRange: 'on' };
+
+/* the mark and the capability come from one variable, and the signed app is checked for both */
+const { readFileSync: readText } = await import('node:fs');
+const flow = readText(new URL('../.github/workflows/ios-testflight.yml', import.meta.url), 'utf8');
+assert.match(flow, /IOS_DECLARED_AGE_RANGE: \$\{\{ vars\.IOS_DECLARED_AGE_RANGE \}\}\n\s+run: npm run build/, 'the web build gets the variable');
+assert.match(flow, /if: \$\{\{ vars\.IOS_DECLARED_AGE_RANGE == 'true' \}\}/, 'the capability is added by the same variable');
+assert.match(flow, /\[ "\$carries" = "\$asks" \]/, 'the signed app is checked for both');
+assert.equal(/<html[^>]*data-age-range/.test(readText(new URL('../index.html', import.meta.url), 'utf8')), false, 'the page itself is never marked: only a build is');
+
 /* the web: no store, nothing asked, nothing decided (AC-06) */
 os = 'web';
 fresh();
@@ -107,4 +142,4 @@ for (const word of ['localStorage', 'sessionStorage', 'indexedDB', 'fetch', 'XML
   assert.equal(src.includes(word), false, `agesignal.js must not use ${word.trim()}`);
 }
 
-console.log('check-age: store answers, iOS asks, parent approval, failures, web and no storage pass');
+console.log('check-age: store answers, iOS asks, parent approval, failures, slow answers, no capability, web and no storage pass');

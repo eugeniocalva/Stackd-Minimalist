@@ -1871,7 +1871,7 @@ app                                   proxy                                  mai
 | Thing | How it is stored |
 |---|---|
 | Email code | `HMAC-SHA256(CODE_PEPPER, email ‖ ':' ‖ code)`; compared in constant time |
-| PIN | `PBKDF2-HMAC-SHA256(HMAC-SHA256(PIN_PEPPER, userId ‖ ':' ‖ pin), pin_salt, 100 000, 32 bytes)`. 100 000 is the Workers runtime's ceiling; the pepper, a Worker secret outside the database, is what makes a stolen database useless for a 10 000-value PIN (AC-03.7) |
+| PIN | `PBKDF2-HMAC-SHA256(HMAC-SHA256(PIN_PEPPER, userId ‖ ':' ‖ pin), pin_salt, 10 000, 32 bytes)`. 10 000 rounds since 2026-12-30 (100 000 before, never used by an account): the free plan stops a request after 10 ms of computing (PRD 1.7.0 decision 152); the pepper, a Worker secret outside the database, is what makes a stolen database useless for a 10 000-value PIN (AC-03.7) |
 | Session token, ticket | 32 random bytes to the client, SHA-256 at rest |
 | Device PIN verifier | `PBKDF2(pin, device salt, 100 000)`; web: in `stackd-account`; shells: secure storage. An app-lock, not a secret store (AC-03.8) |
 | Network address | never stored; `HMAC(CODE_PEPPER, ip)` as a rate key for one window |

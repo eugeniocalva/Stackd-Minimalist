@@ -4,7 +4,7 @@ Status: **in progress, 2026-11-29.** Phases 1 to 7 are done and
 agreed; phase 8 (the release) is under way, with the accounts setup on hold
 at the owner's request. On 2026-11-29 the owner added part E, Add by voice
 (§14): a draft, nothing built, phases 9 to 12, done before phase 8 ends.
-One hundred and forty-eight decisions taken by the owner (§02). On 2026-12-23 the owner
+One hundred and fifty-two decisions taken by the owner (§02). On 2026-12-23 the owner
 added part F, a new logo and a Finance-style opening (§15). On 2026-12-28 the
 owner added part G, a Windows app connected to the phone, with the Mac prepared
 (§16): a plan, nothing built. The decisions
@@ -183,6 +183,10 @@ the exported files) are done by the owner on one TestFlight build at the end.
 | 146 | The Windows icon (G-1) | **A: the red tile as on the iPhone**, white mark, with Windows' rounder corners |
 | 147 | Uninstalling on Windows (G-3) | **The data is kept**, with Windows' "Delete the application data" box unticked; ticking it wipes the PC's copy |
 | 148 | Claude's choices for the Windows app (G-2) | **All agreed**: installs for the current Windows user, no administrator rights; one window (opening it again brings it forward); it keeps its size and place; closing it quits; links open in the browser; smallest window 400 × 600 (the phone layout below 900 px wide) |
+| 149 | The page the app opens on (2026-12-30) | **All open tasks**, on every device; it was the last open board. A card opened from there and archived or deleted leads back there |
+| 150 | The bottom bar with that page | **A: Tasks is All open tasks**, lit there and one tap away from anywhere; a board is opened from Boards, which is lit while one is open. Chosen from a mock-up; the other option kept Tasks on the last board |
+| 151 | Coming back to an app the iPhone kept alive | **All open tasks after 30 minutes or more away**; sooner, the page you left. Not while a sheet or a dialog is open, a recording runs, something is being typed, or an import or export is under way. A wide window (Windows, the website) stays as it was left |
+| 152 | The PIN's hash on the server | **10 000 rounds instead of 100 000**: Cloudflare's free plan stops a request after 10 ms of computing, and the old number took 16 to 28 ms, so creating an account could be refused at the PIN. Changed while there was no account; deployed on 2026-12-30 |
 
 ---
 
@@ -1274,6 +1278,20 @@ The security review before the version bump covers all of G.
 - **Checks:** `scripts/check-secure.mjs` covers the plugin, the Rust
   commands, the window and installer settings, the CSP against the
   website's, and the opener's limits.
+
+### 16.3b G1 done, and the first sign-in (2026-12-29 and 30)
+
+- **Accounts are live since 2026-12-29:** Brevo (domain, sender, a key for
+  transactional email only), the D1 database in the EU jurisdiction, the
+  secrets, the server. The deploy runs from the owner's PC: GitHub has no
+  Cloudflare key. The first real code email arrived on 2026-12-30.
+- **The first sign-in on the iPhone froze** (builds 30 and 31): two faults,
+  both fixed for build 32, in `docs/qa-report.md`.
+- **Tried here with stand-ins for the iPhone and Windows, against the server
+  code on this PC:** the whole sign-up, the PIN lock, Windows signing in to
+  the same account ("Use my account" replaces its sample boards), and a
+  change made on each reaching the other. A device looks for changes when it
+  is opened or comes to the front, and every 30 seconds while open.
 
 ### 16.4 The owner's steps
 

@@ -110,7 +110,7 @@ web, where there is no store, nothing changes.
 | D-4 | What is a "significant change" that needs a parent's approval again? | Lawyer | New data collected, or a change of audience; not features |
 | D-5 | Third-party plugin or our own? | Owner | **Decided 2026-11-19:** `@capawesome/capacitor-age-signals`, exact version pinned, its code read before it is added (§10) |
 | D-6 | Which release? | Owner | 1.6.0 if it reaches production stores after 1 January 2027; otherwise 1.6.1 by then |
-| D-7 | Store settings | Owner | Play Console: the app's age bands with 18 as a threshold, and a "significant change" declared so Google asks parents of supervised users to approve the app (§10). Apple: the Declared Age Range capability on the App ID, then the repository variable `IOS_DECLARED_AGE_RANGE` = `true` |
+| D-7 | Store settings | Owner | Play Console: the app's age bands with 18 as a threshold, and a "significant change" declared so Google asks parents of supervised users to approve the app (§10). Apple: the Declared Age Range capability on the App ID, then the repository variable `IOS_DECLARED_AGE_RANGE` = `true`. Until then the app does not ask Apple at all: without the capability Apple's request never answers (owner's test of build 30, 2026-12-29). The same variable marks the page of the build (`data-age-range="on"`, `scripts/build-www.mjs`), which `src/agesignal.js` looks for, and the workflow compares the mark with the signature |
 
 ## 06. Acceptance criteria
 

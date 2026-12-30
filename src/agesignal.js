@@ -17,17 +17,21 @@
 
 export const ADULT = 18;
 
-/** The longest the app waits for the store (1.7.0, owner's test of build 30:
-    without the Declared Age Range capability on the App ID, Apple's request
-    never answered, and Create an account waited for ever). After this, no
-    answer: the birth year, as everywhere the store says nothing. */
+/** The longest the app waits for the store, in case Apple's side stalls even
+    in a build that carries the capability. After this, no answer yet: the
+    birth year, as everywhere the store says nothing. */
 export const ASK_TIMEOUT_MS = 10_000;
 const LATE = Symbol('late');
-/** The plugin's promise, or LATE when it takes longer than `ms`. */
-const within = (promise, ms) => new Promise((resolve, reject) => {
-  const t = setTimeout(() => resolve(LATE), ms);
-  Promise.resolve(promise).then((v) => { clearTimeout(t); resolve(v); }, (e) => { clearTimeout(t); reject(e); });
+/** The plugin's promise, or LATE when it takes longer than `ms`; what it says
+    after that goes to `onLate`, so a slow answer still counts. */
+const within = (promise, ms, onLate = () => {}) => new Promise((resolve, reject) => {
+  let late = false;
+  const t = setTimeout(() => { late = true; resolve(LATE); }, ms);
+  Promise.resolve(promise).then(
+    (v) => { if (late) onLate(v); else { clearTimeout(t); resolve(v); } },
+    (e) => { if (!late) { clearTimeout(t); reject(e); } });
 });
+const takeLate = (r) => { const a = read(r); if (a) set(a); };
 /** Apple says its age rules apply here (the regulated regions). Only there is
     the system sheet asked for, at launch and when the app needs the answer. */
 const applies = async (p, ms) => {
@@ -35,9 +39,16 @@ const applies = async (p, ms) => {
   return req !== LATE && !!req?.ageAssuranceRequired;
 };
 
+/** Does this build carry Apple's Declared Age Range capability? It is added
+    by the TestFlight workflow once the owner has turned it on for the App ID
+    (docs/prd-age-signals.md D-7), and the web build then says so on <html>
+    (data-age-range="on", scripts/build-www.mjs). In an app without it
+    Apple's request never answers: Create an account waited for ever (owner's
+    test of build 30). So without it the store is not asked at all. */
+const carried = () => globalThis.document?.documentElement?.dataset?.ageRange === 'on';
 const plugin = () => {
   const cap = globalThis.Capacitor;
-  return cap?.isNativePlatform?.() ? cap.Plugins?.AgeSignals || null : null;
+  return cap?.isNativePlatform?.() && carried() ? cap.Plugins?.AgeSignals || null : null;
 };
 
 /** The plugin's result → { age: 'adult' | 'minor', waiting } or null when the
@@ -78,7 +89,7 @@ export async function check({ timeoutMs = ASK_TIMEOUT_MS } = {}) {
   if (!p) return set(null);
   try {
     if (!(await applies(p, timeoutMs))) return set(answer ?? null);
-    const r = await within(p.requestAgeRange({ ageGates: [ADULT] }), timeoutMs);
+    const r = await within(p.requestAgeRange({ ageGates: [ADULT] }), timeoutMs, takeLate);
     return set(r === LATE ? answer ?? null : read(r));
   } catch { return set(answer ?? null); }
 }
@@ -94,7 +105,7 @@ export async function ask({ timeoutMs = ASK_TIMEOUT_MS } = {}) {
   if (!p) return set(null);
   try {
     if (!(await applies(p, timeoutMs))) return set(null);
-    const r = await within(p.requestAgeRange({ ageGates: [ADULT] }), timeoutMs);
+    const r = await within(p.requestAgeRange({ ageGates: [ADULT] }), timeoutMs, takeLate);
     return set(r === LATE ? null : read(r));
   } catch { return set(null); }
 }

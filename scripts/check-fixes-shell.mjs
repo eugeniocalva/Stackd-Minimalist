@@ -8,7 +8,7 @@
    is checked by hand in the browser; the markup and the logic behind the
    rest are here. */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 
 const mem = new Map();
 globalThis.localStorage = {
@@ -56,6 +56,29 @@ function contrast(a, b) {
   const [x, y] = [lum(a), lum(b)];
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 }
+/* owner's test of builds 30 and 31: Back and Close in the sign-in sheet were
+   switched off with the rest while it waited, because data-keep has no value
+   and dataset.keep is then '', which reads as "not set". Such an attribute is
+   asked for with hasAttribute. This looks for the same mistake everywhere. */
+check('no attribute written without a value is tested as true or false', () => {
+  const files = ['app.js', ...readdirSync('src').filter((f) => f.endsWith('.js')).map((f) => `src/${f}`), ...readdirSync('src/ui').map((f) => `src/ui/${f}`)];
+  const source = files.map((f) => [f, read(f)]);
+  const bare = new Set(), valued = new Set();
+  for (const [, s] of source) for (const tag of s.match(/<[a-z][^>]*>/g) || []) for (const m of tag.matchAll(/\sdata-([a-z][a-z-]*)(=)?/g)) (m[2] ? valued : bare).add(m[1]);
+  const only = [...bare].filter((n) => !valued.has(n)).map((n) => n.replace(/-([a-z])/g, (_, c) => c.toUpperCase()));
+  assert.ok(only.length > 50, 'the attributes were found');
+  const wrong = [];
+  for (const [f, s] of source) s.split('\n').forEach((line, i) => {
+    for (const n of only) if (new RegExp(`(!\\w+(\\.\\w+)*\\.dataset\\.${n}\\b)|(if \\(\\w+(\\.\\w+)*\\.dataset\\.${n}\\))|(\\.dataset\\.${n} (\\?|&&|\\|\\|) )`).test(line)) wrong.push(`${f}:${i + 1} dataset.${n}`);
+  });
+  assert.deepEqual(wrong, []);
+});
+check('the sign-in sheet leaves Back and Close on while it waits', () => {
+  const s = read('src/ui/signin.js');
+  assert.match(s, /if \(!b\.hasAttribute\('data-keep'\)\) b\.disabled = true/);
+  assert.match(s, /data-back data-keep/); assert.match(s, /data-close data-keep/);
+});
+
 const L = S.lists.find((l) => l.status === 'active');
 const work = store.lanesOf(L.id).filter((l) => l.id !== store.DONE_LANE).map((l) => l.id);
 /** A board of its own for one check: tasks titled as given, in that manual order, in `lane` or the first lane. */
@@ -173,6 +196,21 @@ check('BUG-51 the menu and the sidebar entries are buttons a keyboard reaches', 
         assert.match(tag, /role="button"/, `${attr} is announced as a button`);
         assert.match(tag, /tabindex="0"/, `${attr} is in the tab order`);
       }
+    }
+  } finally { UI.screen = keep; }
+});
+
+/* ── The bottom bar: Tasks is All open tasks, Boards is lit on a board (PRD 1.7.0 decision 150) ── */
+
+check('the bottom bar lights the page you are on and leads to All open tasks', () => {
+  const keep = UI.screen;
+  try {
+    for (const [screen, lit] of [['all', 'all'], ['list', 'lists'], ['lists', 'lists'], ['notes', 'notes'], ['folders', 'folders'], ['settings', null], ['meetings', null]]) {
+      UI.screen = screen;
+      const html = shell.mobileNavHTML();
+      const on = [...html.matchAll(/<button class="nav-item active" data-nav="(\w+)"[^>]*aria-current="page"/g)].map((m) => m[1]);
+      assert.deepEqual(on, lit ? [lit] : [], screen);
+      assert.deepEqual([...html.matchAll(/data-nav="(\w+)"/g)].map((m) => m[1]), ['lists', 'all', 'notes', 'folders']);
     }
   } finally { UI.screen = keep; }
 });

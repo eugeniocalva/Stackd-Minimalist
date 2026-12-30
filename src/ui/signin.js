@@ -41,10 +41,12 @@ export function openSignIn({ mode = null, email = '' } = {}) {
   const st = { mode, step: mode ? (mode === 'create' ? 'age' : 'email') : 'choose', email, ticket: null, known: null, first: null, error: '', sentAt: 0 };
   const fixed = !!email;   // 1.7.0 (BUG-21): from the lock screen, that account only
   const history = [];
-  const { ov, close } = overlay('<div class="sheet steps-sheet" role="dialog" aria-modal="true" aria-labelledby="step-title"></div>');
-  const sheet = ov.querySelector('.sheet');
   let pad = null;
   let resendTimer = null;
+  let turn = 0;            // moves on with every redraw and on closing: see wait()
+  const { ov, close } = overlay('<div class="sheet steps-sheet" role="dialog" aria-modal="true" aria-labelledby="step-title"></div>',
+    { onClose: () => { turn += 1; pad?.destroy(); pad = null; clearInterval(resendTimer); } });
+  const sheet = ov.querySelector('.sheet');
 
   const go = (step, { back = false } = {}) => {
     if (!back) history.push(st.step);
@@ -52,7 +54,19 @@ export function openSignIn({ mode = null, email = '' } = {}) {
     draw();
   };
   const back = () => { const prev = history.pop(); if (prev) go(prev, { back: true }); else close(); };
-  const busy = (on) => sheet.querySelectorAll('button, input, select').forEach((b) => { if (!b.dataset.keep) b.disabled = on; });
+  /** Something is awaited: the pressed button says what, and everything is off
+      but Back and Close. They were off too until build 31: data-keep has no
+      value, so dataset.keep is '' and read as "not set" (owner's test of
+      builds 30 and 31: "I can't go back"). → wanted(): false once the person
+      went back, closed the sheet or it was redrawn, so an answer that comes
+      late moves nothing. */
+  const wait = (btn, label) => {
+    clearInterval(resendTimer);                       // it would switch "Send a new code" on again
+    sheet.querySelectorAll('button, input, select').forEach((b) => { if (!b.hasAttribute('data-keep')) b.disabled = true; });
+    if (btn) btn.textContent = label;
+    const mine = turn;
+    return () => turn === mine;
+  };
 
   const stepCount = () => {
     const storeAdult = agesignal.current()?.age === 'adult';
@@ -72,6 +86,7 @@ export function openSignIn({ mode = null, email = '' } = {}) {
   }
 
   function draw() {
+    turn += 1;
     pad?.destroy(); pad = null;
     clearInterval(resendTimer);
     /* the store's answer, when there is one, decides the Age step */
@@ -149,7 +164,11 @@ export function openSignIn({ mode = null, email = '' } = {}) {
     sheet.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => close()));
     sheet.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', async () => {
       st.mode = b.dataset.mode;
-      if (st.mode === 'create') { busy(true); await agesignal.ask(); }   // may show the store's prompt once
+      if (st.mode === 'create') {
+        const wanted = wait(b, 'One moment…');
+        await agesignal.ask();                        // may show the store's prompt once; at once where the app does not ask
+        if (!wanted()) return;
+      }
       go(st.mode === 'create' ? 'age' : 'email');
     }));
     const s = st.step;
@@ -168,9 +187,10 @@ export function openSignIn({ mode = null, email = '' } = {}) {
       const send = async () => {
         if (!fixed) st.email = input.value.trim();
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(st.email)) { st.error = 'Enter a valid email address.'; draw(); return; }
-        busy(true);
-        try { await account.start(st.email); st.sentAt = Date.now(); go('code'); }
-        catch (e) { st.error = e.message; busy(false); draw(); }
+        const wanted = wait(q('[data-next]'), 'Sending…');
+        try { await account.start(st.email); } catch (e) { if (wanted()) { st.error = e.message; draw(); } return; }
+        st.sentAt = Date.now();
+        if (wanted()) go('code');
       };
       q('[data-next]').addEventListener('click', send);
       input?.addEventListener('keydown', (e) => { if (e.key === 'Enter') send(); });
@@ -188,24 +208,27 @@ export function openSignIn({ mode = null, email = '' } = {}) {
       const submit = async () => {
         const code = input.value.replace(/\D/g, '');
         if (code.length !== 6) { st.error = 'The code is six digits.'; draw(); return; }
-        busy(true);
+        const wanted = wait(q('[data-next]'), 'Checking…');
         try {
           const r = await account.verify(st.email, code);
+          if (!wanted()) return;
           st.ticket = r.ticket; st.known = r.account === 'existing';
           if (fixed && !st.known) { st.error = 'There is no account for this email any more. Remove the data from this device instead.'; draw(); return; }
           if (!st.known) {
             if (st.mode !== 'create') await agesignal.ask();
+            if (!wanted()) return;
             go(account.ageRefusedUntil() || st.mode !== 'create' ? 'age' : 'pin-new');
           }
           else go(r.pinLocked ? 'locked' : 'pin-enter');
-        } catch (e) { st.error = e.message; draw(); }
+        } catch (e) { if (wanted()) { st.error = e.message; draw(); } }
       };
       input.addEventListener('input', () => { input.value = input.value.replace(/\D/g, '').slice(0, 6); if (input.value.length === 6) submit(); });
       q('[data-next]').addEventListener('click', submit);
       resend.addEventListener('click', async () => {
-        busy(true);
-        try { await account.start(st.email); st.sentAt = Date.now(); toast('A new code is on its way'); draw(); }
-        catch (e) { st.error = e.message; draw(); }
+        const wanted = wait(resend, 'Sending…');
+        try { await account.start(st.email); } catch (e) { if (wanted()) { st.error = e.message; draw(); } return; }
+        st.sentAt = Date.now();
+        if (wanted()) { toast('A new code is on its way'); draw(); }
       });
       input.focus();
     }
@@ -230,18 +253,22 @@ export function openSignIn({ mode = null, email = '' } = {}) {
       firstPin = null; st.error = 'The two PINs were different. Choose one again.';
       history.pop(); st.step = s === 'pin-confirm' ? 'pin-new' : 'pin-reset'; draw(); return;
     }
+    /* the store's answer can come after the birth year was given: it still counts (PRD age signals §04, 2) */
+    if (s === 'pin-confirm' && agesignal.isMinor()) { st.step = 'age-minor'; draw(); return; }
     pad.disable(true);
+    const mine = turn;                                // Back and Close work here too
     try {
       if (s === 'pin-confirm') await account.register(st.email, st.ticket, pin);
       else if (s === 'pin-reset-confirm') await account.resetPin(st.email, st.ticket, pin);
       else await account.signIn(st.email, st.ticket, pin);
     } catch (e) {
+      if (turn !== mine) return;
       if (e.code === 'pin_locked') { go('locked'); return; }
       if (e.code === 'ticket_expired') { st.error = e.message; history.length = 0; go('email'); return; }
       if (e.code === 'conflict' && !fixed) { st.known = !st.known; go(st.known ? 'pin-enter' : 'age'); return; }
       pad.disable(false); pad.error(e.message); return;
     }
-    close();
+    if (ov.isConnected) close();                      // the account is open whether or not the sheet still is
     toast(s === 'pin-confirm' ? 'Account created' : s === 'pin-reset-confirm' ? 'PIN reset · other devices were signed out' : 'Signed in');
     await startSync();
   }

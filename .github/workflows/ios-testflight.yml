@@ -135,7 +135,12 @@ jobs:
       - name: Gates (npm run check)
         run: npm run check
 
+      # The app asks Apple for the age range only in a build that carries the
+      # capability (the "Declared Age Range entitlement" step below): the same
+      # variable marks the page, and "Check the signed .ipa" compares the two.
       - name: Build the web assets into www/
+        env:
+          IOS_DECLARED_AGE_RANGE: ${{ vars.IOS_DECLARED_AGE_RANGE }}
         run: npm run build
 
       - name: Generate the iOS project
@@ -411,6 +416,14 @@ jobs:
           [ "$gta" != "true" ] || { echo "::error::get-task-allow is true - this is a development-signed build"; exit 1; }
           ls "$APP"/AppIcon*.png >/dev/null 2>&1 \
             || { echo "::error::no app icon in the bundle - App Store Connect would reject the upload"; exit 1; }
+          # Apple's age request never answers in an app signed without its
+          # capability, and Create an account then waited for ever (owner's test
+          # of build 30). The app may ask only when the signature carries it.
+          carries="$(/usr/libexec/PlistBuddy -c 'Print :com.apple.developer.declared-age-range' "$ENTS" 2>/dev/null || echo false)"
+          asks=false
+          if grep -q '<html[^>]*data-age-range="on"' "$APP/public/index.html"; then asks=true; fi
+          echo "Declared Age Range: signed with it: $carries, the app asks Apple: $asks"
+          [ "$carries" = "$asks" ] || { echo "::error::the app asks Apple for the age range ($asks) but the signature says $carries - signing in would hang, or the age would never be asked"; exit 1; }
           echo "ipa OK: $(du -h "$IPA" | cut -f1), version $VERSION build $BUILD"
 
       - name: Upload to App Store Connect

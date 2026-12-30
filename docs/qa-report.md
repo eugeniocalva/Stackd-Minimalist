@@ -1116,3 +1116,38 @@ BUG-18 (redraw speed with thousands of tasks, left for later).
   age PRD says. Both calls give up after 10 seconds (`ASK_TIMEOUT_MS`).
   `check-age` covers the region gate and a store that never answers.
 - **Seen here:** the checks. **On the phone only:** build 31.
+
+### Owner's test of 2026-12-30: Create an account still froze
+
+The screenshot is from 11:49 on the phone (10:49 UTC), seven minutes after
+build 31 reached Apple, so it may still have been build 30. Build 31 would
+not have been good enough either: the entry above was incomplete.
+
+- **What was wrong in the entry above:** it blamed only Apple's request. The
+  code of builds 30 and 31 was replayed with a stand-in for Apple's side, and
+  showed a second fault, ours: Back and Close were switched off while the
+  sheet waited. They carry `data-keep`, an attribute without a value, and the
+  code asked `if (!b.dataset.keep)`, which is true for ''. It has been so
+  since accounts were built (2026-11-16) and touched every wait in the sheet,
+  the ones for our own server included.
+- **Fixed:**
+  - the app never asks Apple in a build without the capability (`data-age-range`
+    on `<html>`, set by the web build from the variable that adds the
+    capability; the TestFlight workflow compares it with the signature), so
+    there is nothing to wait for: the birth year comes at once;
+  - Back and Close work during every wait, the pressed button says what is
+    going on ("Sending…", "Checking…"), and an answer that comes after Back or
+    Close moves nothing;
+  - what Apple says after the 10 seconds still counts (a minor is refused).
+- **Found on the way, before it could stop a sign-in:** the PIN's hash took
+  more computing than Cloudflare's free plan allows (decision 152). And
+  `/v1/auth/start` answers "sent" whatever the mail service says; one real
+  code was sent and arrived.
+- **Checks:** `check-age` (no capability: Apple is not called, nothing to wait
+  for; a late answer; the build and the workflow agree),
+  `check-fixes-shell` (no attribute written without a value is tested as true
+  or false, anywhere; Back and Close stay on), the server tests (the rounds).
+- **Seen here:** the freeze replayed on the code of builds 30 and 31 and gone
+  on this one; the whole sign-up, the lock and syncing with Windows, with
+  stand-ins against the server code. **On the phone only:** build 32, with
+  the real Keychain and the live server.

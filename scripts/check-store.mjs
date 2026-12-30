@@ -21,6 +21,9 @@ const hhmm = (ms) => { const d = new Date(ms); return `${String(d.getHours()).pa
 const soon = Date.now() + 2 * 3600000;   // two hours from now
 const recent = Date.now() - 2 * 3600000; // two hours ago
 
+// the app opens on All open tasks, whatever was open last (PRD 1.7.0 decisions 149 and 151)
+assert.deepEqual([store.HOME, store.UI.screen, store.UI.lastPage, store.AWAY_MS], ['all', 'all', 'all', 30 * 60_000]);
+
 // seed: the demo reminder is a week out, so it starts armed
 assert.equal(find('Prepare Q3 review deck').reminderFiredAt, null);
 
@@ -818,6 +821,19 @@ assert.equal(S.meetings.length, 0);
   const again = await import('../src/store.js?low-blue-2');
   assert.equal(again.S.priorities.find((p) => p.id === 'low').color, 'gray', 'grey chosen after the change stays');
   mem.set(store.STORE_KEY, JSON.stringify(saved));
+}
+
+/* a card archived or deleted on its own page leads back to the page it was opened from (decision 149) */
+{
+  const { UI } = store, keep = { ...UI };
+  for (const [from, act, lands] of [['all', store.archiveTask, 'all'], ['all', store.softDelete, 'all'], [null, store.archiveTask, 'list'], [null, store.softDelete, 'list']]) {
+    store.addTask({ title: 'Leaves its page', listId: store.activeLists()[0].id });
+    const card = S.tasks.findLast((x) => x.title === 'Leaves its page');
+    Object.assign(UI, { screen: 'detail', detailId: card.id, detailFrom: from });
+    act(card.id);
+    assert.deepEqual([UI.screen, UI.detailId], [lands, null], `opened from ${from || 'its board'}`);
+  }
+  Object.assign(UI, keep);
 }
 
 console.log('check-store: all assertions passed');

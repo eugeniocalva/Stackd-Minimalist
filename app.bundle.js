@@ -537,9 +537,11 @@
   var reminderLabel = (m) => (REMINDER_OPTIONS.find(([v]) => v === m) || REMINDER_OPTIONS[0])[1];
   var V1_REMINDER_TIME = { "Morning · 9:00 AM": "09:00", "Noon · 12:00 PM": "12:00", "Evening · 6:00 PM": "18:00" };
   var S = migrate();
+  var HOME = "all";
+  var AWAY_MS = 30 * 6e4;
   var UI = {
-    screen: "list",
-    // 'lists' | 'list' | 'detail' | 'folders' | 'settings' | 'notes' | 'note' | 'meetings' | 'meeting'
+    screen: HOME,
+    // 'all' | 'lists' | 'list' | 'detail' | 'folders' | 'settings' | 'notes' | 'note' | 'meetings' | 'meeting'
     folder: "archived",
     // which tab the folders screen shows
     folderKind: "tasks",
@@ -561,7 +563,7 @@
     sortMenu: false,
     detailFrom: null,
     // 'all' when a card was opened from All open tasks, so Back returns there
-    lastPage: "list",
+    lastPage: HOME,
     // the last top-level page shown: the menu marks All open tasks when it is 'all' (decision 130)
     refocusAddsub: false,
     composer: { expanded: false, formatOpen: false, focus: null },
@@ -1005,7 +1007,7 @@
   var leaveDetail = (id) => {
     if (UI.detailId === id) {
       UI.detailId = null;
-      UI.screen = "list";
+      UI.screen = UI.detailFrom === "all" ? "all" : "list";
     }
   };
   var doneOrigin = /* @__PURE__ */ new Map();
@@ -4244,23 +4246,41 @@
   var ADULT = 18;
   var ASK_TIMEOUT_MS = 1e4;
   var LATE = /* @__PURE__ */ Symbol("late");
-  var within = (promise, ms) => new Promise((resolve2, reject) => {
-    const t2 = setTimeout(() => resolve2(LATE), ms);
-    Promise.resolve(promise).then((v) => {
-      clearTimeout(t2);
-      resolve2(v);
-    }, (e) => {
-      clearTimeout(t2);
-      reject(e);
-    });
+  var within = (promise, ms, onLate = () => {
+  }) => new Promise((resolve2, reject) => {
+    let late = false;
+    const t2 = setTimeout(() => {
+      late = true;
+      resolve2(LATE);
+    }, ms);
+    Promise.resolve(promise).then(
+      (v) => {
+        if (late) onLate(v);
+        else {
+          clearTimeout(t2);
+          resolve2(v);
+        }
+      },
+      (e) => {
+        if (!late) {
+          clearTimeout(t2);
+          reject(e);
+        }
+      }
+    );
   });
+  var takeLate = (r) => {
+    const a = read3(r);
+    if (a) set2(a);
+  };
   var applies = async (p, ms) => {
     const req = await within(p.getRegulatoryRequirements(), ms).catch(() => null);
     return req !== LATE && !!req?.ageAssuranceRequired;
   };
+  var carried = () => globalThis.document?.documentElement?.dataset?.ageRange === "on";
   var plugin4 = () => {
     const cap2 = globalThis.Capacitor;
-    return cap2?.isNativePlatform?.() ? cap2.Plugins?.AgeSignals || null : null;
+    return cap2?.isNativePlatform?.() && carried() ? cap2.Plugins?.AgeSignals || null : null;
   };
   function read3(r) {
     if (!r || r.status && r.status !== "SHARED" || !r.ageRange) return null;
@@ -4290,7 +4310,7 @@
     if (!p) return set2(null);
     try {
       if (!await applies(p, timeoutMs)) return set2(answer ?? null);
-      const r = await within(p.requestAgeRange({ ageGates: [ADULT] }), timeoutMs);
+      const r = await within(p.requestAgeRange({ ageGates: [ADULT] }), timeoutMs, takeLate);
       return set2(r === LATE ? answer ?? null : read3(r));
     } catch {
       return set2(answer ?? null);
@@ -4303,7 +4323,7 @@
     if (!p) return set2(null);
     try {
       if (!await applies(p, timeoutMs)) return set2(null);
-      const r = await within(p.requestAgeRange({ ageGates: [ADULT] }), timeoutMs);
+      const r = await within(p.requestAgeRange({ ageGates: [ADULT] }), timeoutMs, takeLate);
       return set2(r === LATE ? null : read3(r));
     } catch {
       return set2(null);
@@ -6427,10 +6447,19 @@ ${title.toLowerCase()}`);
     const st = { mode, step: mode ? mode === "create" ? "age" : "email" : "choose", email, ticket: null, known: null, first: null, error: "", sentAt: 0 };
     const fixed = !!email;
     const history2 = [];
-    const { ov, close } = overlay('<div class="sheet steps-sheet" role="dialog" aria-modal="true" aria-labelledby="step-title"></div>');
-    const sheet2 = ov.querySelector(".sheet");
     let pad8 = null;
     let resendTimer = null;
+    let turn = 0;
+    const { ov, close } = overlay(
+      '<div class="sheet steps-sheet" role="dialog" aria-modal="true" aria-labelledby="step-title"></div>',
+      { onClose: () => {
+        turn += 1;
+        pad8?.destroy();
+        pad8 = null;
+        clearInterval(resendTimer);
+      } }
+    );
+    const sheet2 = ov.querySelector(".sheet");
     const go = (step, { back: back2 = false } = {}) => {
       if (!back2) history2.push(st.step);
       st.step = step;
@@ -6442,9 +6471,15 @@ ${title.toLowerCase()}`);
       if (prev) go(prev, { back: true });
       else close();
     };
-    const busy = (on) => sheet2.querySelectorAll("button, input, select").forEach((b) => {
-      if (!b.dataset.keep) b.disabled = on;
-    });
+    const wait = (btn, label) => {
+      clearInterval(resendTimer);
+      sheet2.querySelectorAll("button, input, select").forEach((b) => {
+        if (!b.hasAttribute("data-keep")) b.disabled = true;
+      });
+      if (btn) btn.textContent = label;
+      const mine = turn;
+      return () => turn === mine;
+    };
     const stepCount = () => {
       const storeAdult = current2()?.age === "adult";
       const order = (st.mode === "create" || st.known === false) && !storeAdult ? ["age", "email", "code", "pin"] : ["email", "code", "pin"];
@@ -6461,6 +6496,7 @@ ${title.toLowerCase()}`);
       <h2 id="step-title" tabindex="-1">${esc(title)}</h2>`;
     }
     function draw3() {
+      turn += 1;
       pad8?.destroy();
       pad8 = null;
       clearInterval(resendTimer);
@@ -6539,8 +6575,9 @@ ${title.toLowerCase()}`);
       sheet2.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", async () => {
         st.mode = b.dataset.mode;
         if (st.mode === "create") {
-          busy(true);
+          const wanted = wait(b, "One moment…");
           await ask();
+          if (!wanted()) return;
         }
         go(st.mode === "create" ? "age" : "email");
       }));
@@ -6569,16 +6606,18 @@ ${title.toLowerCase()}`);
             draw3();
             return;
           }
-          busy(true);
+          const wanted = wait(q("[data-next]"), "Sending…");
           try {
             await start(st.email);
-            st.sentAt = Date.now();
-            go("code");
           } catch (e) {
-            st.error = e.message;
-            busy(false);
-            draw3();
+            if (wanted()) {
+              st.error = e.message;
+              draw3();
+            }
+            return;
           }
+          st.sentAt = Date.now();
+          if (wanted()) go("code");
         };
         q("[data-next]").addEventListener("click", send);
         input?.addEventListener("keydown", (e) => {
@@ -6602,9 +6641,10 @@ ${title.toLowerCase()}`);
             draw3();
             return;
           }
-          busy(true);
+          const wanted = wait(q("[data-next]"), "Checking…");
           try {
             const r = await verify(st.email, code);
+            if (!wanted()) return;
             st.ticket = r.ticket;
             st.known = r.account === "existing";
             if (fixed && !st.known) {
@@ -6614,11 +6654,14 @@ ${title.toLowerCase()}`);
             }
             if (!st.known) {
               if (st.mode !== "create") await ask();
+              if (!wanted()) return;
               go(ageRefusedUntil() || st.mode !== "create" ? "age" : "pin-new");
             } else go(r.pinLocked ? "locked" : "pin-enter");
           } catch (e) {
-            st.error = e.message;
-            draw3();
+            if (wanted()) {
+              st.error = e.message;
+              draw3();
+            }
           }
         };
         input.addEventListener("input", () => {
@@ -6627,14 +6670,19 @@ ${title.toLowerCase()}`);
         });
         q("[data-next]").addEventListener("click", submit);
         resend.addEventListener("click", async () => {
-          busy(true);
+          const wanted = wait(resend, "Sending…");
           try {
             await start(st.email);
-            st.sentAt = Date.now();
-            toast("A new code is on its way");
-            draw3();
           } catch (e) {
-            st.error = e.message;
+            if (wanted()) {
+              st.error = e.message;
+              draw3();
+            }
+            return;
+          }
+          st.sentAt = Date.now();
+          if (wanted()) {
+            toast("A new code is on its way");
             draw3();
           }
         });
@@ -6667,12 +6715,19 @@ ${title.toLowerCase()}`);
         draw3();
         return;
       }
+      if (s === "pin-confirm" && isMinor()) {
+        st.step = "age-minor";
+        draw3();
+        return;
+      }
       pad8.disable(true);
+      const mine = turn;
       try {
         if (s === "pin-confirm") await register(st.email, st.ticket, pin);
         else if (s === "pin-reset-confirm") await resetPin(st.email, st.ticket, pin);
         else await signIn(st.email, st.ticket, pin);
       } catch (e) {
+        if (turn !== mine) return;
         if (e.code === "pin_locked") {
           go("locked");
           return;
@@ -6692,7 +6747,7 @@ ${title.toLowerCase()}`);
         pad8.error(e.message);
         return;
       }
-      close();
+      if (ov.isConnected) close();
       toast(s === "pin-confirm" ? "Account created" : s === "pin-reset-confirm" ? "PIN reset · other devices were signed out" : "Signed in");
       await startSync();
     }
@@ -16622,9 +16677,10 @@ ${xref}
     bindFolderLinks();
     bindInvites(app);
   }
+  var tabOf = (screen) => screen === "list" ? "lists" : screen;
   function mobileNavHTML() {
     const item = (screen, label, name) => `
-    <button class="nav-item ${UI.screen === screen ? "active" : ""}" data-nav="${screen}" aria-label="${label}">
+    <button class="nav-item ${tabOf(UI.screen) === screen ? "active" : ""}" data-nav="${screen}" aria-label="${label}"${tabOf(UI.screen) === screen ? ' aria-current="page"' : ""}>
       <span class="nav-icon">${icon(name, 24)}</span>
       ${screen === "lists" && invitations().length ? '<span class="nav-dot" aria-hidden="true"></span>' : ""}
       <span class="nav-item-indicator"></span>
@@ -16633,7 +16689,7 @@ ${xref}
   <nav class="bottom-nav">
     <div class="nav-pill">
       ${item("lists", invitations().length ? "Boards, an invitation is waiting" : "Boards", "grid")}
-      ${item("list", "Tasks", "tasks")}
+      ${item("all", "All open tasks", "tasks")}
       ${item("notes", "Notes", "note")}
       ${item("folders", "Archive & Bin", "archive")}
     </div>
@@ -16650,6 +16706,10 @@ ${xref}
       }
       if (target2 === "notes") {
         openNotes();
+        return;
+      }
+      if (target2 === "all") {
+        openAgenda();
         return;
       }
       UI.screen = target2;
@@ -17123,9 +17183,35 @@ ${xref}
     syncSoon("resume");
   });
   window.addEventListener("online", () => resumeJobs());
+  var leftAt = null;
+  var halfDone = () => {
+    const a = document.activeElement;
+    return !!document.querySelector(".overlay") || isRecording() || !!a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.isContentEditable) || UI.screen === "notes" && UI.composer.expanded || UI.screen === "settings" && ["import", "export"].includes(UI.settingsPage);
+  };
+  function goHome() {
+    UI.screen = HOME;
+    UI.detailId = null;
+    UI.detailFrom = null;
+    UI.settingsPage = null;
+    UI.sortMenu = false;
+    UI.searchOpen = false;
+    UI.query = "";
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible") {
+      leftAt = Date.now();
+      return;
+    }
+    const away = leftAt === null ? 0 : Date.now() - leftAt;
+    leftAt = null;
+    if (away < AWAY_MS || !S.onboarded || isDesktop2.matches || UI.screen === HOME || halfDone()) return;
+    goHome();
+    if (!locked()) rerender();
+  });
   function openTask(id) {
     const t2 = taskById(id);
     if (!t2) return;
+    leftAt = null;
     if (t2.status === "active") S.currentList = t2.listId;
     UI.detailId = id;
     UI.detailFrom = null;

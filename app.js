@@ -4,7 +4,7 @@
 
 import './src/boot.js'; // first: tells index.html's file:// fallback the modules started
 import {
-  S, UI, isDesktop, setRenderer, setAfterCommit, setSaveFailed, rerender, commit, taskById,
+  S, UI, HOME, AWAY_MS, isDesktop, setRenderer, setAfterCommit, setSaveFailed, rerender, commit, taskById,
   setMediaRemover, meetingById, setRecording, recoverTake,
 } from './src/store.js';
 import { initReminders, syncReminders } from './src/notify.js';
@@ -263,10 +263,40 @@ setPlanErrorHandler((code, { step, resetsAt }) => {
 document.addEventListener('resume', () => { resumeJobs(); syncSoon('resume'); });   // Capacitor's foreground event
 window.addEventListener('online', () => resumeJobs());
 
+/* The iPhone keeps an app alive in the background, so coming back would show
+   the page left hours ago: after 30 minutes the phone opens All open tasks
+   again, as a new start does (PRD 1.7.0 decision 151). Not over something
+   open or half done: a sheet or a dialog, a recording, a field being typed
+   in, an import or an export under way. On a wide window (Windows, the
+   website) the page stays as it was left. */
+let leftAt = null;
+const halfDone = () => {
+  const a = document.activeElement;
+  return !!document.querySelector('.overlay') || isRecording()
+    || (!!a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.isContentEditable))
+    || (UI.screen === 'notes' && UI.composer.expanded)
+    || (UI.screen === 'settings' && ['import', 'export'].includes(UI.settingsPage));
+};
+function goHome() {
+  UI.screen = HOME; UI.detailId = null; UI.detailFrom = null; UI.settingsPage = null;
+  UI.sortMenu = false; UI.searchOpen = false; UI.query = '';
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') { leftAt = Date.now(); return; }
+  const away = leftAt === null ? 0 : Date.now() - leftAt;
+  leftAt = null;
+  if (away < AWAY_MS || !S.onboarded || isDesktop.matches || UI.screen === HOME || halfDone()) return;
+  goHome();
+  /* signed in, the app has just locked (lock.js hears this first): the page
+     behind the PIN is All open tasks now, drawn when it is unlocked */
+  if (!lock.locked()) rerender();   // a card, a note or a meeting saves what was typed as it is left
+});
+
 /** Show a task, e.g. from a tapped reminder notification. */
 function openTask(id) {
   const t = taskById(id);
   if (!t) return;
+  leftAt = null;                 // the reminder's card, not All open tasks (decision 151)
   if (t.status === 'active') S.currentList = t.listId;
   UI.detailId = id; UI.detailFrom = null;
   UI.screen = 'detail';
