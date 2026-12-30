@@ -1214,3 +1214,5 @@ not have been good enough either: the entry above was incomplete.
 - **Known and left:** Windows Credential Manager keeps the session token with
   the "enterprise" persistence the `keyring` library sets, so on a company
   PC with roaming credentials it can follow the user's own Windows account.
+- **After this review:** `VERSION` set to `stackd-v1.7.0` (it was `1.5.0`;
+  1.6.0 was never released on its own), for iPhone build 34 and Windows build 4.

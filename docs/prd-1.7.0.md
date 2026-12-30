@@ -213,7 +213,7 @@ the exported files) are done by the owner on one TestFlight build at the end.
 | 174 | Who the website speaks to | **People who use the apps.** No offer to build apps for clients |
 | 175 | The studio's logo on the website | **The three layers alone**, which both app logos share |
 | 176 | The website's languages | **All five**, Minimalist's page included, with a line that the app is in English for now |
-| 177 | The exact words for decision 169 (given by the owner, 2026-12-30) | **"Stack'd Development Studio, Ermesinde, Portugal"** on the privacy page and in the terms. The studio's name stands in place of a person's, which replaces that part of decision 169 |
+| 177 | The exact words for decision 169 (given by the owner, 2026-12-30) | **Eugenio Maria Calvaresi, Stack'd Development Studio, Ermesinde, Portugal**, on the privacy page and in the terms |
 
 ---
 

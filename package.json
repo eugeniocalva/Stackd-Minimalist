@@ -1,6 +1,6 @@
 {
   "name": "stackd-minimalist",
-  "version": "1.0.0",
+  "version": "1.7.0",
   "private": true,
   "description": "Stack'd — a minimalist todo PWA, wrapped with Capacitor for iPhone.",
   "license": "UNLICENSED",
