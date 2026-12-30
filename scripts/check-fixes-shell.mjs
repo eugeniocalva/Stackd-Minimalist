@@ -184,6 +184,31 @@ check('BUG-42 a lane moves left and right, Done stays last', () => {
   } finally { L.lanes = keep; }
 });
 
+/* ── Part I, I2: a board row and a Kanban card open for a screen reader ──
+   Found on GitHub's Mac: pressing "Work" through accessibility did nothing. */
+{
+  const { bindHold } = await import('../src/ui/gestures.js');
+  const on = {};
+  let taps = 0;
+  bindHold({ addEventListener: (type, fn) => { on[type] = fn; }, classList: el().classList }, { ignore: '.check', onTap: () => { taps++; } });
+  const press = (detail, inside = '') => on.click?.({ detail, target: { closest: (sel) => (inside && sel.includes(inside) ? {} : null) } });
+  check('I2 a press without a pointer (VoiceOver, Narrator, Voice Control) opens a board and a card', () => {
+    press(0); assert.equal(taps, 1);
+  });
+  check('I2 the click after a finger or a mouse does not open it a second time', () => {
+    taps = 0; press(1); press(2); assert.equal(taps, 0);
+  });
+  check('I2 nor does a press on the circle or on the buttons a hold shows', () => {
+    taps = 0; press(0, '.check'); press(0, '.hold-bar'); assert.equal(taps, 0);
+  });
+}
+check('I2 no part of the app swaps its own scroll bar for the system\'s', () => {
+  for (const f of readdirSync('styles')) assert.doesNotMatch(read(`styles/${f}`).replace(/\/\*[\s\S]*?\*\//g, ''), /scrollbar-width:\s*(thin|auto)/, f);
+});
+check('I2 the desktop window never opens larger than the screen', () => {
+  assert.equal(JSON.parse(read('desktop/tauri.conf.json')).app.windows[0].preventOverflow, true);
+});
+
 /* ── BUG-51: Notes, Meetings, Archive & Bin and Settings are buttons ── */
 
 check('BUG-51 the menu and the sidebar entries are buttons a keyboard reaches', () => {

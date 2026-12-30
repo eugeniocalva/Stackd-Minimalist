@@ -17,6 +17,7 @@
         "minWidth": 400,
         "minHeight": 600,
         "center": true,
+        "preventOverflow": true,
         "useHttpsScheme": true,
         "backgroundThrottling": "throttle",
         "dragDropEnabled": false

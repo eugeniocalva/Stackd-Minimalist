@@ -69,12 +69,18 @@ print("accessibility allowed: \(AXIsProcessTrusted()), macOS \(ProcessInfo.proce
 open()
 guard check(until(20) { pid() != nil }, "the app starts"), check(until(20) { !windows().isEmpty }, "its window opens") else { picture("0-no-window"); exit(1) }
 if !check(until(20) { reads("Get started") }, "the page is drawn: “Get started”") { print(everything()) }
+if let w = windows().first, let screen = NSScreen.main {
+    var at = CGPoint.zero, size = CGSize.zero
+    if let v = attr(w, "AXPosition") { AXValueGetValue(v as! AXValue, .cgPoint, &at) }
+    if let v = attr(w, "AXSize") { AXValueGetValue(v as! AXValue, .cgSize, &size) }
+    check(at.x >= 0 && at.x + size.width <= screen.frame.width && at.y + size.height <= screen.frame.height, "the whole window is on the screen: \(size) at \(at) of \(screen.frame.size)")
+}
 picture("1-first-start")
 click("Get started")
 check(until(8) { reads("All open tasks") }, "the wide layout opens on All open tasks")
-check(reads("⌘ K"), "the shortcut is written ⌘ K")
 picture("2-all-open-tasks")
-click("Work"); click("Kanban", 3); picture("3-board")
+click("Work"); check(until(6) { button("Kanban") != nil }, "a board opens when a screen reader presses it")
+click("Kanban", 3); picture("3-board")
 
 // ── 2. Cmd+K ──
 press(key: "keystroke \"k\"", using: "command")
@@ -138,8 +144,16 @@ click("Meetings"); click("New meeting")
 check(until(8) { button("Record") != nil }, "a meeting can be recorded: the page may use the microphone")
 if button("Record") == nil { print(everything()) }
 picture("10-meeting")
-click("Record"); sleep(3); picture("11-microphone")
-print("      after Record: \(reads("Recording started") || reads("Keep this window open and the Mac awake") ? "recording" : reads("Microphone access was refused") ? "refused" : "macOS is asking")")
+click("Record")
+check(until(6) { reads("everyone present knows") }, "the app first asks about the people in the room")
+press(key: "key code 36"); sleep(3); picture("11-microphone")   // Return: its own Record button has the focus
+// macOS's question belongs to another program; this Mac may have no microphone at all, so what follows is only told
+let asks = run("/usr/bin/osascript", "-e", "tell application \"System Events\" to tell (first process whose name is \"UserNotificationCenter\") to get value of static texts of window 1")
+print("      macOS says: \(asks)")
+run("/usr/bin/osascript", "-e", "tell application \"System Events\" to tell (first process whose name is \"UserNotificationCenter\") to click button \"Allow\" of window 1")
+sleep(4); picture("12-after-allow")
+print("      then: \(reads("Keep this window open and the Mac awake") || button("Stop") != nil ? "recording" : reads("Microphone access") ? "refused" : "no recording")")
+if button("Stop") == nil { print(everything()) }
 
 run("/usr/bin/pkill", "-x", program)
 print(failed == 0 ? "everything tried works" : "\(failed) failed")

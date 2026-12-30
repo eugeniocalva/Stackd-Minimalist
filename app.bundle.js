@@ -2889,6 +2889,9 @@
     el.addEventListener("contextmenu", (e) => {
       if (lastTouch) e.preventDefault();
     });
+    if (onTap) el.addEventListener("click", (e) => {
+      if (e.detail === 0 && !e.target.closest(".hold-bar") && !(ignore && e.target.closest(ignore))) onTap(e);
+    });
     el.addEventListener("pointerdown", (e) => {
       if (e.button > 0 || e.target.closest(".hold-bar") || ignore && e.target.closest(ignore)) return;
       const wasArmed = armed?.el === el;

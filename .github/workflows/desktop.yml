@@ -157,7 +157,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           echo "--- refused by the sandbox"
-          log show --last 20m --style compact --predicate 'eventMessage CONTAINS "stackd-minimalist" AND eventMessage CONTAINS "deny"' | sort -u | head -40
+          log show --last 10m --style compact --predicate 'sender == "Sandbox" AND eventMessage CONTAINS "stackd-minimalist"' | grep -o 'deny.*' | sort | uniq -c | head -40
           echo "--- crashes"
           ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i stackd || echo none
 

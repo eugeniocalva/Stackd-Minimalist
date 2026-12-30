@@ -77,6 +77,12 @@ export function bindHold(el, {
   let lastTouch = false;
   /* a long press must not open the system menu on top of ours */
   el.addEventListener('contextmenu', (e) => { if (lastTouch) e.preventDefault(); });
+  /* A screen reader (VoiceOver, Narrator) and Voice Control press with a bare
+     click: no pointer went down, and its detail is 0. A finger or a mouse
+     always counts at least one, and is told a tap from a hold below. */
+  if (onTap) el.addEventListener('click', (e) => {
+    if (e.detail === 0 && !e.target.closest('.hold-bar') && !(ignore && e.target.closest(ignore))) onTap(e);
+  });
 
   el.addEventListener('pointerdown', (e) => {
     if (e.button > 0 || e.target.closest('.hold-bar') || (ignore && e.target.closest(ignore))) return;
