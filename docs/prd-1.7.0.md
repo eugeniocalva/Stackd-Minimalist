@@ -1569,7 +1569,7 @@ Prices: [AssemblyAI](https://www.assemblyai.com/pricing), [RevenueCat](https://w
 ## 18. I — The Mac app, in the Mac App Store (decisions 178 to 183)
 
 Asked by the owner on 2026-12-30: "let's prepare launch on Mac". I1 is
-written (§18.8); the rest is a plan. It takes the place of phase G5 (§16) and of decision 138.
+written (§18.8) and I2 builds, signs and tries it (§18.9); the rest is a plan. It takes the place of phase G5 (§16) and of decision 138.
 
 ### 18.1 What is already there
 
@@ -1603,10 +1603,9 @@ waits for H4, I5 for H5.
 
 ### 18.4 The owner's steps
 
-- **I2:** App Store Connect › the app › Add Platform › macOS. If Apple does not
-  sign the Mac package with the key the iPhone build uses, two certificates are
-  needed (Apple Distribution, Mac Installer Distribution); Claude gives the
-  steps then.
+- **I2:** App Store Connect › the app › Add Platform › macOS, before the first
+  upload. No certificates to make: the dry run showed that Apple signs the Mac
+  package with the key the iPhone build uses (18.9).
 - **I3:** install TestFlight on the Mac.
 - **H5:** Apple offers iPhone apps on Macs with an Apple chip by default. It is
   switched off for this app, so nobody gets the phone-sized window before the
@@ -1664,7 +1663,41 @@ the Apple membership covers the Mac.
   own page the microphone, how the wide layout looks, and Touch ID, the Save
   window and full screen in practice (I2 for the first two, I3 for the rest).
 
-### 18.9 Sources (read 2026-12-30)
+### 18.9 I2 as built (2026-12-30)
+
+- `.github/workflows/desktop.yml` has three more choices beside the Windows
+  installer. **mac-try** builds the app and uses it; **mac-sign** signs it for
+  the store, checks the package and sends nothing; **mac-upload** does the same
+  and sends it to App Store Connect. Only the upload needs GitHub's scarce
+  Xcode 27 machines; the other two take a common one.
+- `scripts/mac/build.sh` builds for Apple chips, adds what Xcode would have
+  written about itself, and checks the id, version, sandbox, chips and the
+  sentences macOS shows. `archive.sh` puts the app in the form Xcode signs from;
+  `check-package.sh` checks the signed package.
+- `scripts/mac/try.swift` uses the app as a person would, through macOS's
+  accessibility, and takes a picture at each step. Nothing is added to the app
+  for it.
+- **Signing works without certificates of our own.** Apple made and keeps them
+  ("cloud-managed"), as for the iPhone: the app is signed with Apple
+  Distribution, the package with the Mac installer certificate, both in the
+  owner's name, and the package belongs to the iPhone app's page.
+- **What the first run on a Mac found**, all three fixed:
+  1. A board row and a Kanban card did not open for a screen reader or Voice
+     Control, on any device: they send a bare click, and both rows listened only
+     for a finger or a mouse.
+  2. On a small screen the window opened partly off the left edge.
+  3. The sidebar showed the system's thick scroll bar instead of the app's own.
+- **The second run: all 26 steps work** (macOS 26.7, a 1024 × 768 screen): the
+  three fixes, the Save window and a whole backup on the disk, closing to the
+  Dock and back, full screen, a restart with the boards still there, ⌘ + K, and
+  a recording after macOS's microphone question. The sandbox refused nothing
+  and nothing crashed. So Safari's engine does give the app's page the
+  microphone, the first open point of 18.8.
+- **Still for the owner's Mac (I3):** Touch ID, signing in and the Keychain,
+  sync with the phone, how a recording sounds, and the app as TestFlight
+  installs it.
+
+### 18.10 Sources (read 2026-12-30)
 
 Apple: [review guidelines](https://developer.apple.com/app-store/review/guidelines/),
 [adding a platform](https://developer.apple.com/help/app-store-connect/create-an-app-record/add-platforms/).

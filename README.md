@@ -529,6 +529,10 @@ Layout:
   drawing.
 - `scripts/ios/ExportOptions.plist` — App Store Connect export settings
   (cloud-managed signing, team `YA3DTZR26U`).
+- `.github/workflows/desktop.yml` — **manual only**: the Windows installer,
+  and the Mac app tried on GitHub's Mac (`mac-try`), signed for the Mac App
+  Store (`mac-sign`) or also sent to App Store Connect (`mac-upload`). The
+  Mac steps are in `scripts/mac/`.
 - `.github/workflows/ios-testflight.yml` — **manual only** (Actions tab >
   iOS to TestFlight > Run workflow), so nothing a fork or pull request does
   can reach the signing secrets. It runs `npm run check`, generates the iOS
