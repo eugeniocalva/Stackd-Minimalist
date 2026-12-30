@@ -1,6 +1,13 @@
-# The Windows app (PRD 1.7.0 part G) -> an installer to download from the
-# run's page, on GitHub's hosted Windows machines (free on a public
-# repository; they are plentiful, unlike the Macs).
+# The desktop apps, on GitHub's hosted machines (free on a public repository):
+#
+#   windows     the Windows app (PRD 1.7.0 part G) -> an installer to download
+#               from the run's page.
+#   mac-try     the Mac app (part I) -> built, started and used on GitHub's Mac
+#               by scripts/mac/try.swift; the pictures are on the run's page.
+#               No Apple key is read and nothing is sent anywhere.
+#   mac-sign    the Mac app -> signed for the Mac App Store and checked, nothing
+#               sent to Apple.
+#   mac-upload  the same, then sent to App Store Connect (TestFlight).
 #
 # MANUAL ONLY (workflow_dispatch). The repository is public, so there is
 # deliberately no push / pull_request trigger: nothing a fork or a pull request
@@ -11,15 +18,21 @@
 # Windows warns once per install (More info > Run anyway). Running a newer
 # installer updates the installed app and keeps its data (decision 140).
 #
-# The Mac app (G5) joins this workflow once a Developer ID certificate exists.
+# The Mac app is signed like the iPhone app (ios-testflight.yml): Apple's
+# cloud-managed certificates, reached with the same three secrets.
 
 name: Desktop app
 
 on:
   workflow_dispatch:
     inputs:
+      app:
+        description: 'What to make (see the top of desktop.yml); only mac-upload sends anything to Apple'
+        type: choice
+        options: [windows, mac-try, mac-sign, mac-upload]
+        default: windows
       build_number:
-        description: 'Build number, shown in the installer file name (e.g. 1)'
+        description: 'Build number (e.g. 1). Apple rejects one it has already seen for the same version of the Mac app'
         required: true
         type: string
 
@@ -33,6 +46,7 @@ concurrency:
 jobs:
   windows:
     name: Windows installer
+    if: ${{ inputs.app == 'windows' }}
     runs-on: windows-latest
     timeout-minutes: 60
 
@@ -92,3 +106,174 @@ jobs:
           path: out/${{ steps.installer.outputs.name }}
           if-no-files-found: error
           retention-days: 30
+
+  mac-try:
+    name: Mac app, tried
+    if: ${{ inputs.app == 'mac-try' }}
+    runs-on: macos-latest   # an Apple chip; plentiful, unlike the Xcode 27 machines the store build needs
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check the build number
+        env:
+          BUILD: ${{ inputs.build_number }}
+        run: |
+          [[ "$BUILD" =~ ^[0-9]{1,5}$ ]] || { echo "::error::The build number must be a whole number"; exit 1; }
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Rust, stable
+        run: |
+          rustup toolchain install stable --profile minimal --target aarch64-apple-darwin
+          rustup default stable
+          rustc --version | tee "$RUNNER_TEMP/rust-version"
+
+      # the crates only: they are the same from run to run
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            desktop/target
+          key: mac-try-${{ hashFiles('desktop/Cargo.lock') }}
+
+      - name: Build the app
+        env:
+          BUILD: ${{ inputs.build_number }}
+        run: bash scripts/mac/build.sh "$BUILD" "$RUNNER_TEMP/app"
+
+      - name: Start it and use it
+        run: |
+          mkdir -p "$RUNNER_TEMP/pictures"
+          swift scripts/mac/try.swift "$RUNNER_TEMP/app/Stack'd Minimalist.app" "$RUNNER_TEMP/pictures"
+
+      - name: What macOS noted about it
+        if: ${{ !cancelled() }}
+        run: |
+          echo "--- refused by the sandbox"
+          log show --last 20m --style compact --predicate 'eventMessage CONTAINS "stackd-minimalist" AND eventMessage CONTAINS "deny"' | sort -u | head -40
+          echo "--- crashes"
+          ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i stackd || echo none
+
+      - name: The pictures
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: mac-pictures-build-${{ inputs.build_number }}
+          path: ${{ runner.temp }}/pictures
+          retention-days: 14
+
+  mac-store:
+    name: Mac app for the store
+    if: ${{ inputs.app == 'mac-sign' || inputs.app == 'mac-upload' }}
+    # GitHub's Xcode 27 machines, as for the iPhone: from April 2027 Apple
+    # accepts only builds made with it. Runs may queue for longer.
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      TEAM_ID: YA3DTZR26U
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check the build number
+        env:
+          BUILD: ${{ inputs.build_number }}
+        run: |
+          [[ "$BUILD" =~ ^[0-9]{1,5}$ ]] || { echo "::error::The build number must be a whole number"; exit 1; }
+          echo "KEY_PATH=$RUNNER_TEMP/private_keys/AuthKey.p8" >> "$GITHUB_ENV"
+          echo "ARCHIVE=$RUNNER_TEMP/Mac.xcarchive" >> "$GITHUB_ENV"
+          echo "EXPORT_DIR=$RUNNER_TEMP/export" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+
+      # the real app behind each name, never a beta (see ios-testflight.yml)
+      - name: Select the newest released Xcode
+        run: |
+          XCODE="$(for x in /Applications/Xcode_*.app; do (cd "$x" && pwd -P); done | grep -Eiv 'beta|_rc|release_candidate|preview' | sort -uV | tail -n 1)"
+          [ -n "$XCODE" ] || { echo "::error::no released Xcode on this image"; exit 1; }
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run every check
+        run: npm run check
+
+      - name: Rust, stable
+        run: |
+          rustup toolchain install stable --profile minimal --target aarch64-apple-darwin
+          rustup default stable
+          rustc --version
+
+      - name: Build the app
+        env:
+          BUILD: ${{ inputs.build_number }}
+        run: bash scripts/mac/build.sh "$BUILD" "$RUNNER_TEMP/app"
+
+      - name: Put it in an archive, as Xcode would
+        run: bash scripts/mac/archive.sh "$RUNNER_TEMP/app/Stack'd Minimalist.app" "$ARCHIVE" "$TEAM_ID"
+
+      - name: Install the API key and a build keychain
+        env:
+          KEY_P8: ${{ secrets.APPSTORE_API_KEY_P8 }}
+        run: |
+          case "$KEY_P8" in *"BEGIN PRIVATE KEY"*"END PRIVATE KEY"*) ;; *) echo "::error::secret APPSTORE_API_KEY_P8 is missing or not a .p8 file"; exit 1 ;; esac
+          mkdir -p "$(dirname "$KEY_PATH")"
+          umask 077
+          printf '%s\n' "$KEY_P8" > "$KEY_PATH"
+          KEYCHAIN="$RUNNER_TEMP/build.keychain-db"
+          KC_PASS="$(uuidgen)"
+          echo "::add-mask::$KC_PASS"
+          security create-keychain -p "$KC_PASS" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KC_PASS" "$KEYCHAIN"
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          security default-keychain -s "$KEYCHAIN"
+          echo "KEYCHAIN=$KEYCHAIN" >> "$GITHUB_ENV"
+
+      # the iPhone's export settings fit the Mac as they are
+      - name: Export and sign the package (no upload)
+        env:
+          KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APPSTORE_API_ISSUER_ID }}
+        run: |
+          set -o pipefail
+          xcodebuild -exportArchive \
+            -archivePath "$ARCHIVE" -exportPath "$EXPORT_DIR" \
+            -exportOptionsPlist scripts/ios/ExportOptions.plist \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID" | tail -n 100
+
+      - name: Check the signed package
+        run: bash scripts/mac/check-package.sh "$EXPORT_DIR" "$TEAM_ID"
+
+      - name: Upload to App Store Connect
+        if: ${{ inputs.app == 'mac-upload' }}
+        env:
+          KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APPSTORE_API_ISSUER_ID }}
+        run: |
+          set -o pipefail
+          cp scripts/ios/ExportOptions.plist "$RUNNER_TEMP/ExportOptions-upload.plist"
+          /usr/libexec/PlistBuddy -c 'Set :destination upload' "$RUNNER_TEMP/ExportOptions-upload.plist"
+          xcodebuild -exportArchive \
+            -archivePath "$ARCHIVE" -exportPath "$RUNNER_TEMP/upload" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions-upload.plist" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID" | tail -n 100
+
+      - name: Remove the key and the keychain
+        if: ${{ always() }}
+        run: |
+          rm -f "$KEY_PATH"
+          if [ -n "${KEYCHAIN:-}" ]; then security delete-keychain "$KEYCHAIN" || true; fi
