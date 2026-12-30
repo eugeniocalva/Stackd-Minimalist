@@ -172,9 +172,11 @@ jobs:
   mac-store:
     name: Mac app for the store
     if: ${{ inputs.app == 'mac-sign' || inputs.app == 'mac-upload' }}
-    # GitHub's Xcode 27 machines, as for the iPhone: from April 2027 Apple
-    # accepts only builds made with it. Runs may queue for longer.
-    runs-on: xcode-27
+    # An upload is made with Xcode 27, as for the iPhone: from April 2027 Apple
+    # accepts only that. Those machines are scarce (a run can wait, or be given
+    # up after 15 minutes); a dry run asks only whether the signing works, so
+    # it takes a plentiful one.
+    runs-on: ${{ inputs.app == 'mac-upload' && 'xcode-27' || 'macos-latest' }}
     timeout-minutes: 60
     env:
       TEAM_ID: YA3DTZR26U
