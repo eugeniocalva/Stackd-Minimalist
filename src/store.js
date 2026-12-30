@@ -416,6 +416,10 @@ export function folderTasks(status) {
 const tagged = () => [...S.tasks, ...S.notes].filter((x) => !isGone(x));
 export const allTags = () => normalizeTags([...S.labels, ...tagged().flatMap((x) => x.tags)]);
 
+/** A board's own tags, in small letters: any tag on one of its active cards
+    (PRD 1.7.0 decisions 132 and 161). */
+export const boardTags = (listId) => new Set(S.tasks.filter((t) => t.status === 'active' && t.listId === listId).flatMap((t) => t.tags.map((x) => x.toLowerCase())));
+
 const sameTag = (a, b) => a.toLowerCase() === b.toLowerCase();
 /** Non-deleted tasks and notes carrying the tag (case-insensitive). */
 export const tagUseCount = (name) => tagged().filter((x) => own(x) && x.tags.some((t) => sameTag(t, name))).length;

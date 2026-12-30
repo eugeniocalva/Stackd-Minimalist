@@ -291,7 +291,7 @@ export function bindDetail() {
       setTags(t.id, t.tags.filter((x) => x !== chip.dataset.remove));
       return;
     }
-    openTagPicker({ tags: t.tags, onChange: (tags) => setTags(t.id, tags) });
+    openTagPicker({ tags: t.tags, listId: t.listId, onChange: (tags) => setTags(t.id, tags) });
   });
 
   /* subtasks */

@@ -4,10 +4,11 @@ Status: **in progress, 2026-11-29.** Phases 1 to 7 are done and
 agreed; phase 8 (the release) is under way, with the accounts setup on hold
 at the owner's request. On 2026-11-29 the owner added part E, Add by voice
 (§14): a draft, nothing built, phases 9 to 12, done before phase 8 ends.
-One hundred and sixty decisions taken by the owner (§02). On 2026-12-23 the owner
+One hundred and sixty-seven decisions taken by the owner (§02). On 2026-12-23 the owner
 added part F, a new logo and a Finance-style opening (§15). On 2026-12-28 the
 owner added part G, a Windows app connected to the phone, with the Mac prepared
-(§16): a plan, nothing built. The decisions
+(§16). On 2026-12-30 the owner added part H, the launch on the web, the
+Microsoft Store and the App Store (§17): a plan, nothing built. The decisions
 still to take are listed by phase in §11 and are
 asked when their phase starts; each answer is recorded in §02. Branch:
 `release/1.7.0`, cut from `release/1.6.0` at `602b94c`.
@@ -30,6 +31,7 @@ the exported files) are done by the owner on one TestFlight build at the end.
 | E | Add by voice: say a sentence to add a task, a note or a board, to change a task, or to delete one. On the device, offline (§14) | Large |
 | F | A new logo in Stack'd Finance's style, and Finance's opening: the logo and name held until the app is ready, then a fade (§15) | Medium |
 | G | A Windows app connected to the phone through accounts and sync; the Mac app prepared (§16) | Large |
+| H | The launch: the web, the Microsoft Store and the App Store (§17) | Large |
 
 ## 02. Decisions taken (owner, 2026-11-26)
 
@@ -195,6 +197,13 @@ the exported files) are done by the owner on one TestFlight build at the end.
 | 158 | Meetings on Windows (G-5) | **Recorded there too**, with the PC's microphone; the recording stays on that PC |
 | 159 | The Plans page on Windows (G-4) | **The current plan with what is left, the plans with prices and no buttons**, and "Plans are bought in the iPhone app. They belong to your account, so they work on this PC too." |
 | 160 | Changing a subtask's text (asked 2026-12-30; it was never possible, on any device) | **As a task's title:** tap the text, change it, Enter or a tap elsewhere saves, Escape cancels, and an emptied one keeps its text |
+| 161 | Tags on an open task (asked 2026-12-30) | **As in New task (132):** the board's own tags and the task's, then "Other tags ›", which shows the rest in place and becomes "Fewer tags". The same on the voice card. A note has no board and keeps showing all |
+| 162 | The order of the launch (asked 2026-12-30) | **The web first**, at app.stackdplatform.com, as soon as 1.7.0 passes its security review, with sign-in and sync. The plans stay hidden there until the iPhone app is on the App Store. The old github.io address then shows the "Stack'd has moved" banner |
+| 163 | The first App Store version | **With the paid plans**, so transcripts, minutes and action cards work from day one. Offered and not chosen: a free launch, with or without Apple's on-device transcription |
+| 164 | The Microsoft Store | **Public straight away**, from the first submission |
+| 165 | Countries for the iPhone app | **EU, EEA and UK first**; wider later |
+| 166 | A lawyer's read of the privacy policy and terms | **None: the owner takes that risk knowingly.** Claude checks both pages against what the app does; that is not legal advice. Replaces the lawyer steps in the earlier plans |
+| 167 | How a store reviewer signs in | **One review account with a fixed code**, kept as a secret on the server and removed after each review; sample boards only, with a plan so the paid features show |
 
 ---
 
@@ -1377,3 +1386,112 @@ the Edge engine's handling of exports and the microphone (G4). To reach
 100%: the owner's G1 setup, one TestFlight round for G2, and the owner's
 check of each Windows build.
 
+## 17. H — The launch: web, Microsoft Store, App Store (decisions 162 to 167)
+
+Asked by the owner on 2026-12-30: the PC app in the Microsoft Store, the
+iPhone app prepared for the App Store, and the app on the web.
+
+### 17.1 Where things stand (checked 2026-12-30)
+
+| | Today | Missing |
+|---|---|---|
+| Web | 1.5.0 on github.io, no accounts there. app.stackdplatform.com does not exist, so the privacy, terms and account deletion links in every app lead nowhere | A Cloudflare Pages project next to the studio site's (`stackd-site`), the address, the 1.7.0 release |
+| Windows | An unsigned installer, for the owner | A free Microsoft developer account (ID and selfie), an MSIX package, a listing |
+| iPhone | TestFlight build 33. The Apple agreements, bank, tax and trader declaration belong to the owner's account and were done for Finance (its launch plan) | Subscriptions, RevenueCat, speech-to-text, a listing, privacy answers, a way in for the reviewer |
+
+Found while checking, to fix in H1:
+
+- **The iPhone build says it is an iPad app too** (Capacitor's default). Apple
+  would review it on an iPad and ask for iPad screenshots. Decision 95 says
+  iPhone only, so the build is set to that. iPad can be added later.
+- **The privacy page names only "Stack'd Development Studio"** as the
+  controller. European law expects to see who that is (H-1).
+- **Transcripts go to AssemblyAI's US address.** It has an EU one at the same
+  price (H-3).
+
+### 17.2 Phases
+
+| Phase | What | Who | Done when |
+|---|---|---|---|
+| **H1** Release candidate | The review account (decision 167). A switch on the server that says whether plans are on sale: until it is on, the web and Windows show no plans and no AI buttons, except to testers and subscribers; the iPhone always shows them. iPhone only. Claude's read of the legal pages against the app. Security review, version 1.7.0 | Claude; the owner answers H-1 and H-2 | All checks pass and the review has no open finding |
+| **H2** Web | Create the Pages project, put 1.7.0 there, connect app.stackdplatform.com, try sign-in and sync on the real address, then `main` | Claude, on the owner's go; the owner connects the address in Cloudflare | The owner signs in on the web and sees their boards; the legal links open from every app |
+| **H3** Microsoft Store | Pack the Tauri app as MSIX (the Store signs it), try it here under a test name, listing text and screenshots, the reviewer's notes | The owner opens the account, reserves the name, submits; Claude prepares everything else | It installs from the Store, signs in, locks with Windows Hello |
+| **H4** Plans | Three subscriptions, RevenueCat, speech-to-text; connect, then test purchases on TestFlight: buy, restore, upgrade, cancel, the plan showing on the PC | The owner opens the accounts and enters the keys; Claude connects and tests the server side | A test purchase on the iPhone unlocks a transcript and minutes, also on the PC |
+| **H5** App Store | Listing, screenshots, privacy answers, age rating, review notes; submitted with the three subscriptions, released by hand | Claude prepares; the owner submits and releases | Live in the EU, EEA and UK. Then the plans switch is turned on for the web and Windows |
+
+H3 and H4 do not wait for each other; both need H2, because the stores ask
+for a privacy page that opens.
+
+### 17.3 The owner's steps
+
+Claude gives each one click by click when its phase starts. Accounts,
+agreements, identity checks, keys and the final Submit are the owner's.
+
+- **H2:** connect `app.stackdplatform.com` to the new Pages project.
+- **H3:** the individual Microsoft developer account at
+  storedeveloper.microsoft.com (free; it cannot become a company account
+  later), then reserve "Stack'd Minimalist".
+- **H4:** three subscriptions in App Store Connect; an In-App Purchase key for
+  RevenueCat; a RevenueCat project; an AssemblyAI account. Three server
+  secrets: `ASSEMBLYAI_API_KEY`, `RC_SECRET_KEY`, `RC_WEBHOOK_AUTH`.
+- **H5:** check the trader contact details Apple shows in the EU, submit,
+  press Release.
+
+### 17.4 What it costs
+
+- Microsoft: nothing. Apple: the membership already paid.
+- RevenueCat: nothing under $2,500 of monthly sales, then 1%.
+- AssemblyAI: $0.21 an hour of audio plus $0.02 for speaker names, with $50
+  free at the start. That is well inside the $0.45 the plans were priced for
+  (PRD-meetings §11).
+- Prices read on the providers' own pages on 2026-12-30.
+
+### 17.5 Still to decide, asked when the phase starts
+
+| # | Question | Phase |
+|---|---|---|
+| H-1 | The name and contact address shown as responsible on the privacy page and terms | H1 |
+| H-2 | The review account's email address | H1 |
+| H-3 | Transcripts through AssemblyAI's EU address (recommended) | H4 |
+| H-4 | Transcription understands English only today: add other languages before selling it, or say so in the listing | H4 |
+| H-5 | How long the old github.io address stays | H2 |
+| H-6 | The publisher name in the Microsoft Store | H3 |
+| H-7 | Listing text, category, and the screenshots, shown as mock-ups first | H3, H5 |
+
+### 17.6 Risks
+
+- **No lawyer has read the legal pages** (decision 166), and the app takes
+  payments, accounts and other people's voices.
+- **Public in the Microsoft Store at once** (decision 164): the first
+  Store-installed copy is tried by strangers and the owner at the same time.
+  Claude tries the package here first. A public app cannot go back to private.
+- **The Store version is a separate install** on the PC. The owner's data is
+  in the account, so signing in brings it back; whether the Store copy also
+  finds the old copy's local data is tested in H3, before the old one is removed.
+- **Microsoft and Apple can refuse a version.** Microsoft reviews the
+  permission every packaged desktop program needs (`runFullTrust`). Apple
+  looks at the subscriptions, the AI consent and the sign-in.
+- **The fixed review code is a way in without an email.** It opens one
+  account only, that account holds nothing real, and it is covered by the
+  security review.
+- **github.io data does not move by itself.** The banner offers the file;
+  recordings cannot travel in it.
+
+### 17.7 Confidence
+
+About 75% overall: the web 90%, the Microsoft Store 80%, the plans 75%, the
+App Store on the first try 65%. To reach 100%: the answer to H-1; one
+Store-packed build tried on this PC; one full test purchase on TestFlight;
+and the reviewers' own answers, which nobody can promise.
+
+### 17.8 Sources (read 2026-12-30)
+
+Microsoft: [accounts](https://learn.microsoft.com/en-us/windows/apps/publish/partner-center/open-a-developer-account),
+[MSIX packages](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-package-requirements),
+[Store policies](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies),
+[visibility](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/visibility-options).
+Apple: [review guidelines](https://developer.apple.com/app-store/review/guidelines/),
+[subscriptions](https://developer.apple.com/app-store/subscriptions/),
+[trader status](https://developer.apple.com/help/app-store-connect/manage-compliance-information/manage-european-union-digital-services-act-trader-requirements/),
+[screenshots](https://developer.apple.com/help/app-store-connect/reference/screenshot-specifications/).
+Prices: [AssemblyAI](https://www.assemblyai.com/pricing), [RevenueCat](https://www.revenuecat.com/pricing).

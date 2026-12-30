@@ -991,6 +991,7 @@
   }
   var tagged = () => [...S.tasks, ...S.notes].filter((x) => !isGone(x));
   var allTags = () => normalizeTags([...S.labels, ...tagged().flatMap((x) => x.tags)]);
+  var boardTags = (listId) => new Set(S.tasks.filter((t2) => t2.status === "active" && t2.listId === listId).flatMap((t2) => t2.tags.map((x) => x.toLowerCase())));
   var sameTag = (a, b) => a.toLowerCase() === b.toLowerCase();
   var own = (x) => !listById(x.listId)?.share;
   var ownTags = () => normalizeTags([...S.labels, ...tagged().filter(own).flatMap((x) => x.tags)]);
@@ -3775,7 +3776,7 @@
     let showAllTags = false;
     const low = (t2) => t2.toLowerCase();
     const tagGroups = () => {
-      const own3 = new Set(S.tasks.filter((t2) => t2.status === "active" && t2.listId === draft2.listId).flatMap((t2) => t2.tags.map(low)));
+      const own3 = boardTags(draft2.listId);
       const chosen = new Set(draft2.tags.map(low));
       const first = allTags2.filter((t2) => own3.has(low(t2)) || chosen.has(low(t2)));
       const rest = allTags2.filter((t2) => !own3.has(low(t2)) && !chosen.has(low(t2)));
@@ -11632,9 +11633,19 @@ ${xref}
   }
 
   // src/ui/tagpicker.js
-  function openTagPicker({ tags, onChange: onChange3, onClose = null }) {
+  function openTagPicker({ tags, listId = null, onChange: onChange3, onClose = null }) {
     let selected = [...tags];
-    const pool = normalizeTags([...selected, ...allTags()]);
+    const has = (name) => selected.some((s) => s.toLowerCase() === name.toLowerCase());
+    const pool = normalizeTags([...selected, ...allTags()]), own3 = listId ? boardTags(listId) : null;
+    const first = own3 ? pool.filter((t2) => own3.has(t2.toLowerCase()) || has(t2)) : pool;
+    const rest = pool.filter((t2) => !first.includes(t2));
+    let showAll = false;
+    const shown2 = () => [...first, ...rest.filter((t2) => showAll || has(t2))];
+    const hintText = () => shown2().length ? "Tap to toggle" : rest.length ? "No tags on this board yet" : "No tags yet";
+    const moreHTML2 = () => {
+      const more = rest.filter((t2) => !has(t2)).length;
+      return showAll ? '<button type="button" class="tag-more" data-tags-more aria-expanded="true">Fewer tags</button>' : more ? `<button type="button" class="tag-more" data-tags-more aria-expanded="false">Other tags (${more}) ${icon("chevronRight", 14)}</button>` : "";
+    };
     const ov = document.createElement("div");
     ov.className = "overlay";
     ov.innerHTML = `
@@ -11649,10 +11660,9 @@ ${xref}
       <button class="btn btn-primary" data-tag-add>Add</button>
     </div>
     <div class="chip-group">
-      <span class="microlabel">${pool.length ? "Tap to toggle" : "No tags yet"}</span>
-      <div class="chip-row" data-pool>
-        ${pool.map((t2) => chipHTML(t2, selected.some((s) => s.toLowerCase() === t2.toLowerCase()))).join("")}
-      </div>
+      <span class="microlabel" data-pool-hint></span>
+      <div class="chip-row" data-pool></div>
+      <div data-tags-more-wrap></div>
     </div>
   </div>`;
     document.body.appendChild(ov);
@@ -11671,12 +11681,23 @@ ${xref}
     });
     q("[data-close]").addEventListener("click", close);
     const input = q("[data-tag-input]");
+    const draw3 = () => {
+      q("[data-pool-hint]").textContent = hintText();
+      q("[data-pool]").innerHTML = shown2().map((t2) => chipHTML(t2, has(t2))).join("");
+      q("[data-tags-more-wrap]").innerHTML = moreHTML2();
+    };
+    draw3();
     input.focus();
+    q("[data-tags-more-wrap]").addEventListener("click", (e) => {
+      if (!e.target.closest("[data-tags-more]")) return;
+      showAll = !showAll;
+      draw3();
+      q("[data-tags-more]")?.focus();
+    });
     const emit2 = () => {
       selected = normalizeTags(selected);
       onChange3(selected);
     };
-    const has = (name) => selected.some((s) => s.toLowerCase() === name.toLowerCase());
     q("[data-pool]").addEventListener("click", (e) => {
       const chip = e.target.closest(".chip");
       if (!chip) return;
@@ -11687,16 +11708,16 @@ ${xref}
       emit2();
     });
     const add2 = () => {
-      const [name] = normalizeTags([input.value]);
+      const [typed] = normalizeTags([input.value]);
       input.value = "";
-      if (!name) return;
+      if (!typed) return;
+      const name = [...first, ...rest].find((t2) => t2.toLowerCase() === typed.toLowerCase()) || typed;
       if (!has(name)) {
         selected.push(name);
         emit2();
       }
-      const existing = [...ov.querySelectorAll("[data-pool] .chip")].find((c) => c.dataset.val.toLowerCase() === name.toLowerCase());
-      if (existing) existing.classList.add("on");
-      else q("[data-pool]").insertAdjacentHTML("afterbegin", chipHTML(name, true));
+      if (![...first, ...rest].includes(name)) first.unshift(name);
+      draw3();
       input.focus();
     };
     q("[data-tag-add]").addEventListener("click", add2);
@@ -15380,7 +15401,7 @@ ${xref}
           return;
         }
         if (key === "tags") {
-          openTagPicker({ tags: [...d.tags], onChange: (tags) => {
+          openTagPicker({ tags: [...d.tags], listId: d.listId, onChange: (tags) => {
             d.tags = [...tags];
           }, onClose: draw3 });
           return;
@@ -16000,7 +16021,7 @@ ${xref}
         setTags(t2.id, t2.tags.filter((x) => x !== chip.dataset.remove));
         return;
       }
-      openTagPicker({ tags: t2.tags, onChange: (tags) => setTags(t2.id, tags) });
+      openTagPicker({ tags: t2.tags, listId: t2.listId, onChange: (tags) => setTags(t2.id, tags) });
     });
     app.querySelectorAll("[data-sub]").forEach((c) => c.addEventListener("change", () => {
       const s = t2.subtasks.find((s2) => s2.id === c.dataset.sub);

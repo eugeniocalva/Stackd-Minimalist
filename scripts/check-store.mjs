@@ -836,6 +836,16 @@ assert.equal(S.meetings.length, 0);
   Object.assign(UI, keep);
 }
 
+/* a board's own tags, for New task and an open task (PRD 1.7.0 decisions 132 and 161) */
+{
+  const [one, two] = store.activeLists();
+  store.addTask({ title: 'Tagged here', listId: one.id, tags: ['Garden'] });
+  store.addTask({ title: 'Tagged there', listId: two.id, tags: ['Elsewhere'] });
+  assert.ok(store.boardTags(one.id).has('garden') && !store.boardTags(one.id).has('elsewhere'));
+  store.softDelete(S.tasks.findLast((t) => t.title === 'Tagged here').id);
+  assert.ok(!store.boardTags(one.id).has('garden'), 'a deleted card no longer counts');
+}
+
 /* a subtask's text can be changed (PRD 1.7.0 decision 160) */
 {
   store.addTask({ title: 'Has a subtask', listId: store.activeLists()[0].id });

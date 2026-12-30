@@ -1,6 +1,6 @@
 /* Add-task sheet. Rendered outside #app so re-renders never remove it. */
 
-import { S, addTask, allTags as tagPool, laneName, activeLists } from '../store.js';
+import { S, addTask, allTags as tagPool, boardTags, laneName, activeLists } from '../store.js';
 import { daysFrom, fmtDue, RECUR_OPTIONS } from '../dates.js';
 import { openSchedule } from './schedule.js';
 import { esc } from '../util.js';
@@ -30,7 +30,7 @@ export function openSheet({ lane, initial = null, fixedList = null, submitLabel 
   let showAllTags = false;
   const low = (t) => t.toLowerCase();
   const tagGroups = () => {
-    const own = new Set(S.tasks.filter((t) => t.status === 'active' && t.listId === draft.listId).flatMap((t) => t.tags.map(low)));
+    const own = boardTags(draft.listId);
     const chosen = new Set(draft.tags.map(low));
     const first = allTags.filter((t) => own.has(low(t)) || chosen.has(low(t)));
     const rest = allTags.filter((t) => !own.has(low(t)) && !chosen.has(low(t)));

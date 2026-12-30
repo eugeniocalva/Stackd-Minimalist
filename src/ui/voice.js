@@ -253,7 +253,7 @@ export function openVoice({ text = null, typing = false } = {}) {
         draw(); return;
       }
       if (key === 'tags') {
-        openTagPicker({ tags: [...d.tags], onChange: (tags) => { d.tags = [...tags]; }, onClose: draw });
+        openTagPicker({ tags: [...d.tags], listId: d.listId, onChange: (tags) => { d.tags = [...tags]; }, onClose: draw });
         return;
       }
       /* due, repeat, reminder: the schedule sheet, as on the New task sheet */
