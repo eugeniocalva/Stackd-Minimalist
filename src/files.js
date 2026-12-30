@@ -8,7 +8,9 @@
 
    In the Windows app Windows' own Save dialog asks where (PRD 1.7.0 part
    G4); closing it is "cancelled". If the dialog cannot open, the file goes
-   to Downloads, as in a browser.
+   to Downloads, as in a browser. In the Mac app the page cannot open the
+   Mac's Save window by itself, so the app does: save_file in
+   desktop/src/mac.rs (decision 182), with the same two answers.
 
    In the iPhone app a download link does nothing. There the
    file is written to the app's cache with the Filesystem plugin and handed
@@ -19,7 +21,7 @@
    plugins on window.Capacitor.Plugins before any page script runs, so they
    are used from there, with no import (a bare import would blank the app). */
 
-import { isDesktop } from './desktop.js';
+import { isDesktop, onMac, invoke } from './desktop.js';
 
 const native = () => !!globalThis.Capacitor?.isNativePlatform?.();
 const plugins = () => globalThis.Capacitor?.Plugins || {};
@@ -65,6 +67,7 @@ async function saveDialog(blob, name) {
 /** @returns {Promise<'handed' | 'cancelled' | 'unavailable'>} Throws when writing the file failed. */
 export async function saveFile(blob, name) {
   if (native()) return shareNative(blob, name);
+  if (onMac()) return invoke('save_file', new Uint8Array(await blob.arrayBuffer()), { headers: { 'x-file-name': encodeURIComponent(name) } });
   if (isDesktop() && typeof window.showSaveFilePicker === 'function') {
     const done = await saveDialog(blob, name);
     if (done) return done;

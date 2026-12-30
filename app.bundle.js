@@ -6,8 +6,12 @@
   var bridge = () => globalThis.__TAURI__;
   var isDesktop = () => typeof bridge()?.core?.invoke === "function";
   var desktopOS = (ua = globalThis.navigator?.userAgent || "") => /Mac OS X|Macintosh/.test(ua) ? "macos" : "windows";
-  var invoke = (cmd, args) => bridge().core.invoke(cmd, args);
-  var minimised = () => invoke("plugin:window|is_minimized", { label: "main" }).then((v) => v === true, () => false);
+  var onMac = () => isDesktop() && desktopOS() === "macos";
+  var machine = () => onMac() ? "Mac" : "PC";
+  var SAY_KEYS = /Mac/.test(globalThis.navigator?.platform || "") ? "⌘ K" : "Ctrl K";
+  var invoke = (cmd, args, options2) => bridge().core.invoke(cmd, args, options2);
+  var ofWindow = (what) => invoke(`plugin:window|${what}`, { label: "main" }).catch(() => null);
+  var putAway = async () => await ofWindow("is_minimized") === true || onMac() && await ofWindow("is_visible") === false;
   function initDesktop() {
     if (!isDesktop()) return;
     const outside = (href) => {
@@ -7788,7 +7792,7 @@ ${title.toLowerCase()}`);
   <div class="plan-cards">
     ${PAID_TIERS.map((t2) => cardHTML(t2, current4)).join("")}
   </div>
-  <p class="hint set-hint">${available2() ? "Monthly subscriptions renew automatically until cancelled in your store account. The allowance resets on the renewal date; unused minutes and summaries do not carry over." : `Plans are bought in the iPhone app. ${signedIn() ? `They belong to your account, so they work ${isDesktop() ? "on this PC" : "here"} too.` : `Sign in with the same account on both and they work ${isDesktop() ? "on this PC" : "here"} too.`} Monthly subscriptions renew until cancelled.`}
+  <p class="hint set-hint">${available2() ? "Monthly subscriptions renew automatically until cancelled in your store account. The allowance resets on the renewal date; unused minutes and summaries do not carry over." : `Plans are bought in the iPhone app. ${signedIn() ? `They belong to your account, so they work ${isDesktop() ? `on this ${machine()}` : "here"} too.` : `Sign in with the same account on both and they work ${isDesktop() ? `on this ${machine()}` : "here"} too.`} Monthly subscriptions renew until cancelled.`}
     <a href="${TERMS_URL}" target="_blank" rel="noopener">Terms</a> · <a href="${PRIVACY_URL}" target="_blank" rel="noopener">Privacy</a></p>`;
   }
   async function refresh2(btn) {
@@ -7960,6 +7964,7 @@ ${title.toLowerCase()}`);
   }
   async function saveFile(blob2, name) {
     if (native2()) return shareNative(blob2, name);
+    if (onMac()) return invoke("save_file", new Uint8Array(await blob2.arrayBuffer()), { headers: { "x-file-name": encodeURIComponent(name) } });
     if (isDesktop() && typeof window.showSaveFilePicker === "function") {
       const done3 = await saveDialog(blob2, name);
       if (done3) return done3;
@@ -9994,18 +9999,20 @@ ${xref}
   }
 
   // src/deviceauth.js
-  var onWindows = () => isDesktop() && desktopOS() === "windows";
   var plugin6 = () => {
     const cap2 = globalThis.Capacitor;
     const p = cap2?.isNativePlatform?.() ? cap2.Plugins?.DeviceAuth : null;
     return typeof p?.ask === "function" ? p : null;
   };
-  var possible = () => !!plugin6() || onWindows();
-  var NAMES2 = { face: "Face ID", touch: "Touch ID", passcode: "your iPhone’s passcode", hello: "Windows Hello" };
-  var nameOf2 = (kind) => NAMES2[kind] || (onWindows() ? NAMES2.hello : NAMES2.passcode);
+  var possible = () => !!plugin6() || isDesktop();
+  var NAMES2 = { face: "Face ID", touch: "Touch ID", passcode: "your iPhone’s passcode", hello: "Windows Hello", password: "your Mac’s password" };
+  var nameOf2 = (kind) => NAMES2[kind] || NAMES2[onMac() ? "password" : isDesktop() ? "hello" : "passcode"];
   async function status2() {
     try {
-      if (onWindows()) return { ready: await invoke("auth_status") === true, kind: "hello" };
+      if (isDesktop()) {
+        const kind = await invoke("auth_status");
+        return { ready: !!NAMES2[kind], kind: NAMES2[kind] ? kind : null };
+      }
       const r = await plugin6()?.status();
       return { ready: !!r?.ready, kind: r?.kind || null };
     } catch {
@@ -10014,7 +10021,8 @@ ${xref}
   }
   async function ask2(reason) {
     try {
-      const r = onWindows() ? await invoke("auth_ask", { reason }) : (await plugin6()?.ask({ reason }))?.result;
+      if (onMac()) reason = reason[0].toLowerCase() + reason.slice(1);
+      const r = isDesktop() ? await invoke("auth_ask", { reason }) : (await plugin6()?.ask({ reason }))?.result;
       return ["ok", "unavailable"].includes(r) ? r : "cancelled";
     } catch {
       return "cancelled";
@@ -10133,13 +10141,20 @@ ${xref}
       if (r === "ok") leftAt2 = 0;
       else if (here()) back();
     };
-    globalThis.document?.addEventListener?.("visibilitychange", () => document.visibilityState === "hidden" ? left() : back());
+    globalThis.document?.addEventListener?.("visibilitychange", async () => {
+      if (here()) {
+        back();
+        return;
+      }
+      if (onMac() && setting() === "immediately" && !(await putAway() && !here())) return;
+      left();
+    });
     if (isDesktop()) {
       const timed2 = () => ["5m", "1h"].includes(setting());
       window.addEventListener("blur", async () => {
         if (leftAt2) return;
         if (timed2()) left();
-        else if (setting() === "immediately" && await minimised() && !document.hasFocus()) left();
+        else if (setting() === "immediately" && await putAway() && !document.hasFocus()) left();
       });
       window.addEventListener("focus", back);
     }
@@ -10378,7 +10393,7 @@ ${xref}
     });
     if (askByItself()) go();
   }
-  var GONE = () => `App lock was turned off: this ${isDesktop() ? "PC has no Windows Hello" : "iPhone has no passcode"} any more.`;
+  var GONE = () => `App lock was turned off: this ${onMac() ? "Mac has no password" : isDesktop() ? "PC has no Windows Hello" : "iPhone has no passcode"} any more.`;
   function lockSectionHTML() {
     if (!possible()) return "";
     const now2 = setting(), label = AFTER.find(([v]) => v === now2)[1];
@@ -10406,7 +10421,7 @@ ${xref}
         if (v === setting()) return;
         const r = await change(v);
         if (r === "unavailable") {
-          noticeDialog("Nothing to unlock with yet", isDesktop() ? "Set up Windows Hello first: Windows Settings › Accounts › Sign-in options. A face, a fingerprint or a PIN for Windows will do." : "Set a passcode on this iPhone first: Settings › Face ID & Passcode.");
+          noticeDialog("Nothing to unlock with yet", onMac() ? "Set a password for this Mac first: System Settings › Touch ID & Password, or Login Password on a Mac without Touch ID." : isDesktop() ? "Set up Windows Hello first: Windows Settings › Accounts › Sign-in options. A face, a fingerprint or a PIN for Windows will do." : "Set a passcode on this iPhone first: Settings › Face ID & Passcode.");
           return;
         }
         if (r === "ok") {
@@ -12543,7 +12558,7 @@ ${xref}
     <button type="button" class="mic-btn" data-record aria-label="Record" aria-pressed="false">${icon("mic", 30)}</button>
     <span class="source-label">Record</span>
     <span class="hint" data-space></span>
-    ${denied ? `<div class="notice"><span>Microphone access was refused. ${globalThis.Capacitor?.isNativePlatform?.() ? `Allow the microphone for ${appName()} in the phone’s Settings, then try again.` : isDesktop() ? `Press the microphone to be asked again. If nothing asks, allow it in Windows Settings › Privacy & security › Microphone.` : "Allow the microphone for this site in the browser’s address bar, then try again."}</span></div>` : ""}` : '<span class="hint">Recording is not available here; paste or attach a transcript instead.</span>'}
+    ${denied ? `<div class="notice"><span>Microphone access was refused. ${globalThis.Capacitor?.isNativePlatform?.() ? `Allow the microphone for ${appName()} in the phone’s Settings, then try again.` : onMac() ? `Allow the microphone for ${appName()} in System Settings › Privacy & Security › Microphone, then try again.` : isDesktop() ? `Press the microphone to be asked again. If nothing asks, allow it in Windows Settings › Privacy & security › Microphone.` : "Allow the microphone for this site in the browser’s address bar, then try again."}</span></div>` : ""}` : '<span class="hint">Recording is not available here; paste or attach a transcript instead.</span>'}
     <div class="source-alt">
       <button type="button" class="btn btn-secondary" data-paste>${icon("clipboard", 18)}Paste transcript</button>
       <button type="button" class="btn btn-secondary" data-attach>${icon("attach", 18)}Attach file</button>
@@ -12559,7 +12574,7 @@ ${xref}
       <span class="rec-clock num" data-clock aria-live="off">00:00 <span class="hint">/ ${fmtDuration(MAX_RECORDING_MS)}</span></span>
       <button type="button" class="stop-btn" data-stop aria-label="Stop recording" aria-pressed="true">${icon("stop", 26)}</button>
     </div>
-    <span class="hint">${inApp() ? "Recording keeps going if the screen locks" : isDesktop() ? "Keep this window open and the PC awake while recording" : "Keep Stack’d open and the screen on while recording"}</span>
+    <span class="hint">${inApp() ? "Recording keeps going if the screen locks" : isDesktop() ? `Keep this window open and the ${machine()} awake while recording` : "Keep Stack’d open and the screen on while recording"}</span>
   </div>`;
   }
   function transcribeHTML(m) {
@@ -15287,7 +15302,7 @@ ${xref}
       const st = await status3().catch(() => null);
       if (closed || !q("[data-type]")) return;
       const typed = q("[data-type] input").value;
-      drawListen(st?.state === "ready" ? {} : { canListen: false, note: "This PC can’t listen without the internet, so type it." });
+      drawListen(st?.state === "ready" ? {} : { canListen: false, note: `This ${machine()} can’t listen without the internet, so type it.` });
       const input = q("[data-type] input");
       input.value = typed;
       input.focus();
@@ -15730,7 +15745,7 @@ ${xref}
       <div class="sheet-handle"></div>
       <div class="sheet-head"><span class="section-title">What can I say?</span><button class="icon-btn" data-close aria-label="Close">${icon("x")}</button></div>
       ${shownExamples().map(([group, lines2]) => `<div class="say-group"><span class="microlabel">${esc(group)}</span>${lines2.map((l) => `<div class="say">${esc(l)}</div>`).join("")}</div>`).join("")}
-      <p class="tip">${isDesktop2.matches ? "Ctrl + K opens this from anywhere." : `${icon("plus", 14)} Press and hold + to start talking straight away.`}</p>
+      <p class="tip">${isDesktop2.matches ? `${SAY_KEYS.replace("Ctrl ", "Ctrl + ")} opens this from anywhere.` : `${icon("plus", 14)} Press and hold + to start talking straight away.`}</p>
     </div>`);
     ov.querySelector("[data-close]").addEventListener("click", () => close());
     ov.querySelector("[data-close]").focus();
@@ -16882,7 +16897,7 @@ ${xref}
   <div class="shell">
     <aside class="sidebar">
       <div class="brand">${markSVG({ height: 12, className: "brand-mark" })}<div class="brand-name">STACK'D</div></div>
-      <button type="button" class="side-say" data-say aria-keyshortcuts="Control+K Meta+K">${icon("mic", 16)}<span class="name">Say or type…</span><kbd aria-hidden="true">${/Mac/.test(navigator.platform || "") ? "⌘ K" : "Ctrl K"}</kbd></button>
+      <button type="button" class="side-say" data-say aria-keyshortcuts="Control+K Meta+K">${icon("mic", 16)}<span class="name">Say or type…</span><kbd aria-hidden="true">${SAY_KEYS}</kbd></button>
       ${invitations().length ? `<div class="side-invites">${invitesHTML()}</div>` : ""}
       <span class="section-title side-label">Boards</span>
       <div class="side-item side-notes ${onAgenda ? "active" : ""}" data-open-agenda role="button" tabindex="0" aria-label="All open tasks, ${openAcrossBoards().length} open${toneSaid(dueTone(openAcrossBoards()))}">

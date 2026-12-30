@@ -1580,7 +1580,8 @@ says so and the two documents were updated to match.
   columns are gone (`proxy/migrations/0003_no_pin.sql`), and deleting the
   account takes a fresh code. The app lock is a setting of each device,
   off by default, opened by Face ID, Touch ID or the passcode
-  (`plugins/device-auth`) or by Windows Hello (`desktop/src/lib.rs`),
+  (`plugins/device-auth`), by Windows Hello (`desktop/src/lib.rs`) or by the
+  Mac's Touch ID (`desktop/src/mac.rs`),
   through `src/deviceauth.js`; a browser has none. What §29 to §37 say
   about the PIN is how 1.6.0 was built.
 - **The mailbox is the root of trust; the PIN is the lock.** Signing in on

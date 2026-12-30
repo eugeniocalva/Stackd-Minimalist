@@ -8,7 +8,7 @@ import { icon } from './icons.js';
 import * as lock from '../lock.js';
 import * as deviceauth from '../deviceauth.js';
 import { openMenu, toast, noticeDialog } from './primitives.js';
-import { isDesktop } from '../desktop.js';
+import { isDesktop, onMac } from '../desktop.js';
 import { rerender } from '../store.js';
 
 export function lockHTML() {
@@ -30,7 +30,7 @@ export function bindLock() {
   deviceauth.status().then(({ kind }) => { if (btn.isConnected) btn.textContent = `Unlock with ${deviceauth.nameOf(kind)}`; });
   if (lock.askByItself()) go();   // at once, without a tap
 }
-const GONE = () => `App lock was turned off: this ${isDesktop() ? 'PC has no Windows Hello' : 'iPhone has no passcode'} any more.`;
+const GONE = () => `App lock was turned off: this ${onMac() ? 'Mac has no password' : isDesktop() ? 'PC has no Windows Hello' : 'iPhone has no passcode'} any more.`;
 
 /* ── Settings › App lock ─────────────────────────────────────────────── */
 
@@ -61,7 +61,9 @@ export function bindLockSection(root = app) {
       if (v === lock.setting()) return;
       const r = await lock.change(v);
       if (r === 'unavailable') {
-        noticeDialog('Nothing to unlock with yet', isDesktop()
+        noticeDialog('Nothing to unlock with yet', onMac()
+          ? 'Set a password for this Mac first: System Settings › Touch ID & Password, or Login Password on a Mac without Touch ID.'
+          : isDesktop()
           ? 'Set up Windows Hello first: Windows Settings › Accounts › Sign-in options. A face, a fingerprint or a PIN for Windows will do.'
           : 'Set a passcode on this iPhone first: Settings › Face ID & Passcode.');
         return;

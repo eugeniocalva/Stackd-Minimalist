@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Merged into the Mac app's Info.plist by Tauri. The two sentences are
+     shown by macOS when it asks for the microphone or for speech; without
+     them macOS closes the app instead of asking. -->
+<plist version="1.0">
+<dict>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>The app uses the microphone only when you press Record in a meeting, or the microphone in Say or type.</string>
+  <key>NSSpeechRecognitionUsageDescription</key>
+  <string>The app turns what you say into a task, a note or a board. Your words are recognised on this Mac and are not sent anywhere.</string>
+  <key>ITSAppUsesNonExemptEncryption</key>
+  <false/>
+</dict>
+</plist>

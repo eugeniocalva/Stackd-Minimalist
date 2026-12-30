@@ -1,11 +1,12 @@
 /* App lock (PRD 1.7.0 decision 155): a switch on each device, off until it is
    turned on, with or without an account. Face ID or the iPhone's passcode
-   opens it, Windows Hello on the PC (deviceauth.js); a browser has none. It
+   opens it, Windows Hello on the PC, Touch ID or the password on the Mac
+   (deviceauth.js); a browser has none. It
    guards the screen; it does not encrypt anything. Until decision 154 it was
    a PIN shared by the account's devices (PRD-accounts US-07). */
 
 import * as deviceauth from './deviceauth.js';
-import { isDesktop, minimised } from './desktop.js';
+import { isDesktop, onMac, putAway } from './desktop.js';
 import { appName } from './legal.js';
 
 export const AFTER = [['off', 'Off'], ['immediately', 'Immediately'], ['5m', 'After 5 minutes'], ['1h', 'After 1 hour']];
@@ -96,15 +97,20 @@ export function init() {
   };
   const here = () => globalThis.document?.visibilityState !== 'hidden';
   answered = (r) => { if (r === 'ok') leftAt = 0; else if (here()) back(); };
-  globalThis.document?.addEventListener?.('visibilitychange', () => (document.visibilityState === 'hidden' ? left() : back()));
-  /* on the PC the window stays on screen behind others: with a delay, that
-     counts as away too; "Immediately" waits until it is minimised or closed */
+  globalThis.document?.addEventListener?.('visibilitychange', async () => {
+    if (here()) { back(); return; }
+    /* a Mac calls the page hidden when another window covers all of it */
+    if (onMac() && setting() === 'immediately' && !(await putAway() && !here())) return;
+    left();
+  });
+  /* on a computer the window stays on screen behind others: with a delay,
+     that counts as away too; "Immediately" waits until it is minimised or closed */
   if (isDesktop()) {
     const timed = () => ['5m', '1h'].includes(setting());
     window.addEventListener('blur', async () => {
       if (leftAt) return;
       if (timed()) left();
-      else if (setting() === 'immediately' && await minimised() && !document.hasFocus()) left();
+      else if (setting() === 'immediately' && await putAway() && !document.hasFocus()) left();
     });
     window.addEventListener('focus', back);
   }

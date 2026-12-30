@@ -423,7 +423,7 @@ is enough; HTTPS is required for install + service worker on real devices.
 - `src/share.js` — the shared-board calls: create, invite, remove,
   leave, delete, answer an invitation
 - `src/lock.js` and `src/deviceauth.js` — the app lock, and asking Face
-  ID or Windows Hello (`plugins/device-auth`, `desktop/src/lib.rs`)
+  ID, Windows Hello or the Mac's Touch ID (`plugins/device-auth`, `desktop/src/`)
 - `src/pretheme.js`, `src/filefallback.js` — what used to be inline in
   `index.html` (the theme before first paint; the `file://` loader), so
   the Content-Security-Policy needs no inline script

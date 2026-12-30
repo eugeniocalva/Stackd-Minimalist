@@ -1,4 +1,4 @@
-//! Stack'd Minimalist for Windows (and, prepared, the Mac): PRD 1.7.0 part G.
+//! Stack'd Minimalist for Windows and the Mac: PRD 1.7.0 parts G and I.
 //!
 //! The window shows the same files as the website and the iPhone app
 //! (www/, built by scripts/build-www.mjs). This side adds only what a web
@@ -7,10 +7,13 @@
 //! - secure_get / secure_set / secure_remove: the account's session token,
 //!   kept in Windows Credential Manager (the Mac's Keychain), decision 145.
 //!   Reached from src/secure.js.
-//! - auth_status / auth_ask: Windows Hello for the app lock, decision 155.
-//!   Windows asks and answers yes or no. Reached from src/deviceauth.js.
+//! - auth_status / auth_ask: Windows Hello, or the Mac's Touch ID or password,
+//!   for the app lock (decisions 155 and 182). The system asks and answers yes
+//!   or no. Reached from src/deviceauth.js.
+//! - save_file, on the Mac only: the Save window for an export or a backup.
+//!   Reached from src/files.js.
 //! - mic_ask_again: after a No to the microphone, the next press of Record
-//!   asks again (a web view keeps the No, and has no address bar to undo it).
+//!   asks again (WebView2 keeps the No, and has no address bar to undo it).
 //! - one window: opening the app again brings the open window forward;
 //! - the window keeps its size and place between runs;
 //! - links to the privacy page and the terms open in the default browser
@@ -20,6 +23,10 @@
 //! request to the server comes from the page, as on the website.
 
 use tauri::Manager;
+
+/// The Mac's own ways: Touch ID, the Save window, the Dock.
+#[cfg(target_os = "macos")]
+mod mac;
 
 /// Values are a token or a small JSON object; anything bigger is a mistake.
 const MAX_VALUE_BYTES: usize = 16 * 1024;
@@ -96,29 +103,46 @@ mod hello {
     }
 }
 
-/// Is there something to unlock with on this PC?
+/// What this computer can unlock with: "hello" | "touch" | "password", or null.
 #[tauri::command]
-async fn auth_status() -> bool {
+async fn auth_status() -> Option<&'static str> {
     #[cfg(windows)]
-    return tauri::async_runtime::spawn_blocking(hello::ready).await.unwrap_or(false);
-    #[cfg(not(windows))]
-    false
+    let kind = || hello::ready().then_some("hello");
+    #[cfg(target_os = "macos")]
+    let kind = mac::kind;
+    tauri::async_runtime::spawn_blocking(kind).await.unwrap_or(None)
 }
 
 /// "ok" | "cancelled" | "unavailable"
 #[tauri::command]
 async fn auth_ask(window: tauri::WebviewWindow, reason: String) -> &'static str {
+    let reason: String = reason.chars().take(120).collect();
     #[cfg(windows)]
-    {
-        let reason: String = reason.chars().take(120).collect();
+    let ask = {
         let Ok(handle) = window.hwnd() else { return "cancelled" };
         let handle = handle.0 as isize;
-        return tauri::async_runtime::spawn_blocking(move || hello::ask(handle, &reason)).await.unwrap_or("cancelled");
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = (window, reason);
-        "unavailable"
+        move || hello::ask(handle, &reason)
+    };
+    #[cfg(target_os = "macos")]
+    let ask = {
+        let _ = window; // macOS shows its own window, in the middle of the screen
+        move || mac::ask(&reason)
+    };
+    tauri::async_runtime::spawn_blocking(ask).await.unwrap_or("cancelled")
+}
+
+/// The file's bytes are the request's body, its name the header x-file-name
+/// (percent-encoded). "handed" | "cancelled"
+#[cfg(target_os = "macos")]
+#[tauri::command]
+async fn save_file(window: tauri::WebviewWindow, request: tauri::ipc::Request<'_>) -> Result<&'static str, String> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else { return Err("The file's bytes are needed.".into()) };
+    let bytes = bytes.clone();
+    let name = request.headers().get("x-file-name").and_then(|v| v.to_str().ok()).unwrap_or_default();
+    let name = percent_encoding::percent_decode_str(name).decode_utf8_lossy().into_owned();
+    match tauri::async_runtime::spawn_blocking(move || mac::save(&window, &name, &bytes)).await {
+        Ok(done) => done.map(|saved| if saved { "handed" } else { "cancelled" }),
+        Err(_) => Err("The file could not be written.".into()),
     }
 }
 
@@ -148,20 +172,35 @@ fn mic_ask_again(window: tauri::WebviewWindow) {
     let _ = window;
 }
 
+/// The one window, in front: from a second start on Windows, from the Dock
+/// or the Window menu on the Mac.
+fn bring_back(app: &tauri::AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
-        // first, so a second start is caught before anything else opens
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            if let Some(w) = app.get_webview_window("main") {
-                let _ = w.unminimize();
-                let _ = w.show();
-                let _ = w.set_focus();
-            }
-        }))
-        .plugin(tauri_plugin_window_state::Builder::default().build())
+    let app = tauri::Builder::default();
+    // first, so a second start is caught before anything else opens (macOS sees to it itself)
+    #[cfg(windows)]
+    let app = app.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| bring_back(app)));
+    #[cfg(target_os = "macos")]
+    let app = mac::ways(app);
+    app.plugin(tauri_plugin_window_state::Builder::default().build())
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![secure_get, secure_set, secure_remove, auth_status, auth_ask, mic_ask_again])
-        .run(tauri::generate_context!())
-        .expect("Stack'd Minimalist could not start");
+        .invoke_handler(tauri::generate_handler![
+            secure_get, secure_set, secure_remove, auth_status, auth_ask, mic_ask_again,
+            #[cfg(target_os = "macos")]
+            save_file
+        ])
+        .build(tauri::generate_context!())
+        .expect("Stack'd Minimalist could not start")
+        .run(|_app, _event| {
+            #[cfg(target_os = "macos")]
+            mac::on_event(_app, &_event);
+        });
 }

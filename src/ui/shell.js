@@ -10,6 +10,7 @@ import { bindHold } from './gestures.js';
 import { openAddMenu } from './addmenu.js';
 import { openVoice } from './voice.js';
 import { buzz } from '../haptics.js';
+import { SAY_KEYS } from '../desktop.js';
 import { askRemoveBoard } from './actions.js';
 import { newBoardFlow, invitesHTML, bindInvites, invitations, sharedChipHTML, bindSharedChip } from './sharing.js';
 import * as account from '../account.js';
@@ -372,7 +373,7 @@ export function desktopHTML() {
   <div class="shell">
     <aside class="sidebar">
       <div class="brand">${markSVG({ height: 12, className: 'brand-mark' })}<div class="brand-name">STACK'D</div></div>
-      <button type="button" class="side-say" data-say aria-keyshortcuts="Control+K Meta+K">${icon('mic', 16)}<span class="name">Say or type…</span><kbd aria-hidden="true">${/Mac/.test(navigator.platform || '') ? '⌘ K' : 'Ctrl K'}</kbd></button>
+      <button type="button" class="side-say" data-say aria-keyshortcuts="Control+K Meta+K">${icon('mic', 16)}<span class="name">Say or type…</span><kbd aria-hidden="true">${SAY_KEYS}</kbd></button>
       ${invitations().length ? `<div class="side-invites">${invitesHTML()}</div>` : ''}
       <span class="section-title side-label">Boards</span>
       <div class="side-item side-notes ${onAgenda ? 'active' : ''}" data-open-agenda role="button" tabindex="0" aria-label="All open tasks, ${openAcrossBoards().length} open${toneSaid(dueTone(openAcrossBoards()))}">

@@ -1,5 +1,5 @@
-# The Windows app (and, prepared, the Mac app) of Stack'd Minimalist:
-# PRD 1.7.0 part G. Tauri shows the same www/ build as the website and the
+# The Windows app and the Mac app of Stack'd Minimalist: PRD 1.7.0 parts G
+# and I. Tauri shows the same www/ build as the website and the
 # iPhone app in the system's own web view (WebView2 on Windows, WKWebView on
 # the Mac). Every crate is pinned to one version, read before it was added.
 [package]
@@ -20,19 +20,30 @@ tauri-build = { version = "=2.8.1", features = [] }
 
 [dependencies]
 tauri = { version = "=2.13.1", features = [] }
-tauri-plugin-single-instance = "=2.5.5"
 tauri-plugin-window-state = "=2.5.1"
 tauri-plugin-opener = "=2.7.3"
 # The session token: Windows Credential Manager, the Mac's Keychain
 # (decision 145). No Linux store: there is no Linux app.
 keyring = { version = "=3.6.3", default-features = false, features = ["windows-native", "apple-native"] }
 
-# Windows Hello for the app lock (decision 155): the version Tauri itself uses.
 [target.'cfg(windows)'.dependencies]
+# One window. The Mac sees to that itself.
+tauri-plugin-single-instance = "=2.5.5"
+# Windows Hello for the app lock (decision 155): the version Tauri itself uses.
 windows = { version = "=0.62.2", features = ["Security_Credentials_UI", "Win32_Foundation", "Win32_System_WinRT"] }
 windows-future = "=0.3.2"
 # To ask for the microphone again after a No: the version Tauri itself uses.
 webview2-com = "=0.39.1"
+
+# The Mac (part I): the bindings Tauri itself uses, at its versions, for the
+# Save window and for closing to the Dock; and their sister for Touch ID.
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "=0.6.2"
+objc2 = "=0.6.5"
+objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "block2", "NSApplication", "NSPanel", "NSResponder", "NSSavePanel", "NSWindow"] }
+objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "block2", "NSError", "NSNotification", "NSOperation", "NSString", "NSURL"] }
+objc2-local-authentication = { version = "=0.3.2", default-features = false, features = ["std", "block2", "LABiometryType", "LAContext", "LAError"] }
+percent-encoding = "=2.3.2"
 
 [profile.release]
 codegen-units = 1

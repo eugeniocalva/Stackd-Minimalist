@@ -111,11 +111,12 @@ await lock.unlock(); assert.equal(await lock.change('off'), 'ok'); assert.equal(
 delete globalThis.Capacitor;
 
 /* ── Windows, with a stand-in for the Rust side ─────────────────────── */
-const calls = []; let small = false, focused = false;
+const calls = []; let small = false, focused = false, hasHello = 'hello';
 document.hasFocus = () => focused;
-globalThis.__TAURI__ = { core: { invoke: async (cmd, a) => { if (cmd === 'plugin:window|is_minimized') return small; calls.push([cmd, a?.reason]); return cmd === 'auth_status' ? true : 'ok'; } } };
+globalThis.__TAURI__ = { core: { invoke: async (cmd, a) => { if (cmd === 'plugin:window|is_minimized') return small; calls.push([cmd, a?.reason]); return cmd === 'auth_status' ? hasHello : 'ok'; } } };
 assert.deepEqual([deviceauth.possible(), deviceauth.nameOf(null), await deviceauth.status()], [true, 'Windows Hello', { ready: true, kind: 'hello' }]);
 on.window = {}; on.document = {};
+hasHello = null; assert.deepEqual(await deviceauth.status(), { ready: false, kind: null }, 'nothing to unlock with'); hasHello = 'hello';
 const pc = await import('../src/lock.js?pc'); pc.init();
 await pc.change('5m');
 const realNow = Date.now; let t = realNow(); Date.now = () => t;
@@ -134,15 +135,44 @@ fire('window', 'blur'); await settled(); fire('window', 'focus'); assert.equal(p
 small = true; fire('window', 'blur'); await settled(); fire('window', 'focus'); assert.equal(pc.locked(), true, 'minimised and opened again');
 assert.equal(await pc.unlock(), 'ok');
 fire('window', 'blur'); focused = true; await settled(); small = focused = false; fire('window', 'focus'); assert.equal(pc.locked(), false, 'back before the answer came: not left');
-Date.now = realNow;
-globalThis.navigator.userAgent = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 15_0)';
-assert.equal(deviceauth.possible(), false, 'the Mac app is only prepared: no lock there yet');
+Date.now = realNow; await pc.change('off');
+
+/* ── the Mac, the same way (part I, decision 182) ───────────────────── */
+globalThis.navigator.userAgent = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15';
+let onScreen = true, macKind = 'touch'; small = false; calls.length = 0;
+globalThis.__TAURI__ = { core: { invoke: async (cmd, a) => {
+  if (cmd === 'plugin:window|is_minimized') return small;
+  if (cmd === 'plugin:window|is_visible') return onScreen;
+  calls.push([cmd, a?.reason]); return cmd === 'auth_status' ? macKind : 'ok';
+} } };
+assert.deepEqual([deviceauth.possible(), deviceauth.nameOf(null)], [true, 'your Mac’s password'], 'named before the Mac has answered');
+assert.deepEqual([await deviceauth.status(), deviceauth.nameOf('touch')], [{ ready: true, kind: 'touch' }, 'Touch ID']);
+macKind = 'password'; assert.deepEqual(await deviceauth.status(), { ready: true, kind: 'password' }, 'a Mac without Touch ID');
+macKind = null; assert.equal((await deviceauth.status()).ready, false, 'a Mac without a password');
+on.window = {}; on.document = {};
+const mac = await import('../src/lock.js?mac'); mac.init();
+assert.equal(await mac.change('immediately'), 'ok');
+assert.deepEqual(calls.at(-1), ['auth_ask', 'turn on the app lock'], 'macOS writes "… is trying to" before it');
+leave(); await settled(); back();
+assert.equal(mac.locked(), false, 'only covered by another window, or on another desktop');
+onScreen = false; leave(); await settled(); onScreen = true; back();
+assert.equal(mac.locked(), true, 'closed to the Dock, or hidden with Cmd+H');
+assert.equal(await mac.unlock(), 'ok');
+small = true; leave(); await settled(); small = false; back();
+assert.equal(mac.locked(), true, 'minimised');
+assert.equal(await mac.unlock(), 'ok');
+onScreen = false; leave(); back(); await settled(); onScreen = true; fire('window', 'focus');
+assert.equal(mac.locked(), false, 'back before the answer came: not left');
+await mac.change('5m'); t = realNow(); Date.now = () => t;
+leave(); t += 4 * M; back(); assert.equal(mac.locked(), false, 'covered for four minutes');
+leave(); t += 5 * M; back(); assert.equal(mac.locked(), true, 'covered for five minutes counts as away, as on the PC');
+Date.now = realNow; await mac.unlock(); await mac.change('off');
 globalThis.navigator.userAgent = 'Mozilla/5.0 (Windows NT 10.0)';
 delete globalThis.__TAURI__;
 
 /* ── the two native sides, read: they only run on their own device ───── */
 const swift = readFileSync('plugins/device-auth/ios/Sources/DeviceAuthPlugin/DeviceAuthPlugin.swift', 'utf8');
-const rs = readFileSync('desktop/src/lib.rs', 'utf8');
+const rs = readFileSync('desktop/src/lib.rs', 'utf8'), mrs = readFileSync('desktop/src/mac.rs', 'utf8');
 const wf = readFileSync('.github/workflows/ios-testflight.yml', 'utf8');
 assert.match(swift, /jsName = "DeviceAuth"/);
 for (const m of ['status', 'ask']) { assert.ok(swift.includes(`CAPPluginMethod(name: "${m}"`) && swift.includes(`@objc func ${m}(`), m); }
@@ -154,6 +184,9 @@ assert.match(readFileSync('plugins/device-auth/StackdDeviceAuth.podspec', 'utf8'
 assert.match(wf, /grep -q "StackdDeviceAuth" ios\/App\/Podfile/, 'the TestFlight build stops without the plugin');
 assert.match(wf, /Add :NSFaceIDUsageDescription string/); assert.match(wf, /Print NSFaceIDUsageDescription/, 'without the text iOS stops the app');
 assert.match(rs, /Ok\(Answer::Verified\)\) \{ "ok" \} else \{ "cancelled" \}/, 'only a yes from Windows opens');
+assert.match(mrs, /const OWNER: LAPolicy = LAPolicy::DeviceOwnerAuthentication;/, 'Touch ID with the password as the way round it');
+assert.match(mrs, /PasscodeNotSet\.0 \{ "unavailable" \} else \{ "cancelled" \}/, 'only a Mac without a password opens unasked');
+assert.match(mrs, /recv\(\)\.unwrap_or\(false\) \{ "ok" \} else \{ "cancelled" \}/, 'only a yes from macOS opens');
 assert.match(rs, /DeviceNotPresent \| State::NotConfiguredForUser \| State::DisabledByPolicy/);
 
 /* ── age (AC-02.2, AC-02.3): younger than 18 on 1 January of this year is refused, for 24 hours ── */
@@ -188,4 +221,4 @@ for (const f of ['src/ui/signin.js', 'src/ui/account.js', 'src/ui/lockscreen.js'
   assert.ok(!/\bPIN\b/.test(said), `${f} still speaks of a PIN`);
 }
 
-console.log('check-lock: timing, one prompt, Face ID and Windows Hello, the age step and the PIN cleared away pass');
+console.log('check-lock: timing, one prompt, Face ID, Windows Hello and Touch ID, the age step and the PIN cleared away pass');

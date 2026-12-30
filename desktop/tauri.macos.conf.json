@@ -1,0 +1,12 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "identifier": "com.eugeniocalva.stackd",
+  "bundle": {
+    "targets": ["app"],
+    "macOS": {
+      "minimumSystemVersion": "13.0",
+      "entitlements": "mac/entitlements.plist",
+      "infoPlist": "mac/Info.plist"
+    }
+  }
+}

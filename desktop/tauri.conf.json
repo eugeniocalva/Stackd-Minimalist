@@ -18,6 +18,7 @@
         "minHeight": 600,
         "center": true,
         "useHttpsScheme": true,
+        "backgroundThrottling": "throttle",
         "dragDropEnabled": false
       }
     ],
@@ -27,7 +28,7 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis", "app", "dmg"],
+    "targets": ["nsis"],
     "publisher": "Stack'd Development Studio",
     "copyright": "Stack'd Development Studio",
     "category": "Productivity",
@@ -46,9 +47,6 @@
         "displayLanguageSelector": false,
         "installerIcon": "icons/icon.ico"
       }
-    },
-    "macOS": {
-      "minimumSystemVersion": "11.0"
     }
   }
 }

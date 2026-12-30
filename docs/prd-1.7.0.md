@@ -4,11 +4,12 @@ Status: **in progress, 2026-11-29.** Phases 1 to 7 are done and
 agreed; phase 8 (the release) is under way, with the accounts setup on hold
 at the owner's request. On 2026-11-29 the owner added part E, Add by voice
 (§14): a draft, nothing built, phases 9 to 12, done before phase 8 ends.
-One hundred and seventy-seven decisions taken by the owner (§02). On 2026-12-23 the owner
+One hundred and eighty-three decisions taken by the owner (§02). On 2026-12-23 the owner
 added part F, a new logo and a Finance-style opening (§15). On 2026-12-28 the
 owner added part G, a Windows app connected to the phone, with the Mac prepared
 (§16). On 2026-12-30 the owner added part H, the launch on the web, the
-Microsoft Store and the App Store (§17): a plan, nothing built. The decisions
+Microsoft Store and the App Store (§17), and part I, the Mac app in the Mac App
+Store (§18): a plan, nothing built. The decisions
 still to take are listed by phase in §11 and are
 asked when their phase starts; each answer is recorded in §02. Branch:
 `release/1.7.0`, cut from `release/1.6.0` at `602b94c`.
@@ -32,6 +33,7 @@ the exported files) are done by the owner on one TestFlight build at the end.
 | F | A new logo in Stack'd Finance's style, and Finance's opening: the logo and name held until the app is ready, then a fade (§15) | Medium |
 | G | A Windows app connected to the phone through accounts and sync; the Mac app prepared (§16) | Large |
 | H | The launch: the web, the Microsoft Store and the App Store (§17) | Large |
+| I | The Mac app, in the Mac App Store (§18) | Large |
 
 ## 02. Decisions taken (owner, 2026-11-26)
 
@@ -214,6 +216,12 @@ the exported files) are done by the owner on one TestFlight build at the end.
 | 175 | The studio's logo on the website | **The three layers alone**, which both app logos share |
 | 176 | The website's languages | **All five**, Minimalist's page included, with a line that the app is in English for now |
 | 177 | The exact words for decision 169 (given by the owner, 2026-12-30) | **Eugenio Maria Calvaresi, Stack'd Development Studio, Ermesinde, Portugal**, on the privacy page and in the terms |
+| 178 | How people get the Mac app (in place of 138) | **The Mac App Store**, on the iPhone app's store page, with the same subscriptions. Not a download, and not the iPhone app in a small window |
+| 179 | Trying it before it is public | The owner has **a Mac with an Apple chip** and tries each build through TestFlight |
+| 180 | When the Mac app comes out | **Right after the iPhone app is approved**; prepared and tried before |
+| 181 | Which Macs | **Apple chips only**, macOS 13 or later |
+| 182 | How it behaves | As Windows, with the Mac's own ways: Cmd+K; closing keeps it in the Dock and Cmd+Q quits; Touch ID or the Mac's password, off until turned on; reminders stay on the phone; recording; exports ask where to save; "Stack'd Minimalist" and the red tile in the Mac's icon shape |
+| 183 | The Mac icon (I-1), from a picture of three | **The iPhone's red tile, in the Mac's shape**: the same mark at the same size |
 
 ---
 
@@ -1255,7 +1263,7 @@ in), to be checked in G4.
 | G2 | **The iPhone signs in.** `plugins/secure-storage`: Swift, Keychain, this app only, this device only (no iCloud Keychain); `src/secure.js` reaches it; a TestFlight build; the owner signs in on the phone | Claude, then owner |
 | G3 | **The Windows app.** A Tauri project in `desktop/` that loads the same `www/` build; a manual workflow on GitHub's Windows machines that makes the installer; see 16.3. The owner installs it, signs in, and sees the phone's boards | Claude, then owner |
 | G4 | **Windows, finished.** "Say or type" and Ctrl+K (decision 142); the Plans page on Windows; meetings: recording with the PC's microphone, checked; files: import, export and backups saved where Windows asks | Claude, then owner |
-| G5 | **The Mac, prepared.** A Mac job in the same workflow: one .dmg for Apple-chip and Intel Macs, signed with a Developer ID and notarized with the App Store Connect key the iPhone workflow already has; the Mac's own origin and microphone sentence; skipped until the certificate is in GitHub | Claude; the certificate is the owner's |
+| G5 | *Replaced by part I (§18), decision 178.* **The Mac, prepared.** A Mac job in the same workflow: one .dmg for Apple-chip and Intel Macs, signed with a Developer ID and notarized with the App Store Connect key the iPhone workflow already has; the Mac's own origin and microphone sentence; skipped until the certificate is in GitHub | Claude; the certificate is the owner's |
 
 The security review before the version bump covers all of G.
 
@@ -1555,3 +1563,111 @@ Apple: [review guidelines](https://developer.apple.com/app-store/review/guidelin
 [trader status](https://developer.apple.com/help/app-store-connect/manage-compliance-information/manage-european-union-digital-services-act-trader-requirements/),
 [screenshots](https://developer.apple.com/help/app-store-connect/reference/screenshot-specifications/).
 Prices: [AssemblyAI](https://www.assemblyai.com/pricing), [RevenueCat](https://www.revenuecat.com/pricing).
+
+---
+
+## 18. I — The Mac app, in the Mac App Store (decisions 178 to 183)
+
+Asked by the owner on 2026-12-30: "let's prepare launch on Mac". I1 is
+written (§18.8); the rest is a plan. It takes the place of phase G5 (§16) and of decision 138.
+
+### 18.1 What is already there
+
+The desktop project (`desktop/`) was written for both systems. The Mac's
+origin is let in by the server, the server knows a `macos` client, the session
+token has a Mac Keychain store, and the Mac icon file exists. Nobody has
+compiled or run it on a Mac yet.
+
+### 18.2 What Apple asks, and what follows
+
+| Apple's rule | What it means here |
+|---|---|
+| Mac App Store apps run in the sandbox (2.4.5) | The app asks for three permissions and no more: the network, the microphone, and the files the person picks. The single-instance add-on writes where the sandbox does not allow, and a Mac opens one copy by itself: it is left out on the Mac |
+| Updates only through the store (2.4.5) | Nothing to build |
+| A plan bought on another platform may be used, if it is also sold inside the app (3.1.3(b)) | The Mac app sells Plus, Pro and Max itself. On Windows and the web the plan is only recognised |
+| Same app record and bundle id as the iPhone: one page, one subscription for both | The Mac build uses `com.eugeniocalva.stackd`; Windows keeps its own id. Once both are approved, one of the two can no longer be taken out of the record |
+| An app must be more than a repackaged website (4.2) | The files are inside the app, it works offline, and it has Touch ID, the microphone, the Keychain and the save window. Said in the reviewer's notes |
+
+### 18.3 Phases
+
+| Phase | What | Who | Done when |
+|---|---|---|---|
+| **I1** The Mac side | Cmd+K; closing keeps the app in the Dock; Touch ID or the Mac's password for the lock; Mac's save window; the microphone sentence; "Mac" where the app says "PC"; the icon in the Mac's shape, shown as a picture first | Claude | The Rust side compiles on GitHub's Mac, and all checks pass |
+| **I2** Build and sign | A Mac job on GitHub, manual like the others: builds for Apple chips, signs the way the iPhone build does, starts the app there and keeps a picture of it, then uploads to TestFlight only when asked | Claude; the owner adds the macOS platform to the app in App Store Connect | A dry run gives a signed package |
+| **I3** On the owner's Mac | TestFlight on the Mac: sign in, sync with the phone, the lock, a recording, an export, a restart | The owner, with one list | Nothing on the list fails |
+| **I4** Plans | Buying, restoring and changing a plan on the Mac, with the iPhone's three subscriptions. Needs H4 | Claude; the owner makes the test purchases | A plan bought on either shows on the other |
+| **I5** Review | Mac description, screenshots, reviewer's notes; submitted after the iPhone app is approved | Claude prepares; the owner submits and releases | Live in the same countries as the iPhone |
+
+I1 to I3 need nothing from the web or store launches and can start now. I4
+waits for H4, I5 for H5.
+
+### 18.4 The owner's steps
+
+- **I2:** App Store Connect › the app › Add Platform › macOS. If Apple does not
+  sign the Mac package with the key the iPhone build uses, two certificates are
+  needed (Apple Distribution, Mac Installer Distribution); Claude gives the
+  steps then.
+- **I3:** install TestFlight on the Mac.
+- **H5:** Apple offers iPhone apps on Macs with an Apple chip by default. It is
+  switched off for this app, so nobody gets the phone-sized window before the
+  Mac app is out.
+
+### 18.5 Still to decide, asked when the phase starts
+
+| # | Question | Phase |
+|---|---|---|
+| I-1 | The icon in the Mac's shape, from a picture | I1 · **answered: decision 183** |
+| I-2 | What talks to Apple's store on the Mac: RevenueCat's own kit (the service the iPhone uses) or a smaller outside add-on, after reading both | I4 |
+| I-3 | The Mac description and screenshots, shown as mock-ups first | I5 |
+
+### 18.6 Risks
+
+- **No Mac here.** Claude builds and starts the app on GitHub's Macs, which
+  have no Touch ID, microphone or store account. Those are tried by the owner,
+  so expect two to four TestFlight rounds.
+- **Signing without certificates** works for the iPhone; for a Mac package it is
+  not confirmed anywhere Claude could find. The certificates are the way out.
+- **Safari's engine, not Edge's.** The website was made to work in it, and the
+  iPhone app runs on it, but the wide layout inside a Mac app has not been seen.
+- **Selling on the Mac** needs a part written in Swift, joined to the Rust side.
+  It is the least known piece.
+
+### 18.7 Confidence
+
+About 70% overall: I1 80%, I2 70%, I3 75%, I4 60%, I5 65% on the first try. To
+reach 100%: one signed dry run, one round on the owner's Mac, one test purchase
+there, and the reviewers' answer, which nobody can promise. Cost: nothing new;
+the Apple membership covers the Mac.
+
+### 18.8 I1 as built (2026-12-30)
+
+- `desktop/src/mac.rs`, only in the Mac app: Touch ID with the Mac's password
+  as the way round it; the Save window, on the app's own window; closing hides
+  the window (a full-screen window first leaves full screen), and the Dock or
+  Window › Main Window (Cmd+0) brings it back, as Apple asks of apps with one
+  window; Cmd+Q quits.
+- `desktop/tauri.macos.conf.json`: the iPhone app's id, macOS 13, only the app
+  itself is made. `desktop/mac/`: the sandbox and its three permissions, and
+  the sentences macOS shows for the microphone and for speech.
+- The single-instance add-on is now Windows' only. One new crate,
+  `objc2-local-authentication` 0.3.2 (Touch ID), the sister of the ones Tauri
+  already uses.
+- "Immediately" locks when the window is minimised, closed or hidden (Cmd+H),
+  not when another window covers it: a Mac calls a covered page hidden, so the
+  window itself is asked.
+- The app says "Mac" where it said "PC", ⌘ + K, and System Settings where it
+  names Windows' settings. The plans page still says that plans are bought on
+  the iPhone: I4 changes that before the review.
+- The privacy page names the Keychain, Face ID and Windows Hello for the iPhone
+  and the PC. The Mac's Keychain and Touch ID are added before the review (I5).
+- **Not known until it runs on a Mac:** whether Safari's engine gives an app's
+  own page the microphone, how the wide layout looks, and Touch ID, the Save
+  window and full screen in practice (I2 for the first two, I3 for the rest).
+
+### 18.9 Sources (read 2026-12-30)
+
+Apple: [review guidelines](https://developer.apple.com/app-store/review/guidelines/),
+[adding a platform](https://developer.apple.com/help/app-store-connect/create-an-app-record/add-platforms/).
+Tauri: [Mac App Store](https://v2.tauri.app/distribute/app-store/),
+[signing](https://v2.tauri.app/distribute/sign/macos/).
+RevenueCat: [macOS](https://revenuecat.com/docs/macos).

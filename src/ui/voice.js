@@ -20,6 +20,7 @@ import { openSchedule } from './schedule.js';
 import { openTagPicker } from './tagpicker.js';
 import { openSheet } from './addsheet.js';
 import { buzz } from '../haptics.js';
+import { machine, SAY_KEYS } from '../desktop.js';
 import { engine, status, askPermission, listen, messageFor } from '../speech.js';
 import { read as readSentence, changesFor, closest } from '../voice/command.js';
 import { score } from '../voice/match.js';
@@ -98,7 +99,7 @@ export function openVoice({ text = null, typing = false } = {}) {
   }
 
   /** The phone listens at once; a wide window waits for the keyboard, with
-      the microphone there only when this PC can hear offline. */
+      the microphone there only when this computer can hear offline. */
   async function begin() {
     if (!typing) { drawListen(); start(); return; }
     drawListen({ canListen: false, note: '' });
@@ -106,7 +107,7 @@ export function openVoice({ text = null, typing = false } = {}) {
     const st = await status().catch(() => null);
     if (closed || !q('[data-type]')) return;           // already reading what was typed
     const typed = q('[data-type] input').value;
-    drawListen(st?.state === 'ready' ? {} : { canListen: false, note: 'This PC can’t listen without the internet, so type it.' });
+    drawListen(st?.state === 'ready' ? {} : { canListen: false, note: `This ${machine()} can’t listen without the internet, so type it.` });
     const input = q('[data-type] input'); input.value = typed; input.focus();
   }
 
@@ -501,7 +502,7 @@ export function openExamples() {
       <div class="sheet-handle"></div>
       <div class="sheet-head"><span class="section-title">What can I say?</span><button class="icon-btn" data-close aria-label="Close">${icon('x')}</button></div>
       ${shownExamples().map(([group, lines]) => `<div class="say-group"><span class="microlabel">${esc(group)}</span>${lines.map((l) => `<div class="say">${esc(l)}</div>`).join('')}</div>`).join('')}
-      <p class="tip">${isDesktop.matches ? 'Ctrl + K opens this from anywhere.' : `${icon('plus', 14)} Press and hold + to start talking straight away.`}</p>
+      <p class="tip">${isDesktop.matches ? `${SAY_KEYS.replace('Ctrl ', 'Ctrl + ')} opens this from anywhere.` : `${icon('plus', 14)} Press and hold + to start talking straight away.`}</p>
     </div>`);
   ov.querySelector('[data-close]').addEventListener('click', () => close());
   ov.querySelector('[data-close]').focus();
