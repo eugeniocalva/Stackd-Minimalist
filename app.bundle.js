@@ -869,6 +869,10 @@
       // day of the month a monthly / yearly series is set for (BUG-06)
       completedCount: 0,
       lastCompletedAt: null,
+      startedAt: null,
+      doneAt: null,
+      doneBy: null,
+      // when work on it began and ended (1.7.0 part J, stampWork); a card from before has neither
       status: "active",
       archivedAt: null,
       deletedAt: null,
@@ -1153,6 +1157,28 @@
       UI.screen = UI.detailFrom === "all" ? "all" : "list";
     }
   };
+  var MAX_COMPLETIONS = 400;
+  var whoAmI = () => null;
+  var byOn = (listId) => listById(listId)?.share ? whoAmI() : null;
+  var placeOf = (t2) => ({ listId: t2.listId, lane: t2.lane, done: !!t2.done });
+  function stampWork(t2, was, { moved = true } = {}) {
+    const now2 = Date.now();
+    if (t2.done) {
+      if (!was?.done) {
+        t2.doneAt = now2;
+        t2.doneBy = byOn(t2.listId);
+      }
+      return;
+    }
+    if (was?.done) {
+      t2.doneAt = null;
+      t2.doneBy = null;
+    }
+    if (!moved) return;
+    const first = t2.lane === firstLane(t2.listId);
+    if (first) t2.startedAt = null;
+    else if (!t2.startedAt && (!was || was.done || was.lane === firstLane(was.listId))) t2.startedAt = now2;
+  }
   var doneOrigin = /* @__PURE__ */ new Map();
   var rememberOrigin = (t2) => {
     if (t2.lane !== DONE_LANE) doneOrigin.set(t2.id, { listId: t2.listId, lane: t2.lane });
@@ -1169,6 +1195,7 @@
       rollForward(id);
       return;
     }
+    const was = placeOf(t2);
     if (!t2.done) {
       rememberOrigin(t2);
       t2.done = true;
@@ -1179,6 +1206,7 @@
       if (t2.lane === DONE_LANE) t2.lane = reopenLane(t2);
       armReminder(t2);
     }
+    stampWork(t2, was, { moved: false });
     touch(t2);
     commit();
   }
@@ -1203,12 +1231,13 @@
       rollForward(id);
       return;
     }
-    const wasDone = t2.done;
+    const wasDone = t2.done, was = placeOf(t2);
     if (lane === DONE_LANE) rememberOrigin(t2);
     else doneOrigin.delete(t2.id);
     if (t2.lane !== lane) t2.order = nextOrder();
     t2.lane = lane;
     t2.done = lane === "done";
+    if (was.lane !== lane) stampWork(t2, was);
     if (wasDone && !t2.done) armReminder(t2);
     touch(t2);
     commit();
@@ -1228,6 +1257,7 @@
     });
     t2.recurDay = anchorDayOf(t2.due, t2.recur);
     t2.done = t2.lane === DONE_LANE;
+    stampWork(t2, null);
     armReminder(t2);
     S.tasks.push(t2);
     commit();
@@ -1910,7 +1940,7 @@
     touch(t2);
     commit();
   }
-  var VOICE_FIELDS = ["title", "listId", "lane", "done", "order", "priority", "tags", "start", "due", "dueTime", "recur", "recurDay", "reminder", "reminderFiredAt"];
+  var VOICE_FIELDS = ["title", "listId", "lane", "done", "order", "priority", "tags", "start", "due", "dueTime", "recur", "recurDay", "reminder", "reminderFiredAt", "startedAt", "doneAt", "doneBy", "completions"];
   function taskFields(id) {
     const t2 = taskById(id);
     if (!t2) return null;
@@ -1920,6 +1950,9 @@
     const t2 = taskById(id);
     if (!t2 || !snap) return;
     Object.assign(t2, snap, { tags: [...snap.tags || []] });
+    VOICE_FIELDS.forEach((k) => {
+      if (t2[k] === void 0) delete t2[k];
+    });
     armReminder(t2);
     touch(t2);
     commit();
@@ -1966,7 +1999,9 @@
       subtasks: t2.subtasks.map((s) => s.done),
       completedCount: t2.completedCount,
       lastCompletedAt: t2.lastCompletedAt,
-      reminderFiredAt: t2.reminderFiredAt
+      reminderFiredAt: t2.reminderFiredAt,
+      startedAt: t2.startedAt ?? null,
+      completions: [...t2.completions || []]
     };
     t2.recurDay = t2.recurDay ?? anchorDayOf(t2.due, t2.recur);
     const nextDue = nextOccurrence(t2.due, t2.recur, void 0, t2.recurDay);
@@ -1978,6 +2013,9 @@
     });
     t2.completedCount += 1;
     t2.lastCompletedAt = Date.now();
+    const by = byOn(t2.listId);
+    t2.completions = [...t2.completions || [], { at: t2.lastCompletedAt, ...by ? { by } : {} }].slice(-MAX_COMPLETIONS);
+    t2.startedAt = null;
     touch(t2);
     commit();
     return { prev, next: { due: t2.due, start: t2.start } };
@@ -1993,6 +2031,8 @@
     });
     t2.completedCount = prev.completedCount;
     t2.lastCompletedAt = prev.lastCompletedAt;
+    t2.startedAt = prev.startedAt ?? null;
+    t2.completions = [...prev.completions || []];
     touch(t2);
     commit();
   }
@@ -2005,13 +2045,15 @@
       if (lane === DONE_LANE) lane = workLane(listId);
     }
     if (t2.listId === listId && t2.lane === lane) return;
-    const wasDone = t2.done;
+    const wasDone = t2.done, was = placeOf(t2);
     if (lane === DONE_LANE && t2.listId === listId) rememberOrigin(t2);
     else doneOrigin.delete(t2.id);
     t2.listId = listId;
     t2.lane = lane;
     t2.order = nextOrder();
     t2.done = lane === "done";
+    if (wasDone && t2.done && t2.doneAt && !t2.doneBy && !listById(was.listId)?.share) t2.doneBy = byOn(listId);
+    stampWork(t2, was);
     if (wasDone && !t2.done) armReminder(t2);
     S.currentList = listId;
     touch(t2);
@@ -2036,6 +2078,7 @@
       reminder: t2.reminder,
       recurDay: t2.recurDay ?? null
     });
+    if (!copy2.done) stampWork(copy2, null);
     armReminder(copy2);
     S.tasks.push(copy2);
     commit();
@@ -2358,7 +2401,9 @@
     t2.listId = fellBack ? activeLists()[0].id : o.listId;
     t2.lane = !fellBack && lanesOf(t2.listId).some((l) => l.id === o.lane) ? o.lane : workLane(t2.listId);
     t2.order = keepPosition ? o.order : nextOrder();
+    const was = placeOf(t2);
     t2.done = t2.lane === DONE_LANE;
+    if (was.done !== t2.done) stampWork(t2, was, { moved: false });
     t2.status = "active";
     t2.archivedAt = null;
     t2.deletedAt = null;
@@ -5698,6 +5743,7 @@ ${title.toLowerCase()}`);
     if (id === "none") bad("a priority called none");
     return { id, name: text(r.name, 24).trim() || "Priority", color: pick(r.color, PRIORITY_COLORS, "gray") };
   }
+  var who = (v) => typeof v === "string" && ID.test(v) ? v : null;
   function cleanTask(r, i, ctx) {
     obj(r, "a task that is not a record");
     const board = ctx.boards.get(r.listId) || ctx.firstBoard;
@@ -5731,6 +5777,11 @@ ${title.toLowerCase()}`);
       recurDay: due && Number.isInteger(r.recurDay) && r.recurDay >= 1 && r.recurDay <= 31 ? r.recurDay : null,
       completedCount: count(r.completedCount),
       lastCompletedAt: time(r.lastCompletedAt),
+      /* 1.7.0 part J: absent stays absent, as with the description above */
+      ..."startedAt" in r ? { startedAt: time(r.startedAt) } : {},
+      ..."doneAt" in r ? { doneAt: flag(r.done) ? time(r.doneAt) : null } : {},
+      ..."doneBy" in r ? { doneBy: flag(r.done) ? who(r.doneBy) : null } : {},
+      ...Array.isArray(r.completions) ? { completions: r.completions.filter((c) => isObj2(c) && time(c.at)).slice(-400).map((c) => ({ at: time(c.at), ...who(c.by) ? { by: c.by } : {} })) } : {},
       ...life,
       origin: life.status === "active" ? null : origin,
       from,
@@ -6323,6 +6374,12 @@ ${title.toLowerCase()}`);
       if (c.kind === "task" && local) {
         for (const field of ["description", "importKey"]) {
           if (!(field in clean2) && local[field]) {
+            record2[field] = local[field];
+            resend = true;
+          }
+        }
+        for (const field of ["startedAt", "completions", ...clean2.done && local.done ? ["doneAt", "doneBy"] : []]) {
+          if (!(field in clean2) && (Array.isArray(local[field]) ? local[field].length : local[field])) {
             record2[field] = local[field];
             resend = true;
           }
@@ -9358,7 +9415,7 @@ ${xref}
       repeat: RECUR[t2.recur] || "",
       reminder: t2.due && t2.reminder !== null && t2.reminder !== void 0 ? REMIND[t2.reminder] || "" : "",
       created: localStamp(t2.createdAt),
-      completed: t2.done || t2.recur && t2.recur !== "none" ? localStamp(t2.lastCompletedAt) : null
+      completed: t2.done || t2.recur && t2.recur !== "none" ? localStamp(t2.done && t2.doneAt || t2.lastCompletedAt) : null
     };
   }
   var ENTITY2 = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
@@ -12899,11 +12956,11 @@ ${xref}
       const startMs = parseTime(lines2[ti].split("-->")[0].trim().split(/\s+/)[0]);
       const body = lines2.slice(ti + 1).join("\n");
       const voice = /<v(?:\.[^\s>]*)?\s+([^>]*)>/.exec(body);
-      const who = voice ? voice[1].trim() : null;
+      const who2 = voice ? voice[1].trim() : null;
       const plain = stripTags(body);
-      const named = !who && /^([^:\n]{1,40}):\s+(.+)/s.exec(plain);
+      const named = !who2 && /^([^:\n]{1,40}):\s+(.+)/s.exec(plain);
       if (named) items.push({ who: named[1].trim(), startMs, text: named[2] });
-      else items.push({ who, startMs, text: plain });
+      else items.push({ who: who2, startMs, text: plain });
     });
     return assemble(items);
   }
@@ -12932,8 +12989,8 @@ ${xref}
     const lines2 = String(text2 ?? "").replace(/\r\n?/g, "\n").split("\n");
     const items = [];
     let cur = null;
-    const start2 = (who, startMs, first) => {
-      cur = { who, startMs, text: first };
+    const start2 = (who2, startMs, first) => {
+      cur = { who: who2, startMs, text: first };
       items.push(cur);
     };
     lines2.forEach((raw) => {

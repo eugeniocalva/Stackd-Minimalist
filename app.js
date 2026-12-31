@@ -252,6 +252,8 @@ document.addEventListener('keydown', (e) => {
   e.preventDefault();
   if (!document.querySelector('.overlay')) openVoice({ typing: true });
 });
+/* setWho() (store.js) is not called yet: who finished a card on a shared board is
+   written down only once the privacy page says so (PRD 1.7.0 §19.6) */
 setMediaRemover((keys) => keys.forEach((k) => media.remove(k).catch(() => {})));
 sync.cleanUpDeleted();   // 1.7.0 (BUG-26): signed in, after the first pull instead (sync.js)
 /* recordings on disk that no meeting references: a crash mid-recording left

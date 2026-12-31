@@ -34,6 +34,7 @@ the exported files) are done by the owner on one TestFlight build at the end.
 | G | A Windows app connected to the phone through accounts and sync; the Mac app prepared (§16) | Large |
 | H | The launch: the web, the Microsoft Store and the App Store (§17) | Large |
 | I | The Mac app, in the Mac App Store (§18) | Large |
+| J | The time a card takes, a Statistics page, iPhone widgets (§19) | Large |
 
 ## 02. Decisions taken (owner, 2026-11-26)
 
@@ -1744,3 +1745,108 @@ Apple: [review guidelines](https://developer.apple.com/app-store/review/guidelin
 Tauri: [Mac App Store](https://v2.tauri.app/distribute/app-store/),
 [signing](https://v2.tauri.app/distribute/sign/macos/).
 RevenueCat: [macOS](https://revenuecat.com/docs/macos).
+
+---
+
+## 19. J — Card times, Statistics, widgets (decisions 184 to 195)
+
+Asked by the owner on 2026-12-31; researched, drawn and decided the same day.
+**Not built. It starts on the owner's go.**
+
+### 19.1 What similar apps do, and what we take
+
+| Topic | What they do | For us |
+|---|---|---|
+| Widgets | Todoist, Things and TickTick: a task list with circles to tick, an add button, Lock Screen widgets; one list per widget. Trello's makes cards and ticks them | All of it, plus the week's count |
+| Statistics | Todoist and TickTick: completed per day and week, goals, points, streaks. TickTick: done against planned | Counts and the on-time share. No goals, points or streaks: critics report that people pick easy tasks and feel punished for a day off |
+| Time | Jira shows lead or cycle time. The Kanban Guide measures from the start of the work: cycle time once done, age while in progress. Medians and the 85th percentile rather than averages | Cycle time and age, in plain words |
+
+### 19.2 Decisions (owner, 2026-12-31)
+
+| # | Question | Decision |
+|---|---|---|
+| 184 | When the clock starts | When work starts: the card leaves the first column, or its Start date arrives, whichever is first. Not when it was added: a task due in a year is not work yet (the owner's point, which replaced "added to done"). The app says "Time to finish" |
+| 185 | A card ticked straight from the first column | Counts as done, without a time |
+| 186 | Where a card shows it | Inside: Added and Started; In progress for; once done, the days and whether it was on time. On the board: "In progress 21 days" from the 14th day, not while its due date is still ahead |
+| 187 | The Statistics page | Completed against the period before, the on-time share, by board, Time to finish (half within, 85% within, four groups), in progress the longest. Week, Month, Year. No goals or streaks |
+| 188 | Shared boards | Only what I finish; the card keeps who finished it |
+| 189 | Deleted cards | Leave the statistics. Archived ones stay |
+| 190 | Where it opens from | A row in the menu and the sidebar, below Notes and Meetings |
+| 191 | Widgets | Today (small, medium, large), One board, Add, Done this week, and for the Lock Screen: count, add, next task |
+| 192 | Widgets and the app lock | A switch, "Show task names in widgets", under App lock. Off when the lock is on, until changed; without the lock they show |
+| 193 | Counting | Reopened: out of the count, the first start is kept. Back to the first column: the start is cleared. A repeating task: one per completion, no time. On time: by the due day, only cards with a due date |
+| 194 | Page details | Weeks start on Monday; all boards or one; the page says since when it counts, as older cards have no finish date |
+| 195 | Version, and how fresh widgets are | All in 1.7.0. A tick in a widget is saved at once and synced when the app next opens; changes from other devices show after the app was opened |
+
+### 19.3 How it is built
+
+- **The card** gets `startedAt`, `doneAt`, `doneBy` (shared boards only) and, for
+  a series, the dates of its completions. A Start date needs no timer: the
+  start is worked out when it is read. All pass through `cleanTask`, the backup,
+  sync and every way a card moves (tick, drag, Move, voice, undo, import). A
+  copy starts clean. An older app leaves the fields out; they must be kept and
+  sent again, as a board's `position` is.
+- **Statistics** are worked out on the device from the cards, in a module of
+  their own with checks. Nothing new is sent or stored elsewhere.
+- **Widgets** are a small native iPhone program (SwiftUI, WidgetKit) beside the
+  app. They cannot run the app's code: the app writes what they show into an
+  App Group, and a tick is queued there until the app takes it in. Days turn at
+  midnight without the app. Ticking inside a widget needs iOS 17; on iOS 16 a
+  tap opens the app. The iPhone project is made afresh on every build, so the
+  workflow adds the widget to it.
+- **Privacy page:** `doneBy` tells the members of a shared board who finished a
+  card. If the page does not cover that yet, its text changes, and every
+  account is asked to accept it again.
+
+### 19.4 Order of work
+
+1. **J1, the dates on a card.** First, and on the web as soon as it is agreed,
+   so that history starts to collect.
+2. **J2, the time in the card and on the board.** Shown before it is done.
+3. **J3, Statistics.** Shown on phone and computer sizes, light and dark.
+4. **J4, widgets.** Drawn on GitHub's Mac first and shown as pictures; then
+   TestFlight. The owner may have to add an App Group and the widget's App ID
+   in the Apple Developer account; the steps are written then.
+5. **J5,** all checks, a security review, the QA report, builds for every app.
+
+The App Store and Microsoft Store submissions wait for J. The studio website
+does not depend on it.
+
+### 19.5 Confidence
+
+J1 to J3: 90%. J4: 75%, because widgets can only be tried on the owner's iPhone,
+and their signing is new here. What would raise it: the App Group in place, and
+one early TestFlight build with only the Today widget.
+
+### 19.6 Progress
+
+**J1 is built (2026-12-31), not released.** `stampWork` in `src/store.js` writes
+`startedAt` and `doneAt` wherever a card changes place: tick, drag, Move, voice
+and its Undo, restore, copy. Repeating cards keep `completions` (the last 400).
+Nothing is made up: a card already in progress before this version has no start,
+an imported or copied finished card has no finish, and a card finished on a
+device with an older version has none either. So history starts per device, when
+that device has the new version. An older device that edits a card does not wipe
+the dates. Checked in `check-store`, `check-backup`, `check-sync` and by
+dragging a card in a browser.
+
+**Off until the privacy page covers it:** `doneBy`. The page says that members
+see your email and what you add, not who finished a card. The text changes and
+`setWho` is switched on together, in J5, so that people accept once.
+
+### 19.7 Sources (read 2026-12-31)
+
+[Todoist widgets](https://www.todoist.com/help/articles/use-a-todoist-widget-on-an-apple-device-ptRdme),
+[Things on the Lock Screen](https://culturedcode.com/things/blog/2022/09/lock-screen-widgets-for-ios-16),
+[TickTick widgets](https://lifestack.ai/blog/ticktick-widgets),
+[Trello widgets](https://support.atlassian.com/trello/docs/trello-widgets-for-ios/),
+[Apple on widgets](https://developer.apple.com/design/human-interface-guidelines/widgets.md),
+[how often they refresh](https://developer.apple.com/documentation/widgetkit/keeping-a-widget-up-to-date.md),
+[Todoist productivity](https://www.todoist.com/help/articles/use-the-productivity-view-in-todoist-6S63uAa9),
+[TickTick statistics](https://help.ticktick.com/articles/7082302534169133056),
+[against statistics](https://heute.today/en/blog/no-statistics),
+[against streaks](https://www.acrosaas.com/journal/why-we-took-streaks-out-of-logbook),
+[Kanban Guide](https://kanbanguides.org/english/),
+[Jira's control chart](https://confluence.atlassian.com/jirasoftwareserver/control-chart-938845628.html),
+[lead time from the commitment](https://www.kanbanize.com/kanban-resources/kanban-software/kanban-lead-cycle-time),
+[medians](https://www.metabase.com/metrics/lead-time/).

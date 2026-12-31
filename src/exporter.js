@@ -117,7 +117,7 @@ export function taskValues(state, t) {
     repeat: RECUR[t.recur] || '',
     reminder: t.due && t.reminder !== null && t.reminder !== undefined ? REMIND[t.reminder] || '' : '',
     created: localStamp(t.createdAt),
-    completed: t.done || (t.recur && t.recur !== 'none') ? localStamp(t.lastCompletedAt) : null,
+    completed: t.done || (t.recur && t.recur !== 'none') ? localStamp((t.done && t.doneAt) || t.lastCompletedAt) : null,
   };
 }
 

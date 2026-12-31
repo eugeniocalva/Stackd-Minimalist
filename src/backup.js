@@ -198,6 +198,7 @@ function cleanPriority(r) {
   return { id, name: text(r.name, 24).trim() || 'Priority', color: pick(r.color, PRIORITY_COLORS, 'gray') };
 }
 
+const who = (v) => (typeof v === 'string' && ID.test(v) ? v : null);   // an account's id
 function cleanTask(r, i, ctx) {
   obj(r, 'a task that is not a record');
   const board = ctx.boards.get(r.listId) || ctx.firstBoard;
@@ -228,6 +229,11 @@ function cleanTask(r, i, ctx) {
     reminderFiredAt: time(r.reminderFiredAt),
     recurDay: due && Number.isInteger(r.recurDay) && r.recurDay >= 1 && r.recurDay <= 31 ? r.recurDay : null,
     completedCount: count(r.completedCount), lastCompletedAt: time(r.lastCompletedAt),
+    /* 1.7.0 part J: absent stays absent, as with the description above */
+    ...('startedAt' in r ? { startedAt: time(r.startedAt) } : {}),
+    ...('doneAt' in r ? { doneAt: flag(r.done) ? time(r.doneAt) : null } : {}),
+    ...('doneBy' in r ? { doneBy: flag(r.done) ? who(r.doneBy) : null } : {}),
+    ...(Array.isArray(r.completions) ? { completions: r.completions.filter((c) => isObj(c) && time(c.at)).slice(-400).map((c) => ({ at: time(c.at), ...(who(c.by) ? { by: c.by } : {}) })) } : {}),
     ...life, origin: life.status === 'active' ? null : origin, from,
     ...stamps(r, ctx.now),
   };

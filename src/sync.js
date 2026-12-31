@@ -422,6 +422,11 @@ function applyInbound(changes, { space = null, seen = null } = {}) {
       for (const field of ['description', 'importKey']) {
         if (!(field in clean) && local[field]) { record[field] = local[field]; resend = true; }
       }
+      /* and for when work began and ended (part J). Finished there: that
+         device did not say when, so there is no date; opened again: none */
+      for (const field of ['startedAt', 'completions', ...(clean.done && local.done ? ['doneAt', 'doneBy'] : [])]) {
+        if (!(field in clean) && (Array.isArray(local[field]) ? local[field].length : local[field])) { record[field] = local[field]; resend = true; }
+      }
     }
     /* the same for what the import guide remembers, which such a device
        leaves out of the settings: kept here (the store only takes a list

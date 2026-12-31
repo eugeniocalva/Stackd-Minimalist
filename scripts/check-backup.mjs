@@ -243,6 +243,7 @@ const hostile = mutate((r, d) => {
   Object.assign(t, {
     listId: 'nowhere', lane: '<lane>', priority: '"><script>', status: 'weird', order: '<img>', done: 'yes',
     due: '2026-13-45', dueTime: '99:99', recur: 'hourly', reminder: 7, reminderFiredAt: '<x>', completedCount: -3,
+    startedAt: '<x>', doneAt: 5, doneBy: '<b>', completions: [{ at: '<x>' }, 7, { at: 9, by: '<b>', x: 1 }],
     tags: ['ok', 5, { a: 1 }, '#dup', 'DUP'], subtasks: [{ id: 's1', title: 5, done: 1 }],
     origin: { listId: '<x>', lane: 'y', order: 1 }, from: { meetingId: '<m>', actionId: 'a' },
     createdAt: 'yesterday', updatedAt: -5, injected: '<script>alert(1)</script>',
@@ -271,6 +272,7 @@ assert.deepEqual(
   { priority: h.priority, status: h.status, done: h.done, due: h.due, dueTime: h.dueTime, recur: h.recur, reminder: h.reminder, reminderFiredAt: h.reminderFiredAt, completedCount: h.completedCount, origin: h.origin, from: h.from },
   { priority: 'none', status: 'active', done: false, due: null, dueTime: null, recur: 'none', reminder: null, reminderFiredAt: null, completedCount: 0, origin: null, from: null },
 );
+assert.deepEqual([h.startedAt, h.doneAt, h.doneBy, h.completions], [null, null, null, [{ at: 9 }]], 'when it began and ended: only real moments and ids (1.7.0 part J)');
 assert.equal(typeof h.order, 'number');
 assert.deepEqual(h.tags, ['ok', 'dup']);
 assert.deepEqual(h.subtasks, [{ id: 's1', title: '', done: false }]);

@@ -221,6 +221,31 @@ assert.equal(n.color, null, 'an unknown colour is dropped');
   assert.equal(store.taskById(dTask.id).title, 'Call the dentist');
   assert.ok(pushes.every((n) => n === 0), 'no description here: the old edit is taken as it is');
 
+  /* when work began and ended (part J), against a device that does not know it */
+  {
+    const T = store.addTask({ listId: dTask.listId, title: 'Paint the shed' });
+    const lanes = store.lanesOf(T.listId);
+    store.moveToLane(T.id, lanes[1].id); store.toggleDone(T.id);
+    const { startedAt, doneAt } = T;
+    assert.ok(startedAt && doneAt);
+    await sync.now();
+    assert.deepEqual([rowOf(T.id).startedAt, rowOf(T.id).doneAt], [startedAt, doneAt], 'both sync');
+    const old = (over) => { const { startedAt: _s, doneAt: _d, doneBy: _b, completions: _c, ...x } = rowOf(T.id); return { ...x, ...over }; };
+    const send = (data, later) => B('/v1/sync', { cursor: 0, changes: [{ kind: 'task', id: T.id, changedAt: Date.now() + later, deleted: false, data }] }, bTok);
+    await send(old({ title: 'Paint the old shed' }), 10_000);
+    await sync.now();
+    assert.deepEqual([store.taskById(T.id).title, store.taskById(T.id).startedAt, store.taskById(T.id).doneAt], ['Paint the old shed', startedAt, doneAt], 'an old device edits it: both are kept');
+    assert.deepEqual([rowOf(T.id).startedAt, rowOf(T.id).doneAt], [startedAt, doneAt], 'and are back in the account');
+    await send(old({ done: false, lane: lanes[1].id }), 20_000);
+    await sync.now();
+    assert.deepEqual([store.taskById(T.id).done, store.taskById(T.id).startedAt, store.taskById(T.id).doneAt ?? null], [false, startedAt, null], 'opened again there: no finish, the start is kept');
+    await send(old({ done: true, lane: 'done' }), 30_000);
+    await sync.now();
+    assert.equal(store.taskById(T.id).doneAt ?? null, null, 'finished there: it did not say when, and nothing is made up');
+    pushes = []; await sync.now();
+    assert.ok(pushes.every((n) => n === 0), 'and nothing goes back and forth');
+  }
+
   /* what the import guide remembers travels with the settings (PRD 1.7.0 §06.4, decision 19) */
   const setRow = () => JSON.parse(db.raw.prepare("SELECT data FROM records WHERE kind = 'settings'").get().data);
   store.rememberImport({ name: '12 columns: List Name, Name…', signature: 'c12-abc', columns: 12, part: null,

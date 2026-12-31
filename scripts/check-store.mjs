@@ -871,4 +871,88 @@ assert.equal(S.meetings.length, 0);
   assert.equal(card.subtasks[0].title, 'Send the email', 'an archived task is read only');
 }
 
+/* When work on a card began and ended (PRD 1.7.0 part J, decisions 184 to 194) */
+{
+  const realNow = Date.now; let clock = realNow();
+  Date.now = () => clock;
+  const day = () => { clock += 86400000; return clock; };
+  const list = store.addList('Card times');
+  const B = list.id;
+  const add = (over = {}) => store.addTask({ listId: B, title: 'Timed', ...over });
+  const at = (t) => [t.startedAt ?? null, t.doneAt ?? null];
+
+  let t = add();
+  assert.deepEqual(at(t), [null, null], 'a new card in the first lane has not started');
+  let s = day(); store.moveToLane(t.id, 'inprogress');
+  assert.deepEqual(at(t), [s, null], 'leaving the first lane starts it');
+  store.moveToLane(t.id, 'inprogress'); day(); store.moveToLane(t.id, 'inprogress');
+  assert.equal(t.startedAt, s, 'dropped where it was: nothing changes');
+  let d = day(); store.toggleDone(t.id);
+  assert.deepEqual(at(t), [s, d], 'done');
+  assert.equal(t.doneBy, null, 'nobody is written down on a board of one\'s own');
+  day(); store.toggleDone(t.id);
+  assert.deepEqual([t.lane, ...at(t)], ['inprogress', s, null], 'reopened: out of the count, the first start is kept');
+  d = day(); store.moveToLane(t.id, 'done'); store.forgetDoneOrigins(); store.toggleDone(t.id);
+  assert.deepEqual([t.lane, ...at(t)], ['backlog', s, null], 'reopened after a restart lands in the first lane, but was not put there');
+  store.moveToLane(t.id, 'inprogress');
+  assert.equal(t.startedAt, s, 'the first start still counts');
+  store.moveToLane(t.id, 'backlog');
+  assert.deepEqual(at(t), [null, null], 'put back in the first lane: not started');
+
+  t = add(); d = day(); store.toggleDone(t.id);
+  assert.deepEqual(at(t), [null, d], 'ticked straight from the first lane: done, without a start');
+  t = add({ lane: 'inprogress' });
+  assert.equal(t.startedAt, clock, 'added in a later lane: started');
+  t = add({ lane: 'done' });
+  assert.deepEqual(at(t), [null, clock], 'added in Done: done');
+
+  /* a card from before 1.7.0, already in progress: no start is made up */
+  t = add({ lane: 'inprogress' }); delete t.startedAt; delete t.doneAt;
+  const lane3 = store.addLane(B, 'Review');
+  day(); store.moveToLane(t.id, lane3.id ?? lane3);
+  assert.equal(t.startedAt ?? null, null, 'from one later lane to another says nothing about when it began');
+
+  /* the Move sheet, another board */
+  const other = store.addList('Other times').id;
+  t = add(); s = day(); store.moveTask(t.id, other, 'inprogress');
+  assert.equal(t.startedAt, s);
+  day(); store.moveTask(t.id, B, 'inprogress'); assert.equal(t.startedAt, s, 'the start travels with the card');
+  d = day(); store.moveTask(t.id, B, 'done'); assert.deepEqual(at(t), [s, d]);
+  const c = store.copyTask(t.id, B, 'done');
+  assert.deepEqual(at(c), [null, null], 'a copy in Done was not finished now');
+  assert.equal(store.copyTask(t.id, B, 'inprogress').startedAt, clock);
+
+  /* archived, deleted and back: nothing moves */
+  store.archiveTask(t.id); assert.deepEqual(at(t), [s, d]);
+  store.restoreTask(t.id); assert.deepEqual(at(t), [s, d], 'restored as it was');
+
+  /* a repeating card */
+  t = add({ due: daysFrom(1), recur: 'daily' });
+  store.moveToLane(t.id, 'inprogress'); s = t.startedAt;
+  d = day(); const r = store.rollForward(t.id);
+  assert.deepEqual([t.startedAt, t.doneAt ?? null, t.completions], [null, null, [{ at: d }]], 'one completion, no time, the next round not begun');
+  store.undoRollForward(t.id, r.prev);
+  assert.deepEqual([t.startedAt, t.completions], [s, []], 'undone');
+  for (let i = 0; i < 405; i++) { clock += 1000; store.rollForward(t.id); }
+  assert.deepEqual([t.completions.length, t.completions.at(-1).at], [400, clock], 'the list does not grow for ever');
+
+  /* Undo of a change by voice */
+  t = add(); let snap = store.taskFields(t.id);
+  store.toggleDone(t.id); store.restoreTaskFields(t.id, snap);
+  assert.deepEqual([t.done, ...at(t)], [false, null, null]);
+
+  /* a shared board: who finished it */
+  const shared = store.addList('Shared times', { id: 'spacetimes', share: { role: 'owner', ownerEmail: 'a@example.com', members: [] } }).id;
+  store.setWho(() => 'user_a');
+  t = store.addTask({ listId: shared, title: 'Ours' }); store.toggleDone(t.id);
+  assert.equal(t.doneBy, 'user_a');
+  store.toggleDone(t.id); assert.equal(t.doneBy, null);
+  t = store.addTask({ listId: shared, title: 'Ours, daily', due: daysFrom(1), recur: 'daily' }); store.rollForward(t.id);
+  assert.deepEqual(t.completions, [{ at: clock, by: 'user_a' }]);
+  t = add(); store.toggleDone(t.id); assert.equal(t.doneBy, null);
+  store.moveTask(t.id, shared, 'done'); assert.equal(t.doneBy, 'user_a', 'finished by me, then moved onto a shared board');
+  store.setWho(() => null);
+  Date.now = realNow;
+}
+
 console.log('check-store: all assertions passed');

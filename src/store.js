@@ -283,6 +283,7 @@ export function blankTask(listId, title, extra = {}) {
     start: null, due: null, dueTime: null, recur: 'none', reminder: null, reminderFiredAt: null,
     recurDay: null,                          // day of the month a monthly / yearly series is set for (BUG-06)
     completedCount: 0, lastCompletedAt: null,
+    startedAt: null, doneAt: null, doneBy: null,   // when work on it began and ended (1.7.0 part J, stampWork); a card from before has neither
     status: 'active', archivedAt: null, deletedAt: null, origin: null,
     from: null,                              // { meetingId, actionId } when made from an action card (1.5.0)
     createdAt: now, updatedAt: now,
@@ -602,6 +603,34 @@ const nextOrder = () => Math.max(0, ...S.tasks.map((t) => t.order + 1));
 /* an open card that is archived or deleted leads back to the page it was opened from: All open tasks or its board */
 const leaveDetail = (id) => { if (UI.detailId === id) { UI.detailId = null; UI.screen = UI.detailFrom === 'all' ? 'all' : 'list'; } };
 
+/* When work on a card began and ended (PRD 1.7.0 §19, decisions 184 to 194).
+   startedAt: it left the board's first lane. Kept when a finished card is
+   opened again; cleared when a card is put back in the first lane. A card
+   that was past the first lane before 1.7.0 has none, and none is made up.
+   (Its Start date counts too, but that is worked out when it is read.)
+   doneAt: it went to Done. doneBy: who finished it, on a shared board only.
+   completions: [{ at, by? }], a repeating card's own, newest last. */
+const MAX_COMPLETIONS = 400;                 // a daily card's last year and a bit
+let whoAmI = () => null;
+/** app.js: the signed-in account's id, or null. */
+export function setWho(fn) { whoAmI = fn; }
+const byOn = (listId) => (listById(listId)?.share ? whoAmI() : null);
+const placeOf = (t) => ({ listId: t.listId, lane: t.lane, done: !!t.done });
+/** After a card changed place or state; was: placeOf() before.
+    moved: the person put it in this lane (else it only landed there). */
+function stampWork(t, was, { moved = true } = {}) {
+  const now = Date.now();
+  if (t.done) {
+    if (!was?.done) { t.doneAt = now; t.doneBy = byOn(t.listId); }
+    return;
+  }
+  if (was?.done) { t.doneAt = null; t.doneBy = null; }
+  if (!moved) return;
+  const first = t.lane === firstLane(t.listId);
+  if (first) t.startedAt = null;
+  else if (!t.startedAt && (!was || was.done || was.lane === firstLane(was.listId))) t.startedAt = now;
+}
+
 /* The lane a card was in when it went to Done, for this session only
    (PRD-improvements AC-01.2 to 01.4): never saved, exported or synced, so
    after a restart a reopened card lands in the board's first lane. */
@@ -618,8 +647,10 @@ export const forgetDoneOrigins = () => doneOrigin.clear();
 export function toggleDone(id) {
   const t = taskById(id); if (!t) return;
   if (!t.done && t.recur !== 'none' && t.due) { rollForward(id); return; } // recurring: never "done"
+  const was = placeOf(t);
   if (!t.done) { rememberOrigin(t); t.done = true; t.lane = DONE_LANE; S.lastAuto = Date.now(); }
   else { t.done = false; if (t.lane === DONE_LANE) t.lane = reopenLane(t); armReminder(t); }
+  stampWork(t, was, { moved: false });
   touch(t); commit();
 }
 
@@ -643,11 +674,12 @@ export function moveToLane(id, lane) {
   const t = taskById(id); if (!t || !lane) return;
   if (!lanesOf(t.listId).some((l) => l.id === lane)) lane = workLane(t.listId);
   if (lane === DONE_LANE && t.recur !== 'none' && t.due) { rollForward(id); return; }
-  const wasDone = t.done;
+  const wasDone = t.done, was = placeOf(t);
   if (lane === DONE_LANE) rememberOrigin(t); else doneOrigin.delete(t.id);
   if (t.lane !== lane) t.order = nextOrder();   // 1.7.0 (BUG-72): the end of the lane it is dropped in, as the Move sheet does
   t.lane = lane;
   t.done = lane === 'done';
+  if (was.lane !== lane) stampWork(t, was);
   if (wasDone && !t.done) armReminder(t);
   touch(t); commit();
 }
@@ -662,6 +694,7 @@ export function addTask(draft) {
   });
   t.recurDay = anchorDayOf(t.due, t.recur);
   t.done = t.lane === DONE_LANE;
+  stampWork(t, null);
   armReminder(t);
   S.tasks.push(t);
   commit();
@@ -1330,7 +1363,7 @@ export function setTags(id, tags) {
 
 /* Undo of a change made by voice (PRD 1.7.0 §14.6): the fields a card can
    change, as they were before it. */
-const VOICE_FIELDS = ['title', 'listId', 'lane', 'done', 'order', 'priority', 'tags', 'start', 'due', 'dueTime', 'recur', 'recurDay', 'reminder', 'reminderFiredAt'];
+const VOICE_FIELDS = ['title', 'listId', 'lane', 'done', 'order', 'priority', 'tags', 'start', 'due', 'dueTime', 'recur', 'recurDay', 'reminder', 'reminderFiredAt', 'startedAt', 'doneAt', 'doneBy', 'completions'];
 export function taskFields(id) {
   const t = taskById(id); if (!t) return null;
   return Object.fromEntries(VOICE_FIELDS.map((k) => [k, Array.isArray(t[k]) ? [...t[k]] : t[k]]));
@@ -1338,6 +1371,7 @@ export function taskFields(id) {
 export function restoreTaskFields(id, snap) {
   const t = taskById(id); if (!t || !snap) return;
   Object.assign(t, snap, { tags: [...(snap.tags || [])] });
+  VOICE_FIELDS.forEach((k) => { if (t[k] === undefined) delete t[k]; });   // a card from before 1.7.0 has not all of them
   armReminder(t); touch(t); commit();
 }
 
@@ -1396,6 +1430,7 @@ export function rollForward(id) {
   const prev = {
     start: t.start, due: t.due, subtasks: t.subtasks.map((s) => s.done),
     completedCount: t.completedCount, lastCompletedAt: t.lastCompletedAt, reminderFiredAt: t.reminderFiredAt,
+    startedAt: t.startedAt ?? null, completions: [...(t.completions || [])],
   };
   /* 1.7.0 (BUG-41): a series from before 1.7.0 (an old backup, an older
      device) has no recurDay: its due date is the day it was set for, kept */
@@ -1407,6 +1442,9 @@ export function rollForward(id) {
   t.subtasks.forEach((s) => { s.done = false; });
   t.completedCount += 1;
   t.lastCompletedAt = Date.now();
+  const by = byOn(t.listId);
+  t.completions = [...(t.completions || []), { at: t.lastCompletedAt, ...(by ? { by } : {}) }].slice(-MAX_COMPLETIONS);
+  t.startedAt = null;                                  // the next round has not begun
   touch(t); commit();
   return { prev, next: { due: t.due, start: t.start } };
 }
@@ -1416,6 +1454,7 @@ export function undoRollForward(id, prev) {
   t.start = prev.start; t.due = prev.due; t.reminderFiredAt = prev.reminderFiredAt;
   t.subtasks.forEach((s, i) => { s.done = !!prev.subtasks[i]; });
   t.completedCount = prev.completedCount; t.lastCompletedAt = prev.lastCompletedAt;
+  t.startedAt = prev.startedAt ?? null; t.completions = [...(prev.completions || [])];
   touch(t); commit();
 }
 
@@ -1427,10 +1466,12 @@ export function moveTask(id, listId, lane) {
   lane = laneOr(listId, lane);
   if (lane === DONE_LANE && t.recur !== 'none' && t.due) { lane = laneOr(listId, t.lane); if (lane === DONE_LANE) lane = workLane(listId); }
   if (t.listId === listId && t.lane === lane) return;
-  const wasDone = t.done;
+  const wasDone = t.done, was = placeOf(t);
   if (lane === DONE_LANE && t.listId === listId) rememberOrigin(t); else doneOrigin.delete(t.id);
   t.listId = listId; t.lane = lane; t.order = nextOrder();
   t.done = lane === 'done';
+  if (wasDone && t.done && t.doneAt && !t.doneBy && !listById(was.listId)?.share) t.doneBy = byOn(listId);   // finished by me, now on a shared board
+  stampWork(t, was);
   if (wasDone && !t.done) armReminder(t);
   S.currentList = listId;
   touch(t); commit();
@@ -1449,6 +1490,7 @@ export function copyTask(id, listId, lane) {
     start: t.start, due: t.due, dueTime: t.dueTime, recur: t.recur, reminder: t.reminder,
     recurDay: t.recurDay ?? null,
   });
+  if (!copy.done) stampWork(copy, null);               // a copy in Done was not finished now: no date
   armReminder(copy);
   S.tasks.push(copy);
   commit();
@@ -1818,7 +1860,9 @@ export function restoreTask(id, { keepPosition = false } = {}) {
   t.listId = fellBack ? activeLists()[0].id : o.listId;
   t.lane = !fellBack && lanesOf(t.listId).some((l) => l.id === o.lane) ? o.lane : workLane(t.listId);   // a deleted lane falls back too
   t.order = keepPosition ? o.order : nextOrder();
+  const was = placeOf(t);
   t.done = t.lane === DONE_LANE;
+  if (was.done !== t.done) stampWork(t, was, { moved: false });
   t.status = 'active'; t.archivedAt = null; t.deletedAt = null; t.origin = null;
   armReminder(t);
   touch(t); commit();
