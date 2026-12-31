@@ -144,10 +144,10 @@ struct Moment {
         return due < today || (due == today && (t.time ?? "99:99") < Day.clock(date))
     }
     /// "Today 15:00", "Tomorrow", "Sat", "12 Jan"
-    func dueLabel(_ t: Item) -> String {
+    func dueLabel(_ t: Item, inText: Bool = false) -> String {
         guard let due = t.due else { return "" }
         let away = Day.between(today, due)
-        let day = away == 0 ? "Today" : away == 1 ? "Tomorrow"
+        let day = away == 0 ? "Today" : away == 1 ? (inText ? "tomorrow" : "Tomorrow")
             : (-6...6).contains(away) ? Day.weekdays[Day.weekday(due)] : Day.dayMonth(due, dayFirst: snap.dayFirst)
         return away == 0 ? (t.time ?? day) : day
     }

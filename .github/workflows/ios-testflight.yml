@@ -305,6 +305,16 @@ jobs:
             || { echo "::error::plugins/device-auth is missing from the Podfile - it is a file: dependency, run npm ci; without it the app lock could not ask Face ID"; exit 1; }
           grep -q "StackdSecureStorage" ios/App/Podfile \
             || { echo "::error::plugins/secure-storage is missing from the Podfile - it is a file: dependency, run npm ci; without it the app cannot sign in"; exit 1; }
+          grep -q "StackdWidgets" ios/App/Podfile \
+            || { echo "::error::plugins/widgets is missing from the Podfile - it is a file: dependency, run npm ci; without it the widgets would stay empty"; exit 1; }
+
+      # The widgets (PRD 1.7.0 §19, J4): a second program inside the app. Both
+      # carry the App Group, so in the Apple Developer account the App Group
+      # and the App ID com.eugeniocalva.stackd.widgets must exist.
+      - name: Add the widgets to the project
+        run: |
+          ruby -e "require 'xcodeproj'" 2>/dev/null || sudo gem install xcodeproj --no-document
+          ruby scripts/ios/add-widgets.rb
 
       # Apple's Declared Age Range needs the com.apple.developer.declared-age-range
       # entitlement (docs/prd-age-signals.md, D-7). Signing fails if the App ID
@@ -458,6 +468,22 @@ jobs:
           echo "VERSION=$got_version" >> "$GITHUB_ENV"
           echo "BUILD=$got_build" >> "$GITHUB_ENV"
 
+      # The archive is unsigned (see Archive), and the export takes each part's
+      # rights from its signature: without this one the App Group would be lost
+      # and the widgets would stay empty. Signed for nobody ("-"), then signed
+      # again with Apple's certificate by the export.
+      - name: Give the app and the widgets their rights
+        run: |
+          APP="$ARCHIVE/Products/Applications/App.app"
+          [ -d "$APP/PlugIns/Widgets.appex" ] || { echo "::error::the widgets are not in the app"; exit 1; }
+          for part in Info PlugIns/Widgets.appex/Info; do
+            [ "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$APP/$part.plist")" = "$WANT_BUILD" ] \
+              || { echo "::error::$part has another build number than the app - Apple refuses that"; exit 1; }
+          done
+          for f in "$APP"/Frameworks/*; do [ -e "$f" ] && codesign -f -s - "$f"; done
+          codesign -f -s - --entitlements widgets/ios/Widgets.entitlements "$APP/PlugIns/Widgets.appex"
+          codesign -f -s - --entitlements ios/App/App/App.entitlements "$APP"
+
       - name: Export and sign the .ipa (no upload)
         env:
           KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
@@ -489,6 +515,12 @@ jobs:
           gta="$(plutil -extract get-task-allow raw -o - "$ENTS" 2>/dev/null || echo absent)"
           echo "get-task-allow: $gta"
           [ "$gta" != "true" ] || { echo "::error::get-task-allow is true - this is a development-signed build"; exit 1; }
+          # Without the App Group on both, the widgets have nothing to show.
+          for part in "$APP" "$APP/PlugIns/Widgets.appex"; do
+            codesign -d --entitlements "$RUNNER_TEMP/part.plist" --xml "$part" 2>/dev/null
+            grep -q 'group.com.eugeniocalva.stackd' "$RUNNER_TEMP/part.plist" \
+              || { echo "::error::$(basename "$part") is signed without the App Group - add it to its App ID in the Apple Developer account"; exit 1; }
+          done
           ls "$APP"/AppIcon*.png >/dev/null 2>&1 \
             || { echo "::error::no app icon in the bundle - App Store Connect would reject the upload"; exit 1; }
           # Apple's age request never answers in an app signed without its

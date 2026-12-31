@@ -184,8 +184,8 @@ struct TodayMedium: View {
             Closed(title: "Today", count: now.dueToday, words: "due today", late: now.overdue, ready: now.snap.ready)
         } else {
             VStack(spacing: 4) {
-                Header(title: "Today", late: now.overdue, count: now.dueToday)
-                if now.todays.isEmpty { Note(title: "Nothing due today", more: now.next.map { "Next: \($0.title), \(now.dueLabel($0))" }) }
+                Header(title: "Today", late: now.overdue, count: now.dueToday > 0 ? now.dueToday : nil)
+                if now.todays.isEmpty { Note(title: "Nothing due today", more: now.next.map { "Next: \($0.title), \(now.dueLabel($0, inText: true))" }) }
                 else { List3(items: now.todays, now: now, rowHeight: rowHeight) { now.isLate($0) || $0.time != nil ? $0.time ?? "" : now.boardName($0) } }
             }
         }
