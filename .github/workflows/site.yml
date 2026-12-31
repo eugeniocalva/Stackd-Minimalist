@@ -10,19 +10,11 @@
 # a pull request cannot start it, so the deploy token stays out of reach.
 # There is deliberately no pull_request trigger.
 #
-# ┌─ OWNER: fill these in before the first deploy ────────────────────────┐
-# │ 1. Create the Cloudflare Pages project (Workers & Pages > Create >    │
-# │    Pages > Direct Upload) and attach the custom domain                │
-# │    minimalist.stackdplatform.com to it.                                      │
-# │ 2. Put the project's name in CLOUDFLARE_PAGES_PROJECT below.          │
-# │ 3. Secrets (Settings > Secrets and variables > Actions):              │
-# │      CLOUDFLARE_PAGES_TOKEN  an API token with only                   │
-# │                              "Account > Cloudflare Pages > Edit"      │
-# │      CLOUDFLARE_ACCOUNT_ID   the account id (already set for          │
-# │                              proxy.yml if the account is the same)    │
-# │ Until 2 and 3 are done the run builds and checks, then skips the      │
-# │ deploy with a warning instead of failing.                             │
-# └───────────────────────────────────────────────────────────────────────┘
+# Without the two secrets a run builds and checks, then skips the deploy with
+# a warning; the site is then deployed from the owner's PC (web/wrangler.toml
+# says how). To let GitHub do it, add under Settings > Secrets and variables >
+# Actions: CLOUDFLARE_SITE_TOKEN, an API token with only "Workers Scripts >
+# Edit" and "Workers Routes > Edit", and CLOUDFLARE_ACCOUNT_ID.
 name: Deploy site
 
 on:
@@ -38,8 +30,6 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # PLACEHOLDER: the Cloudflare Pages project name. Replace it.
-  CLOUDFLARE_PAGES_PROJECT: REPLACE_WITH_PAGES_PROJECT_NAME
   # Same version as proxy/package.json, so one wrangler is in use.
   WRANGLER_VERSION: 4.151.3
 
@@ -68,7 +58,7 @@ jobs:
 
       - name: Check the site tree
         run: |
-          for f in index.html app.js sw.js _headers privacy.html terms.html; do
+          for f in index.html app.js sw.js _headers _redirects privacy.html terms.html; do
             [ -f "www/$f" ] || { echo "::error::www/$f is missing from the site build"; exit 1; }
           done
           grep -q "script-src 'self'" www/_headers || { echo "::error::_headers lost its Content-Security-Policy"; exit 1; }
@@ -76,27 +66,21 @@ jobs:
       - name: Is the deploy configured?
         id: cfg
         env:
-          TOKEN: ${{ secrets.CLOUDFLARE_PAGES_TOKEN }}
+          TOKEN: ${{ secrets.CLOUDFLARE_SITE_TOKEN }}
           ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           ready=true
-          case "$CLOUDFLARE_PAGES_PROJECT" in
-            REPLACE_WITH_*) echo "::warning::site.yml still has the placeholder project name - nothing deployed"; ready=false ;;
-          esac
-          [ -n "$TOKEN" ] || { echo "::warning::secret CLOUDFLARE_PAGES_TOKEN is not set - nothing deployed"; ready=false; }
+          [ -n "$TOKEN" ] || { echo "::warning::secret CLOUDFLARE_SITE_TOKEN is not set - nothing deployed"; ready=false; }
           [ -n "$ACCOUNT" ] || { echo "::warning::secret CLOUDFLARE_ACCOUNT_ID is not set - nothing deployed"; ready=false; }
           echo "ready=$ready" >> "$GITHUB_OUTPUT"
 
       - name: Deploy to Cloudflare
         if: ${{ steps.cfg.outputs.ready == 'true' }}
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_SITE_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: >
-          npx --yes "wrangler@$WRANGLER_VERSION" pages deploy www
-          --project-name "$CLOUDFLARE_PAGES_PROJECT"
-          --branch main
-          --commit-dirty=true
+          npx --yes "wrangler@$WRANGLER_VERSION" deploy --config web/wrangler.toml
 
       # The address is the APP_ORIGIN constant in src/legal.js.
       - name: Smoke test

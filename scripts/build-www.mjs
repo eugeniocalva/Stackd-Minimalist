@@ -20,7 +20,7 @@ const ASSETS = [
   'icons',
 ];
 /* web host only */
-const SITE_ASSETS = ['privacy.html', 'terms.html', 'account-deletion.html', '_headers'];
+const SITE_ASSETS = ['privacy.html', 'terms.html', 'account-deletion.html', '_headers', '_redirects'];
 const SITE_OPTIONAL = [];
 
 const wanted = SITE ? [...ASSETS, ...SITE_ASSETS, ...SITE_OPTIONAL.filter(existsSync)] : ASSETS;

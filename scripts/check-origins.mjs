@@ -152,6 +152,13 @@ if (/^\s*TESTERS\s*=/m.test(read('proxy/wrangler.toml'))) problems.push('proxy/w
   if (!read('proxy/src/stt/assemblyai.js').includes("const API = 'https://api.eu.assemblyai.com/v2'")) problems.push('proxy/src/stt/assemblyai.js: the privacy page says recordings go to AssemblyAI in the European Union');
 }
 for (const o of ['https://localhost', 'http://localhost']) if (allowedOrigins.includes(o)) problems.push(`proxy/wrangler.toml: ALLOWED_ORIGINS still lets in ${o}, which only the Android app sent`);
+/* 1.7.0 §17 (H2): the website is only files. On 2026-12-31 a website command
+   picked up the server's settings, published a copy of it and took its address */
+{
+  const web = read('web/wrangler.toml').replace(/^\s*#.*$|\s#.*$/gm, '');
+  if (!/^name = "stackd-minimalist-web"$/m.test(web)) problems.push('web/wrangler.toml: the name must stay "stackd-minimalist-web"; the server is "stackd-proxy"');
+  if (/minimalist-api|^main\s*=|d1_databases|kv_namespaces|crons|\[vars\]/m.test(web)) problems.push('web/wrangler.toml: the website holds files only, never the server\'s address, code, database or schedule');
+}
 /* development servers belong in wrangler.dev.toml, never in the deployed list */
 for (const o of allowedOrigins) if (/^https?:\/\/(localhost|127\.0\.0\.1):\d+$/.test(o.trim())) problems.push(`proxy/wrangler.toml: ALLOWED_ORIGINS lists the development origin ${o.trim()}`);
 

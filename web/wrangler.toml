@@ -1,0 +1,23 @@
+# The website, https://minimalist.stackdplatform.com: only files, no code and
+# no data (PRD 1.7.0 §17, H2). Its own settings, apart from the server's in
+# proxy/. ALWAYS name this file; without it wrangler takes whatever settings it
+# finds, and on 2026-12-31 that published a copy of the server and took the
+# server's address:
+#
+#   npm run build -- --site
+#   npx --prefix proxy wrangler deploy --config web/wrangler.toml --dry-run
+#
+# scripts/check-origins.mjs keeps the server's name, address and data out of it.
+name = "stackd-minimalist-web"
+compatibility_date = "2026-10-01"
+routes = [{ pattern = "minimalist.stackdplatform.com", custom_domain = true }]
+workers_dev = false         # one address only; the workers.dev one has no certificate
+preview_urls = false
+
+[assets]
+directory = "../www"
+# Addresses stay as the apps link to them (/privacy.html). The default would
+# send them on to /privacy, and a page kept for offline use that came by a
+# redirect does not open. "/" is index.html by the one line in _redirects.
+html_handling = "none"
+not_found_handling = "none"

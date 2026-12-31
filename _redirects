@@ -1,0 +1,2 @@
+# "/" is the app (web/wrangler.toml turns the automatic rules off)
+/ /index.html 200

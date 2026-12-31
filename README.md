@@ -529,6 +529,8 @@ Layout:
   drawing.
 - `scripts/ios/ExportOptions.plist` — App Store Connect export settings
   (cloud-managed signing, team `YA3DTZR26U`).
+- `web/wrangler.toml` — the website's own Cloudflare settings (files only).
+  Always deploy the site with `--config web/wrangler.toml`, never from `proxy/`.
 - `.github/workflows/desktop.yml` — **manual only**: the Windows installer,
   and the Mac app tried on GitHub's Mac (`mac-try`), signed for the Mac App
   Store (`mac-sign`) or also sent to App Store Connect (`mac-upload`). The

@@ -1472,6 +1472,32 @@ for a privacy page that opens.
   2026-12-24 only. New builds go out first, then the server with the new
   versions, or sync stops on the old ones until they are updated.
 
+#### H2 so far (2026-12-31)
+
+- **The site is a Cloudflare Worker with files only** (`stackd-minimalist-web`,
+  `web/wrangler.toml`), not a Pages project as planned: Cloudflare now steers
+  new sites there. It has no code, data or keys. `scripts/check-origins.mjs`
+  refuses the server's name, address or data in its settings.
+- 1.7.0 is published there, but its test address has no working certificate
+  (the whole `eugenio-calvaresi.workers.dev` domain has none, the server's too),
+  so it was tried on this PC under the same rules: every page, on a computer and
+  a phone, online and offline, no errors.
+- `/privacy.html` stays `/privacy.html`: Cloudflare's usual redirect to
+  `/privacy` would break the page once kept for offline use.
+- **A mistake on the way:** a website command run in `proxy/` published a copy
+  of the server without keys and took the server's address (14:58 UTC). Sign-in
+  and sync failed for under two minutes; the address was put back with
+  `wrangler triggers deploy --name stackd-proxy`, and the copy deleted.
+- **Connected 2026-12-31:** https://minimalist.stackdplatform.com serves 1.7.0
+  with a valid certificate; tried there as a visitor on a computer and a phone,
+  online and offline, no errors. The legal links in the apps open. Nothing
+  public links to it yet, and `workers.dev` is switched off for it.
+- **Still to do:** the server update, which adds the web address and the new
+  document versions; the live server refuses sign-in from the web until then,
+  and builds older than iPhone 34 and Windows 4 stop syncing when it goes live.
+  The owner switches on Cloudflare's "Always Use HTTPS": plain http answers
+  there instead of being sent on.
+
 ### 17.3 The owner's steps
 
 Claude gives each one click by click when its phase starts. Accounts,
@@ -1696,6 +1722,13 @@ the Apple membership covers the Mac.
 - **Still for the owner's Mac (I3):** Touch ID, signing in and the Keychain,
   sync with the phone, how a recording sounds, and the app as TestFlight
   installs it.
+
+**I3 is waiting for the owner's Mac.** Mac build 1 of 1.7.0 was uploaded to
+App Store Connect on 2026-12-31. The owner has no Mac at hand and tries it in
+the first days of January 2027: sign-in, sync with the iPhone, the lock, a
+recording played back, an export, a restart. Nothing else waits for it. For the
+next Mac build: put the dSYM in the archive, so Apple's crash reports are
+readable.
 
 ### 18.10 Sources (read 2026-12-30)
 

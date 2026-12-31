@@ -18,3 +18,4 @@ www/
 # want to customize Info.plist / entitlements by hand, delete this line and
 # commit the ios/ folder instead. There is no Android app (PRD 1.7.0, decision 95).
 /ios/
+.wrangler/
