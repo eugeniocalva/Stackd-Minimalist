@@ -1492,11 +1492,18 @@ for a privacy page that opens.
   with a valid certificate; tried there as a visitor on a computer and a phone,
   online and offline, no errors. The legal links in the apps open. Nothing
   public links to it yet, and `workers.dev` is switched off for it.
-- **Still to do:** the server update, which adds the web address and the new
-  document versions; the live server refuses sign-in from the web until then,
-  and builds older than iPhone 34 and Windows 4 stop syncing when it goes live.
-  The owner switches on Cloudflare's "Always Use HTTPS": plain http answers
-  there instead of being sent on.
+- **Server updated 2026-12-31** (version `c3952962`, before it `620a5711`): it
+  takes the web address and the documents of 2026-12-30. Checked from the
+  addresses of the web, iPhone, Windows and Mac apps; an unknown one is refused.
+- **The owner signed in on the web and sees their boards (2026-12-31).** The
+  first try showed the samples: the documents had changed, the server refused
+  the first sync, and the app only said so in a toast. It now asks, with links
+  to both texts, and then syncs (`askAccept` in `src/ui/signin.js`; a check in
+  `check-fixes-sync.mjs`). Live on the web; iPhone build 34 and Windows build 4
+  ask only in Settings until their next builds.
+- **Still to do:** the owner switches on Cloudflare's "Always Use HTTPS" (plain http answers there
+  instead of being sent on); then `main` and the studio website, on the
+  owner's go.
 
 ### 17.3 The owner's steps
 

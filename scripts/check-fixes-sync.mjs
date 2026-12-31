@@ -122,6 +122,33 @@ async function setup({ server = true } = {}) {
 /* ── the cases ──────────────────────────────────────────────────────── */
 
 const CASES = {
+  /* The owner's first web sign-in (2026-12-31): the documents had changed, the first download was refused, and
+     a toast left the samples on screen. Nothing of the samples goes up, the app asks, and then the account comes down */
+  async 'ACCEPT'(h) {
+    const { account, sync, store, B, db } = h;
+    const EMAIL = 'accept@example.com';
+    const t = await h.registerB(EMAIL);
+    const list = { ...store.S.lists[0], id: 'garden', name: 'Garden' };
+    await B('/v1/sync', { cursor: 0, changes: [{ kind: 'list', id: 'garden', changedAt: Date.now(), deleted: false, data: sync.toWire('list', list) }] }, t);
+    const rows = () => db.raw.prepare('SELECT COUNT(*) n FROM records').get().n;
+    const before = rows();
+    db.raw.prepare("UPDATE users SET terms_version = '2026-01-01' WHERE email = ?").run(EMAIL);
+    await h.signInApp(EMAIL);
+    assert.equal(account.current().needsAccept, true);
+    const { plan } = await sync.firstPlan();
+    assert.equal(plan, 'download');
+    await assert.rejects(sync.firstSync(plan), (e) => e.code === 'accept_required');
+    assert.equal(sync.started(), false);
+    assert.equal(rows(), before, 'no sample goes up');
+    await account.accept();
+    assert.equal(account.current().needsAccept, false);
+    await sync.firstSync((await sync.firstPlan()).plan);
+    assert.deepEqual(store.S.lists.map((l) => l.name), ['Garden']);
+    const { readFileSync } = await import('node:fs');
+    const src = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
+    assert.match(src('../src/ui/signin.js'), /needsAccept && !await askAccept\(\)/, 'signing in asks');
+    assert.match(src('../app.js'), /'accept_required'[^\n]*acceptThenSync\(\)/, 'a device that already syncs asks');
+  },
   /* A device signed out from another one keeps its data, unsynced changes included, and stays locked if it was
      (the lock is the device's own since PRD 1.7.0 decision 155; BUG-21, 78 and 79 went with the PIN) */
   async 'BUG-20'(h) {

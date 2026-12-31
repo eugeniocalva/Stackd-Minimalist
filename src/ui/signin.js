@@ -251,10 +251,45 @@ export function startSync() {
   if (!starting) starting = firstSyncFlow().finally(() => { starting = null; });
   return starting;
 }
+/** The documents changed since this account accepted them: sync waits until
+    they are accepted (AC-02.8), so the app asks, not only Settings (owner's
+    first web sign-in, 2026-12-31: a toast said it and the samples stayed).
+    By itself it asks once per start; Settings › Account asks again.
+    → true once accepted. */
+let acceptAsked = false;
+export async function askAccept({ again = false } = {}) {
+  if (acceptAsked && !again) return false;
+  acceptAsked = true;
+  const yes = await new Promise((resolve) => {
+    const { ov, close } = overlay(`
+      <div class="sheet dialog" role="alertdialog" aria-labelledby="dlg-title" aria-describedby="dlg-body">
+        <h2 id="dlg-title">The Terms and the Privacy Policy changed</h2>
+        <p id="dlg-body">Read the <a href="${TERMS_URL}" target="_blank" rel="noopener">Terms</a> and the <a href="${PRIVACY_URL}" target="_blank" rel="noopener">Privacy Policy</a>. Your boards sync once you accept them.</p>
+        <div class="dialog-actions">
+          <button class="btn btn-secondary" data-cancel><span class="btn-label">Not now</span></button>
+          <button class="btn btn-primary" data-ok><span class="btn-label">I accept</span></button>
+        </div>
+      </div>`, { onClose: (r) => resolve(r === true) });
+    ov.querySelector('[data-cancel]').addEventListener('click', () => close(false));
+    ov.querySelector('[data-ok]').addEventListener('click', () => close(true));
+    ov.querySelector('[data-cancel]').focus();
+  });
+  if (!yes) { toast('Sync waits until you accept them in Settings.', { ms: 6000 }); return false; }
+  try { await account.accept(); } catch (e) { acceptAsked = false; toast(e.message, { ms: 8000 }); return false; }
+  return true;
+}
+/** A device that already syncs was stopped by new documents: ask, then go on. */
+export async function acceptThenSync(opts) {
+  if (!await askAccept(opts)) return false;
+  if (sync.started()) sync.request('accept'); else startSync();
+  return true;
+}
+
 let answered = null;   // { userId, choice }: the Merge question's answer, until that first sync is in
 async function firstSyncFlow() {
   /* signed in again with the same account: this device's sync goes on as it was */
   if (sync.started()) { sync.request('signin'); return; }
+  if (account.current()?.needsAccept && !await askAccept()) return;
   let p;
   try { p = await sync.firstPlan(); } catch (e) { toast(`Signed in. Sync will start when the service answers (${e.message})`, { ms: 8000 }); return; }
   let choice = p.plan;
@@ -263,7 +298,11 @@ async function firstSyncFlow() {
   if (choice === 'ask') choice = answered?.userId === uid ? answered.choice : await openMergeDialog(p.local, p.remote);
   if (!choice) choice = 'merge';                     // closing the dialog keeps everything (the default)
   answered = { userId: uid, choice };
-  try { await sync.firstSync(choice); answered = null; } catch (e) { toast(e.message, { ms: 8000 }); }
+  try { await sync.firstSync(choice); answered = null; } catch (e) {
+    /* they changed while this device was signed in: ask, and take it from the top */
+    if (e.code !== 'accept_required') toast(e.message, { ms: 8000 });
+    else { account.patch({ needsAccept: true }); if (await askAccept()) return firstSyncFlow(); }
+  }
   rerender();
 }
 

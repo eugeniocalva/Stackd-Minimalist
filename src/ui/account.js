@@ -7,7 +7,7 @@ import { esc, app } from '../util.js';
 import { icon } from './icons.js';
 import { fmtRelative, fmtDate } from '../dates.js';
 import { overlay, toast, confirmDialog, choiceDialog, promptDialog } from './primitives.js';
-import { openSignIn, openSignOutDialog } from './signin.js';
+import { openSignIn, openSignOutDialog, acceptThenSync } from './signin.js';
 import * as account from '../account.js';
 import * as sync from '../sync.js';
 import * as lock from '../lock.js';
@@ -16,7 +16,7 @@ import * as media from '../media.js';
 import { saveFile } from '../files.js';
 import { replaceRecords } from '../store.js';
 import { client } from '../net.js';
-import { APP_HOST, DELETION_URL, PRIVACY_URL, TERMS_URL } from '../legal.js';
+import { DELETION_URL, PRIVACY_URL, TERMS_URL } from '../legal.js';
 
 /* the same policy the disclosure links to (PRD-accounts AC-11.4) */
 const legalLinks = () => `<p class="hint set-hint">What the account stores, where and for how long: <a href="${PRIVACY_URL}" target="_blank" rel="noopener">Privacy Policy</a> · <a href="${TERMS_URL}" target="_blank" rel="noopener">Terms</a></p>`;
@@ -148,9 +148,7 @@ export function bindAccountSection(root = app) {
     rerender();
   });
   q('[data-accept]')?.addEventListener('click', async () => {
-    const ok = await confirmDialog('Accept the updated documents?', `Read the Terms and the Privacy Policy at ${APP_HOST}/terms.html and ${APP_HOST}/privacy.html. Accepting lets sync continue.`, { confirmLabel: 'I accept' });
-    if (!ok) return;
-    try { await account.accept(); sync.request('accept'); toast('Accepted'); } catch (e) { toast(e.message); }
+    if (await acceptThenSync({ again: true })) toast('Accepted');
     rerender();
   });
   q('[data-restore-backup]')?.addEventListener('click', async () => {

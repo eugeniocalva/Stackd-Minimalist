@@ -32,7 +32,7 @@ import * as account from './src/account.js';
 import * as sync from './src/sync.js';
 import * as lock from './src/lock.js';
 import { lockHTML, bindLock } from './src/ui/lockscreen.js';
-import { startSync } from './src/ui/signin.js';
+import { startSync, acceptThenSync } from './src/ui/signin.js';
 import { purgeOld as purgeOldBackup } from './src/backup.js';
 import * as media from './src/media.js';
 import { isRecording, recordingMeetingId } from './src/ui/recorder.js';
@@ -205,6 +205,7 @@ sync.onShared((sh) => {
 /* the status line and dot follow sync, but a poll that changes nothing redraws nothing */
 let shownSync = '';
 sync.onState((s) => {
+  if (s.paused?.code === 'accept_required' && !lock.locked() && !document.querySelector('.overlay') && !document.activeElement?.matches('input, textarea, [contenteditable]')) acceptThenSync();   // asks once per start
   const key = s.state === 'syncing' && UI.screen !== 'settings' ? shownSync : `${s.state}|${s.pending}|${s.paused?.code || ''}`;
   if (key === shownSync) return;
   shownSync = key;

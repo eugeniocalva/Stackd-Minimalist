@@ -6745,12 +6745,50 @@ ${title.toLowerCase()}`);
     });
     return starting;
   }
+  var acceptAsked = false;
+  async function askAccept({ again: again2 = false } = {}) {
+    if (acceptAsked && !again2) return false;
+    acceptAsked = true;
+    const yes2 = await new Promise((resolve2) => {
+      const { ov, close } = overlay(`
+      <div class="sheet dialog" role="alertdialog" aria-labelledby="dlg-title" aria-describedby="dlg-body">
+        <h2 id="dlg-title">The Terms and the Privacy Policy changed</h2>
+        <p id="dlg-body">Read the <a href="${TERMS_URL}" target="_blank" rel="noopener">Terms</a> and the <a href="${PRIVACY_URL}" target="_blank" rel="noopener">Privacy Policy</a>. Your boards sync once you accept them.</p>
+        <div class="dialog-actions">
+          <button class="btn btn-secondary" data-cancel><span class="btn-label">Not now</span></button>
+          <button class="btn btn-primary" data-ok><span class="btn-label">I accept</span></button>
+        </div>
+      </div>`, { onClose: (r) => resolve2(r === true) });
+      ov.querySelector("[data-cancel]").addEventListener("click", () => close(false));
+      ov.querySelector("[data-ok]").addEventListener("click", () => close(true));
+      ov.querySelector("[data-cancel]").focus();
+    });
+    if (!yes2) {
+      toast("Sync waits until you accept them in Settings.", { ms: 6e3 });
+      return false;
+    }
+    try {
+      await accept();
+    } catch (e) {
+      acceptAsked = false;
+      toast(e.message, { ms: 8e3 });
+      return false;
+    }
+    return true;
+  }
+  async function acceptThenSync(opts) {
+    if (!await askAccept(opts)) return false;
+    if (started()) request2("accept");
+    else startSync();
+    return true;
+  }
   var answered = null;
   async function firstSyncFlow() {
     if (started()) {
       request2("signin");
       return;
     }
+    if (current()?.needsAccept && !await askAccept()) return;
     let p;
     try {
       p = await firstPlan();
@@ -6767,7 +6805,11 @@ ${title.toLowerCase()}`);
       await firstSync(choice);
       answered = null;
     } catch (e) {
-      toast(e.message, { ms: 8e3 });
+      if (e.code !== "accept_required") toast(e.message, { ms: 8e3 });
+      else {
+        patch({ needsAccept: true });
+        if (await askAccept()) return firstSyncFlow();
+      }
     }
     rerender();
   }
@@ -10301,15 +10343,7 @@ ${xref}
       rerender();
     });
     q("[data-accept]")?.addEventListener("click", async () => {
-      const ok = await confirmDialog("Accept the updated documents?", `Read the Terms and the Privacy Policy at ${APP_HOST}/terms.html and ${APP_HOST}/privacy.html. Accepting lets sync continue.`, { confirmLabel: "I accept" });
-      if (!ok) return;
-      try {
-        await accept();
-        request2("accept");
-        toast("Accepted");
-      } catch (e) {
-        toast(e.message);
-      }
+      if (await acceptThenSync({ again: true })) toast("Accepted");
       rerender();
     });
     q("[data-restore-backup]")?.addEventListener("click", async () => {
@@ -17174,6 +17208,7 @@ ${xref}
   });
   var shownSync = "";
   onState((s) => {
+    if (s.paused?.code === "accept_required" && !locked() && !document.querySelector(".overlay") && !document.activeElement?.matches("input, textarea, [contenteditable]")) acceptThenSync();
     const key = s.state === "syncing" && UI.screen !== "settings" ? shownSync : `${s.state}|${s.pending}|${s.paused?.code || ""}`;
     if (key === shownSync) return;
     shownSync = key;
