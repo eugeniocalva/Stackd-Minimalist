@@ -27,6 +27,7 @@ const SHELL = [
   'src/importer.js',
   'src/util.js',
   'src/dates.js',
+  'src/worktime.js',
   'src/store.js',
   'src/reminders.js',
   'src/notify.js',

@@ -248,6 +248,9 @@
    and Subtasks, written like a note body. The formatting row shows while
    the caret is in the text. */
 .desc-card { display: flex; flex-direction: column; gap: var(--space-2); transition: border-color var(--dur-quick) ease; }
+/* Time, at the end of a card (PRD 1.7.0 part J) */
+.time-big { margin-top: var(--space-1); font-family: var(--font-family-display); font-size: var(--text-xl); font-weight: 700; }
+.time-sub { font-size: var(--text-sm); color: var(--text-secondary); }
 .desc-card.is-editing { border-color: var(--color-accent); }
 .desc-body {
   min-height: 1.5em; outline: none; white-space: pre-wrap; overflow-wrap: anywhere;
@@ -264,6 +267,7 @@
 .desc-tools .spacer { flex: 1; }
 /* the mark a row or card carries when its task has a description */
 .t-desc { display: inline-flex; align-items: center; color: var(--text-tertiary); }
+.t-title .tag { display: inline-flex; margin-left: 8px; vertical-align: 1px; }
 .t-title .t-desc { margin-left: 6px; vertical-align: -2px; }
 .subrows { display: flex; flex-direction: column; }
 .subrow { display: flex; gap: var(--space-3); align-items: center; min-height: 44px; padding: 4px 0; }

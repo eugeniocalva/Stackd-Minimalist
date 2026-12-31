@@ -3,12 +3,13 @@
    tasks open read-only with Restore and Delete only (PRD AC-05.6). */
 
 import {
-  S, UI, RETENTION_DAYS, priorityName, reminderLabel, laneName,
+  S, UI, RETENTION_DAYS, priorityName, reminderLabel, laneName, firstLane,
   taskById, listById, setPriority, setTags, setTitle, setSubtaskTitle, setSchedule, clearSchedule,
   setDescription, hasDescription, copyTask, deleteForever, commit, rerender,
   meetingById, meetingTitle,
 } from '../store.js';
-import { fmtDue, fmtDateLong, fmtRelative, daysLeft, recurLabel, RECUR_OPTIONS, todayISO } from '../dates.js';
+import { toISO, fmtDue, fmtDate, fmtDateLong, fmtRelative, daysLeft, recurLabel, RECUR_OPTIONS, todayISO } from '../dates.js';
+import { workTime, daysText } from '../worktime.js';
 import { esc, app, uid } from '../util.js';
 import { icon } from './icons.js';
 import { mobileListHTML, bindScrollShadow, openDetail, taskMetaHTML } from './board.js';
@@ -52,6 +53,32 @@ function subtasksHTML(t, { readOnly = false } = {}) {
             <input class="addsub-input" placeholder="Add subtask…">
           </div>`}
         </div>
+      </div>`;
+}
+
+/* ── Time (PRD 1.7.0 §19, decision 186) ─────────────────────────────────
+   Last on the page, nothing to fill in. "Not recorded" is a card that was
+   moved on, or finished, before the app kept these dates. */
+function timeHTML(t) {
+  const w = workTime(t);
+  const row = (label, value) => `<div class="kv-row"><span class="kv-label">${label}</span><span class="kv-val static">${esc(value)}</span></div>`;
+  const added = row('Added', fmtDateLong(toISO(new Date(t.createdAt))));
+  const onTime = w.late === null ? '' : w.late ? `${daysText(w.late)} late` : 'on time';
+  let body;
+  if (w.state === 'done' && w.days !== null) {
+    const span = w.days ? `${fmtDate(w.started)} to ${fmtDate(w.finished)}` : fmtDate(w.finished);
+    body = `<p class="time-big">${daysText(w.days)}</p><p class="time-sub">${esc(span)}${onTime ? ` · done ${onTime}` : ''}</p>`;
+  } else if (w.state === 'done') {
+    body = added + row('Done', w.finished ? `${fmtDateLong(w.finished)}${onTime ? ` · ${onTime}` : ''}` : 'Not recorded');
+  } else if (w.state === 'doing') {
+    body = added + row('Started', fmtDateLong(w.started)) + row('In progress for', w.days ? daysText(w.days) : 'Less than a day');
+  } else {
+    body = added + row('Started', t.lane === firstLane(t.listId) || t.recur !== 'none' ? 'Not yet' : 'Not recorded');
+  }
+  return `
+      <div class="card time-card">
+        <span class="section-title">Time</span>
+        ${body}
       </div>`;
 }
 
@@ -199,6 +226,7 @@ export function detailHTML() {
       </div>
       ${descriptionHTML(t)}
       ${subtasksHTML(t)}
+      ${timeHTML(t)}
     </div>
   </div>`;
 }
@@ -401,6 +429,7 @@ function readOnlyHTML(t) {
       </div>
       ${descriptionHTML(t, { readOnly: true })}
       ${t.subtasks.length ? subtasksHTML(t, { readOnly: true }) : ''}
+      ${timeHTML(t)}
       <div class="dialog-actions">
         <button class="btn btn-secondary" data-ro-restore>${icon('undo', 18)}Restore</button>
         <button class="btn btn-ghost danger" data-ro-delete>${archived ? 'Delete' : 'Delete forever'}</button>

@@ -7,11 +7,12 @@ import {
   S, UI, isDesktop, DONE_LANE, RETENTION_DAYS, TASK_SORTS, isManualSort, priorityById,
   listById, taskById, tasksOf, openCount, sortedTasks, lanesOf, laneName, laneTaskCount, canDeleteLane, laneHeir,
   reorderTask, moveToLane, nameTaken, restoreLane, addLane, renameLane, reorderLane, deleteLane, commit, rerender,
-  hasDescription, canMoveLane, moveLane,
+  hasDescription, canMoveLane, moveLane, firstLane,
 } from '../store.js';
 import { bindHold } from './gestures.js';
 import { sharedChipHTML, bindSharedChip } from './sharing.js';
 import { fmtDue, fmtTime } from '../dates.js';
+import { longInProgress } from '../worktime.js';
 import { esc, app } from '../util.js';
 import { icon } from './icons.js';
 import { openSheet } from './addsheet.js';
@@ -93,9 +94,17 @@ export function priorityTagHTML(t) {
 export const descMarkHTML = (t) => (hasDescription(t)
   ? `<span class="t-desc" role="img" aria-label="Has a description" title="Has a description">${icon('lines', 14)}</span>` : '');
 
+/** "In progress 21 days": work that is taking long (PRD 1.7.0 decision 186).
+    Never in the first lane, however old the card is. */
+export function longChipHTML(t) {
+  const days = t.lane === firstLane(t.listId) ? 0 : longInProgress(t);
+  return days ? `<span class="tag tag-soon">In progress ${days} days</span>` : '';
+}
+
 export function taskMetaHTML(t) {
   const bits = [];
   if (t.due) bits.push(dueChipHTML(t, { prefix: true }));
+  bits.push(longChipHTML(t));
   if (priorityById(t.priority)) bits.push(priorityTagHTML(t));
   t.tags.forEach((tag) => bits.push(`<span class="tag">#${esc(tag)}</span>`));
   if (t.subtasks.length) {
@@ -103,7 +112,8 @@ export function taskMetaHTML(t) {
     bits.push(`<span class="t-sub num">${done}/${t.subtasks.length} subtasks</span>`);
   }
   if (hasDescription(t)) bits.push(descMarkHTML(t));
-  return bits.length ? `<div class="t-meta">${bits.join('')}</div>` : '';
+  const html = bits.join('');
+  return html ? `<div class="t-meta">${html}</div>` : '';
 }
 
 /** Due chip: label (+ time), tone, and a repeat glyph for recurring tasks. */
@@ -247,7 +257,7 @@ export function desktopTableHTML() {
       return `
       <div class="tgrid tgrid-row ${t.done ? 'done' : ''}" data-id="${t.id}" tabindex="0" aria-keyshortcuts="${keysOf(t)}">
         <input type="checkbox" aria-label="${esc(checkLabel(t))}" class="check" ${t.done ? 'checked' : ''} data-id="${t.id}">
-        <span class="t-title">${esc(t.title)}${t.done ? '' : descMarkHTML(t)}</span>
+        <span class="t-title">${esc(t.title)}${t.done ? '' : `${descMarkHTML(t)}${longChipHTML(t)}`}</span>
         ${t.done ? '<span></span><span></span><span></span>' : `
         ${t.due ? dueChipHTML(t) : emptyCell('No due date')}
         ${priorityTagHTML(t) || emptyCell('No priority')}

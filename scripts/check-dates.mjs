@@ -176,4 +176,31 @@ for (const z of zones) {
   ran++;
 }
 
+/* How long work on a card took (src/worktime.js, PRD 1.7.0 decisions 184 to 193) */
+{
+  const { workTime, longInProgress, daysText } = await import('../src/worktime.js');
+  const at = (iso, h = 12) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d, h).getTime(); };
+  const card = (o) => ({ status: 'active', done: false, start: null, due: null, startedAt: null, doneAt: null, ...o });
+  const T = '2026-12-31';
+  const w = (o) => { const x = workTime(card(o), T); return [x.state, x.started, x.finished, x.days, x.late]; };
+  assert.deepEqual(w({ due: '2027-12-31' }), ['todo', null, null, null, null], 'due in a year: no clock runs');
+  assert.deepEqual(w({ startedAt: at('2026-12-23') }), ['doing', '2026-12-23', null, 8, null]);
+  assert.deepEqual(w({ start: '2027-01-05' }), ['todo', null, null, null, null], 'its Start date has not come');
+  assert.deepEqual(w({ start: '2026-12-31' }), ['doing', '2026-12-31', null, 0, null], 'its Start date is today');
+  assert.deepEqual(w({ start: '2026-12-20', startedAt: at('2026-12-23') }), ['doing', '2026-12-20', null, 11, null], 'whichever is first');
+  assert.deepEqual(w({ start: '2027-01-05', startedAt: at('2026-12-23') }), ['doing', '2026-12-23', null, 8, null], 'begun before its Start date');
+  assert.deepEqual(w({ done: true, startedAt: at('2026-12-23', 23), doneAt: at('2026-12-24', 1), due: '2026-12-24' }), ['done', '2026-12-23', '2026-12-24', 1, 0], 'calendar days; done on the due day is on time');
+  assert.deepEqual(w({ done: true, startedAt: at('2026-12-23'), doneAt: at('2026-12-26'), due: '2026-12-24' }), ['done', '2026-12-23', '2026-12-26', 3, 2]);
+  assert.deepEqual(w({ done: true, doneAt: at('2026-12-26') }), ['done', null, '2026-12-26', null, null], 'ticked straight from the first lane: no time');
+  assert.deepEqual(w({ done: true, start: '2026-12-30', doneAt: at('2026-12-26') }), ['done', null, '2026-12-26', null, null], 'done before its Start date came');
+  assert.deepEqual(w({ done: true, startedAt: at('2026-12-23') }), ['done', '2026-12-23', null, null, null], 'finished by an older version: no time is made up');
+  const long = (o) => longInProgress(card(o), T);
+  assert.deepEqual([long({ startedAt: at('2026-12-18') }), long({ startedAt: at('2026-12-17') })], [0, 14], 'from the 14th day');
+  assert.equal(long({ startedAt: at('2026-12-01'), due: '2027-01-02' }), 0, 'its due date is still ahead');
+  assert.equal(long({ startedAt: at('2026-12-01'), due: T }), 0, 'due today');
+  assert.equal(long({ startedAt: at('2026-12-01'), due: '2026-12-30' }), 30, 'overdue');
+  assert.deepEqual([long({ startedAt: at('2026-12-01'), done: true }), long({ startedAt: at('2026-12-01'), status: 'archived' }), long({})], [0, 0, 0]);
+  assert.deepEqual([0, 1, 9].map(daysText), ['Same day', '1 day', '9 days']);
+}
+
 console.log(`check-dates: all assertions passed (local zone + ${ran} pinned zones)`);

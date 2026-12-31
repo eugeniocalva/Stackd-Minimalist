@@ -1820,7 +1820,7 @@ one early TestFlight build with only the Today widget.
 
 ### 19.6 Progress
 
-**J1 is built (2026-12-31), not released.** `stampWork` in `src/store.js` writes
+**J1 is built and released (2026-12-31): the web, and iPhone build 36.** `stampWork` in `src/store.js` writes
 `startedAt` and `doneAt` wherever a card changes place: tick, drag, Move, voice
 and its Undo, restore, copy. Repeating cards keep `completions` (the last 400).
 Nothing is made up: a card already in progress before this version has no start,
@@ -1833,6 +1833,12 @@ dragging a card in a browser.
 **Off until the privacy page covers it:** `doneBy`. The page says that members
 see your email and what you add, not who finished a card. The text changes and
 `setWho` is switched on together, in J5, so that people accept once.
+
+**J2 is built and agreed (2026-12-31).** `src/worktime.js`
+works out the time from the card's dates. In the card: a Time part, last on the
+page, also on archived and deleted cards. On boards: "In progress 21 days", in
+the list, Kanban and the computer's table, not in All open tasks. "Not recorded"
+stands where a card moved on or was finished before the app kept the dates.
 
 ### 19.7 Sources (read 2026-12-31)
 

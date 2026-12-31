@@ -7161,6 +7161,29 @@ ${title.toLowerCase()}`);
     root.querySelectorAll("#settings-shared + .card [data-people]").forEach((b) => b.addEventListener("click", () => openPeople(b.dataset.people)));
   }
 
+  // src/worktime.js
+  var dayOf = (ts) => toISO(new Date(ts));
+  var LONG_DAYS = 14;
+  function workTime(t2, today = todayISO()) {
+    const finished = t2.done && t2.doneAt ? dayOf(t2.doneAt) : null;
+    const end = finished || today;
+    const known = [t2.startedAt ? dayOf(t2.startedAt) : null, t2.start || null].filter((d) => d && d <= end).sort();
+    const started2 = known[0] || null;
+    return {
+      state: t2.done ? "done" : started2 ? "doing" : "todo",
+      started: started2,
+      finished,
+      days: started2 && (finished || !t2.done) ? daysBetween(started2, end) : null,
+      late: finished && t2.due ? Math.max(0, daysBetween(t2.due, finished)) : null
+    };
+  }
+  function longInProgress(t2, today = todayISO()) {
+    if (t2.done || t2.status !== "active" || t2.due && t2.due >= today) return 0;
+    const { state: state3, days } = workTime(t2, today);
+    return state3 === "doing" && days >= LONG_DAYS ? days : 0;
+  }
+  var daysText = (n) => n === 0 ? "Same day" : `${n} day${n === 1 ? "" : "s"}`;
+
   // src/ui/actions.js
   var where = (listId, lane) => `${listById(listId).name} · ${laneName(listId, lane)}`;
   var isRecurring = (t2) => t2.recur !== "none" && !!t2.due;
@@ -11038,9 +11061,14 @@ ${xref}
     return p ? `<span class="tag pc pc-${p.color}">${esc(p.name)}</span>` : "";
   }
   var descMarkHTML = (t2) => hasDescription(t2) ? `<span class="t-desc" role="img" aria-label="Has a description" title="Has a description">${icon("lines", 14)}</span>` : "";
+  function longChipHTML(t2) {
+    const days = t2.lane === firstLane(t2.listId) ? 0 : longInProgress(t2);
+    return days ? `<span class="tag tag-soon">In progress ${days} days</span>` : "";
+  }
   function taskMetaHTML(t2) {
     const bits = [];
     if (t2.due) bits.push(dueChipHTML(t2, { prefix: true }));
+    bits.push(longChipHTML(t2));
     if (priorityById(t2.priority)) bits.push(priorityTagHTML(t2));
     t2.tags.forEach((tag) => bits.push(`<span class="tag">#${esc(tag)}</span>`));
     if (t2.subtasks.length) {
@@ -11048,7 +11076,8 @@ ${xref}
       bits.push(`<span class="t-sub num">${done3}/${t2.subtasks.length} subtasks</span>`);
     }
     if (hasDescription(t2)) bits.push(descMarkHTML(t2));
-    return bits.length ? `<div class="t-meta">${bits.join("")}</div>` : "";
+    const html = bits.join("");
+    return html ? `<div class="t-meta">${html}</div>` : "";
   }
   function dueChipHTML(t2, { prefix = false } = {}) {
     const d = fmtDue(t2.due, { dueTime: t2.dueTime });
@@ -11169,7 +11198,7 @@ ${xref}
       return `
       <div class="tgrid tgrid-row ${t2.done ? "done" : ""}" data-id="${t2.id}" tabindex="0" aria-keyshortcuts="${keysOf(t2)}">
         <input type="checkbox" aria-label="${esc(checkLabel(t2))}" class="check" ${t2.done ? "checked" : ""} data-id="${t2.id}">
-        <span class="t-title">${esc(t2.title)}${t2.done ? "" : descMarkHTML(t2)}</span>
+        <span class="t-title">${esc(t2.title)}${t2.done ? "" : `${descMarkHTML(t2)}${longChipHTML(t2)}`}</span>
         ${t2.done ? "<span></span><span></span><span></span>" : `
         ${t2.due ? dueChipHTML(t2) : emptyCell("No due date")}
         ${priorityTagHTML(t2) || emptyCell("No priority")}
@@ -15928,6 +15957,28 @@ ${xref}
         </div>
       </div>`;
   }
+  function timeHTML(t2) {
+    const w = workTime(t2);
+    const row2 = (label, value) => `<div class="kv-row"><span class="kv-label">${label}</span><span class="kv-val static">${esc(value)}</span></div>`;
+    const added = row2("Added", fmtDateLong(toISO(new Date(t2.createdAt))));
+    const onTime = w.late === null ? "" : w.late ? `${daysText(w.late)} late` : "on time";
+    let body;
+    if (w.state === "done" && w.days !== null) {
+      const span = w.days ? `${fmtDate(w.started)} to ${fmtDate(w.finished)}` : fmtDate(w.finished);
+      body = `<p class="time-big">${daysText(w.days)}</p><p class="time-sub">${esc(span)}${onTime ? ` · done ${onTime}` : ""}</p>`;
+    } else if (w.state === "done") {
+      body = added + row2("Done", w.finished ? `${fmtDateLong(w.finished)}${onTime ? ` · ${onTime}` : ""}` : "Not recorded");
+    } else if (w.state === "doing") {
+      body = added + row2("Started", fmtDateLong(w.started)) + row2("In progress for", w.days ? daysText(w.days) : "Less than a day");
+    } else {
+      body = added + row2("Started", t2.lane === firstLane(t2.listId) || t2.recur !== "none" ? "Not yet" : "Not recorded");
+    }
+    return `
+      <div class="card time-card">
+        <span class="section-title">Time</span>
+        ${body}
+      </div>`;
+  }
   function descriptionHTML(t2, { readOnly = false } = {}) {
     const html = sanitize(t2.description || "");
     if (readOnly) {
@@ -16091,6 +16142,7 @@ ${xref}
       </div>
       ${descriptionHTML(t2)}
       ${subtasksHTML(t2)}
+      ${timeHTML(t2)}
     </div>
   </div>`;
   }
@@ -16311,6 +16363,7 @@ ${xref}
       </div>
       ${descriptionHTML(t2, { readOnly: true })}
       ${t2.subtasks.length ? subtasksHTML(t2, { readOnly: true }) : ""}
+      ${timeHTML(t2)}
       <div class="dialog-actions">
         <button class="btn btn-secondary" data-ro-restore>${icon("undo", 18)}Restore</button>
         <button class="btn btn-ghost danger" data-ro-delete>${archived ? "Delete" : "Delete forever"}</button>
