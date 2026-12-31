@@ -2,6 +2,7 @@
 
 const PATHS = {
   grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  chart: '<path d="M4 20h16"/><path d="M7 16v-4"/><path d="M12 16V5"/><path d="M17 16V9"/>',
   tasks: '<path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/>',
   plus: '<path d="M12 5v14"/><path d="M5 12h14"/>',
   chevronLeft: '<path d="m15 18-6-6 6-6"/>',

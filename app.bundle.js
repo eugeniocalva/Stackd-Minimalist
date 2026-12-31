@@ -675,7 +675,7 @@
   var AWAY_MS = 30 * 6e4;
   var UI = {
     screen: HOME,
-    // 'all' | 'lists' | 'list' | 'detail' | 'folders' | 'settings' | 'notes' | 'note' | 'meetings' | 'meeting'
+    // 'all' | 'stats' | 'lists' | 'list' | 'detail' | 'folders' | 'settings' | 'notes' | 'note' | 'meetings' | 'meeting'
     folder: "archived",
     // which tab the folders screen shows
     folderKind: "tasks",
@@ -696,7 +696,7 @@
     // the microphone permission was refused on the last attempt
     sortMenu: false,
     detailFrom: null,
-    // 'all' when a card was opened from All open tasks, so Back returns there
+    // 'all' or 'stats' when a card was opened from All open tasks or Statistics, so Back returns there
     lastPage: HOME,
     // the last top-level page shown: the menu marks All open tasks when it is 'all' (decision 130)
     refocusAddsub: false,
@@ -1151,14 +1151,16 @@
     t2.updatedAt = Date.now();
   };
   var nextOrder = () => Math.max(0, ...S.tasks.map((t2) => t2.order + 1));
+  var cardPage = () => UI.detailFrom || "list";
   var leaveDetail = (id) => {
     if (UI.detailId === id) {
       UI.detailId = null;
-      UI.screen = UI.detailFrom === "all" ? "all" : "list";
+      UI.screen = cardPage();
     }
   };
   var MAX_COMPLETIONS = 400;
   var whoAmI = () => null;
+  var me = () => whoAmI();
   var byOn = (listId) => listById(listId)?.share ? whoAmI() : null;
   var placeOf = (t2) => ({ listId: t2.listId, lane: t2.lane, done: !!t2.done });
   function stampWork(t2, was, { moved = true } = {}) {
@@ -2812,6 +2814,7 @@
   // src/ui/icons.js
   var PATHS = {
     grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+    chart: '<path d="M4 20h16"/><path d="M7 16v-4"/><path d="M12 16V5"/><path d="M17 16V9"/>',
     tasks: '<path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/>',
     plus: '<path d="M12 5v14"/><path d="M5 12h14"/>',
     chevronLeft: '<path d="m15 18-6-6 6-6"/>',
@@ -3672,9 +3675,9 @@
     const q = (s) => sheet2.querySelector(s);
     const invalid = () => !!(d.start && d.due && d.start > d.due);
     function renderGrid() {
-      const view2 = monthOf(cursor);
-      q("[data-month]").textContent = fmtMonth(view2.year, view2.month);
-      q("[data-days]").innerHTML = monthGrid(view2.year, view2.month).map((c) => {
+      const view3 = monthOf(cursor);
+      q("[data-month]").textContent = fmtMonth(view3.year, view3.month);
+      q("[data-days]").innerHTML = monthGrid(view3.year, view3.month).map((c) => {
         const cls = ["cal-day"];
         if (!c.inMonth) cls.push("dim");
         if (c.iso === today) cls.push("today");
@@ -5633,10 +5636,10 @@ ${title.toLowerCase()}`);
   var sharedBoards = () => S.lists.filter((l) => l.share).length;
   function backupDocument(now2 = Date.now()) {
     const doc2 = exportDocument(now2);
-    const shared2 = new Set(S.lists.filter((l) => l.share).map((l) => l.id));
-    if (shared2.size) {
-      doc2.records.lists = doc2.records.lists.filter((l) => !shared2.has(l.id));
-      doc2.records.tasks = doc2.records.tasks.filter((t2) => !shared2.has(t2.listId));
+    const shared3 = new Set(S.lists.filter((l) => l.share).map((l) => l.id));
+    if (shared3.size) {
+      doc2.records.lists = doc2.records.lists.filter((l) => !shared3.has(l.id));
+      doc2.records.tasks = doc2.records.tasks.filter((t2) => !shared3.has(t2.listId));
     }
     return doc2;
   }
@@ -6069,10 +6072,10 @@ ${title.toLowerCase()}`);
   };
   function collect(state3, { space: space2 = null } = {}) {
     const out = /* @__PURE__ */ new Map();
-    const shared2 = new Set((state3.lists || []).filter((l) => l.share).map((l) => l.id));
+    const shared3 = new Set((state3.lists || []).filter((l) => l.share).map((l) => l.id));
     const inScope = (kind, x) => {
       const board = kind === "list" ? x.id : kind === "task" ? x.listId : null;
-      return space2 ? board === space2 && shared2.has(space2) : !shared2.has(board);
+      return space2 ? board === space2 && shared3.has(space2) : !shared3.has(board);
     };
     for (const kind of space2 ? ["list", "task"] : ["list", "task", "note", "meeting"]) {
       for (const x of state3[plural[kind]] || []) if (inScope(kind, x)) out.set(`${kind}:${x.id}`, { kind, id: x.id, data: wireOf(kind, x, space2) });
@@ -6899,8 +6902,8 @@ ${title.toLowerCase()}`);
   }
 
   // src/share.js
-  var shareFrom = (shared2, id) => {
-    const s = shared2?.spaces?.find((x) => x.id === id);
+  var shareFrom = (shared3, id) => {
+    const s = shared3?.spaces?.find((x) => x.id === id);
     return s ? { role: s.role, ownerEmail: s.ownerEmail, members: s.members } : null;
   };
   var canShare = () => started();
@@ -7146,8 +7149,8 @@ ${title.toLowerCase()}`);
       <span class="section-title list-label" id="settings-shared">Shared boards</span>
       <div class="card list-card">
         ${boards3.map((l) => {
-      const me = current()?.email;
-      const ppl = (l.share.members || []).filter((m) => m.email !== me && m.role !== "owner").map((m) => `${m.email}${m.state === "pending" ? " (invited)" : ""}`).join(", ") || "nobody yet";
+      const me2 = current()?.email;
+      const ppl = (l.share.members || []).filter((m) => m.email !== me2 && m.role !== "owner").map((m) => `${m.email}${m.state === "pending" ? " (invited)" : ""}`).join(", ") || "nobody yet";
       return `
         <div class="set-row set-wrap">
           <span class="lrow-icon">${icon("board", 18)}</span>
@@ -9969,7 +9972,7 @@ ${xref}
   function backupPageHTML() {
     const can = canImport();
     const last2 = S.lastFileBackupAt ? `Last backup file made on ${when(S.lastFileBackupAt)}.` : "No backup file made on this device yet.";
-    const shared2 = sharedBoards() ? " Shared boards are not in it either: they stay in their owner's account." : "";
+    const shared3 = sharedBoards() ? " Shared boards are not in it either: they stay in their owner's account." : "";
     return pageHTML("Backup", `
       <div class="card list-card">
         ${actionRow(
@@ -9979,7 +9982,7 @@ ${xref}
       '<button type="button" class="btn btn-sm btn-secondary" data-backup-now>Back up now</button>'
     )}
       </div>
-      <p class="hint set-hint">${esc(last2)} Recordings are not in the file; transcripts, minutes and actions are.${shared2}</p>
+      <p class="hint set-hint">${esc(last2)} Recordings are not in the file; transcripts, minutes and actions are.${shared3}</p>
       <div class="card list-card">
         ${actionRow(
       "upload",
@@ -15089,14 +15092,14 @@ ${xref}
     if (r.best || r.candidates.length) return r;
     const said2 = norm2(spoken).split(" ").filter((w) => !LEAD.has(w));
     if (!said2.length || said2.join("").length < 4) return r;
-    const within2 = items.filter((it) => {
+    const within3 = items.filter((it) => {
       const t2 = norm2(it.name).split(" ");
       let k = 0;
       for (const w of t2) if (k < said2.length && (w === said2[k] || said2[k].length > 3 && score(said2[k], w) >= GOOD)) k += 1;
       return k === said2.length;
     });
-    if (within2.length === 1) return { best: within2[0], candidates: [] };
-    return { best: null, candidates: within2 };
+    if (within3.length === 1) return { best: within3[0], candidates: [] };
+    return { best: null, candidates: within3 };
   }
   function closest(spoken, items, n = 8) {
     return items.map((it) => ({ it, s: Math.max(score(spoken, it.name), norm2(it.name).includes(norm2(spoken)) ? 0.7 : 0) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s).slice(0, n).map((x) => x.it);
@@ -15366,9 +15369,9 @@ ${xref}
   };
   var plainText = (html) => String(html || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
   function openVoice({ text: text2 = null, typing = false } = {}) {
-    const TITLE2 = typing ? "Say or type" : "Add by voice";
+    const TITLE3 = typing ? "Say or type" : "Add by voice";
     let session2 = null, closed = false, heardText = "";
-    const { ov, close } = overlay(`<div class="sheet voice-sheet" role="dialog" aria-modal="true" aria-label="${TITLE2}"></div>`, {
+    const { ov, close } = overlay(`<div class="sheet voice-sheet" role="dialog" aria-modal="true" aria-label="${TITLE3}"></div>`, {
       onClose: () => {
         closed = true;
         session2?.cancel();
@@ -15383,7 +15386,7 @@ ${xref}
       <button class="icon-btn" data-close aria-label="Close">${icon("x")}</button></div>`;
     const bindClose = () => q("[data-close]")?.addEventListener("click", () => close());
     function drawListen({ note = "", canListen = true } = {}) {
-      sheet2.innerHTML = `${head(TITLE2)}
+      sheet2.innerHTML = `${head(TITLE3)}
       <p class="v-privacy">${icon("lock", 14)} Your words stay on this ${where3()}.</p>
       ${typing && !canListen ? "" : `<div class="v-heard" data-heard aria-live="polite">${heardText ? esc(heardText) : ""}</div>`}
       ${canListen ? `
@@ -15492,7 +15495,7 @@ ${xref}
       return notUnderstood(sentence);
     }
     function notUnderstood(sentence) {
-      sheet2.innerHTML = `${head(TITLE2)}
+      sheet2.innerHTML = `${head(TITLE3)}
       <h3 class="v-title">I didn't understand that</h3>
       <p class="v-said">You said: <q>${esc(sentence)}</q></p>
       <div class="v-actions"><button class="btn btn-secondary" data-form>Open the form</button><button class="btn btn-primary" data-again>Try again</button></div>
@@ -16166,7 +16169,7 @@ ${xref}
     app.querySelector("[data-from-meeting]")?.addEventListener("click", (e) => openMeeting(e.currentTarget.dataset.fromMeeting));
     app.querySelector("[data-back]").addEventListener("click", () => {
       flushDescription?.();
-      UI.screen = UI.detailFrom === "all" ? "all" : "list";
+      UI.screen = cardPage();
       rerender();
     });
     app.querySelector(".detail-title-row .check").addEventListener("change", () => completeTask(t2.id, app.querySelector(".detail-title-row")));
@@ -16726,6 +16729,234 @@ ${xref}
     });
   }
 
+  // src/stats.js
+  var PERIODS = [["week", "Week"], ["month", "Month"], ["year", "Year"]];
+  var dayOf2 = (ts) => toISO(new Date(ts));
+  var weekday2 = (iso2) => ((/* @__PURE__ */ new Date(`${iso2}T12:00:00`)).getDay() + 6) % 7;
+  function periodOf(period, today = todayISO()) {
+    const [y, m] = today.split("-");
+    if (period === "week") {
+      const start3 = addDays(today, -weekday2(today));
+      const names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+      return { start: start3, end: addDays(start3, 6), before: addDays(start3, -7), buckets: names.map((n, i) => ({ label: n.slice(0, 3), said: n, from: addDays(start3, i), to: addDays(start3, i) })) };
+    }
+    if (period === "month") {
+      const start3 = `${y}-${m}-01`, end = addDays(addMonths(start3, 1), -1), last2 = Number(end.slice(8));
+      const day = (d) => `${y}-${m}-${String(d).padStart(2, "0")}`;
+      return { start: start3, end, before: addMonths(start3, -1), buckets: [[1, 7], [8, 14], [15, 21], [22, last2]].map(([a, b]) => ({ label: `${a}–${b}`, said: `${a} to ${b}`, from: day(a), to: day(b) })) };
+    }
+    const start2 = `${y}-01-01`;
+    return {
+      start: start2,
+      end: `${y}-12-31`,
+      before: addMonths(start2, -12),
+      buckets: Array.from({ length: 12 }, (_, i) => {
+        const from = addMonths(start2, i);
+        const name = (/* @__PURE__ */ new Date(`${from}T12:00:00`)).toLocaleDateString("en-US", { month: "long" });
+        return { label: name.slice(0, 3), said: name, from, to: addDays(addMonths(start2, i + 1), -1) };
+      })
+    };
+  }
+  function completions({ tasks, lists, me: me2 = null }) {
+    const boards3 = new Map(lists.filter((l) => l.status !== "deleted").map((l) => [l.id, l]));
+    const mine = (t2, by) => !boards3.get(t2.listId).share || !!me2 && by === me2;
+    const out = [];
+    for (const t2 of tasks) {
+      if (t2.status === "deleted" || !boards3.has(t2.listId)) continue;
+      if (t2.done && t2.doneAt && mine(t2, t2.doneBy)) {
+        const w = workTime(t2);
+        out.push({ day: w.finished, listId: t2.listId, days: w.days, late: w.late });
+      }
+      for (const c of t2.completions || []) if (mine(t2, c.by)) out.push({ day: dayOf2(c.at), listId: t2.listId, days: null, late: null });
+    }
+    return out;
+  }
+  var within2 = (sorted, share) => sorted[Math.max(0, Math.ceil(share * sorted.length) - 1)];
+  var GROUPS = [["Same day", 0, 0], ["1–3 days", 1, 3], ["4–7 days", 4, 7], ["Longer", 8, Infinity]];
+  function statistics({ tasks, lists, me: me2 = null, period = "week", boardId = null, today = todayISO() }) {
+    const p = periodOf(period, today);
+    const every = completions({ tasks, lists, me: me2 });
+    const all = boardId ? every.filter((c) => c.listId === boardId) : every;
+    const now2 = all.filter((c) => c.day >= p.start && c.day <= p.end);
+    const since = every.reduce((min, c) => min === null || c.day < min ? c.day : min, null);
+    const dated = now2.filter((c) => c.late !== null);
+    const timed2 = now2.map((c) => c.days).filter((d) => d !== null).sort((a, b) => a - b);
+    const live = new Set(lists.filter((l) => l.status === "active" && (!boardId || l.id === boardId)).map((l) => l.id));
+    const longest = tasks.filter((t2) => t2.status === "active" && !t2.done && live.has(t2.listId)).map((t2) => ({ task: t2, ...workTime(t2, today) })).filter((x) => x.state === "doing" && x.days > 0).sort((a, b) => b.days - a.days || a.task.order - b.task.order).slice(0, 5).map(({ task, days }) => ({ task, days }));
+    return {
+      ...p,
+      since,
+      completed: now2.length,
+      /* null when nothing was recorded yet back then: "0 the week before" would not be true */
+      previous: since && since < p.start ? all.filter((c) => c.day >= p.before && c.day < p.start).length : null,
+      onTime: dated.length ? Math.round(100 * dated.filter((c) => c.late === 0).length / dated.length) : null,
+      buckets: p.buckets.map((b) => ({ ...b, n: now2.filter((c) => c.day >= b.from && c.day <= b.to).length })),
+      boards: lists.map((l) => ({ list: l, n: now2.filter((c) => c.listId === l.id).length })).filter((x) => x.n).sort((a, b) => b.n - a.n),
+      time: timed2.length ? {
+        n: timed2.length,
+        half: within2(timed2, 0.5),
+        most: timed2.length >= 5 ? within2(timed2, 0.85) : null,
+        // of fewer, "85%" says nothing
+        groups: GROUPS.map(([label, a, b]) => ({ label, n: timed2.filter((d) => d >= a && d <= b).length }))
+      } : null,
+      longest
+    };
+  }
+
+  // src/ui/stats.js
+  var TITLE2 = "Statistics";
+  var view2 = { period: "week", boardId: null };
+  function openStats() {
+    UI.screen = "stats";
+    UI.sortMenu = false;
+    UI.detailId = null;
+    rerender();
+  }
+  var BEFORE = { week: "the week before", month: "the month before", year: "the year before" };
+  var THIS = { week: "this week", month: "this month", year: "this year" };
+  var shared2 = () => activeLists().some((l) => l.share);
+  function barHTML() {
+    const name = view2.boardId ? listById(view2.boardId).name : "All boards";
+    const item = (id, label) => `<button role="menuitemradio" aria-checked="${view2.boardId === id}" data-stats-board="${id || ""}" class="${view2.boardId === id ? "active" : ""}">${esc(label)}</button>`;
+    return `
+      <div class="viewbar st-head">
+        <div class="segmented" role="group" aria-label="Period">
+          ${PERIODS.map(([v, l]) => `<button class="seg ${view2.period === v ? "active" : ""}" data-stats-period="${v}" aria-pressed="${view2.period === v}">${l}</button>`).join("")}
+        </div>
+        <span class="sortwrap">
+          <button class="sortbtn ${view2.boardId ? "on" : ""}" data-stats-boardbtn aria-haspopup="menu" aria-expanded="${!!UI.sortMenu}" aria-label="Boards: ${esc(name)}"><span class="chip-text">${esc(name)}</span>${icon("chevronDown", 14)}</button>
+          ${UI.sortMenu ? `<div class="sortmenu st-menu" role="menu">${item(null, "All boards")}${activeLists().map((l) => item(l.id, l.name)).join("")}</div>` : ""}
+        </span>
+      </div>`;
+  }
+  var rowsHTML = (rows, label) => {
+    const max = Math.max(...rows.map((r) => r.n), 1);
+    return `<ul class="st-rows" aria-label="${label}">${rows.map((r) => `
+          <li><span class="st-name">${esc(r.name)}</span><span class="st-track" aria-hidden="true">${r.n ? `<span style="width:${100 * r.n / max}%"></span>` : ""}</span><span class="st-n num">${r.n}</span></li>`).join("")}</ul>`;
+  };
+  function completedHTML(s) {
+    const max = Math.max(...s.buckets.map((b) => b.n));
+    const top = s.buckets.findIndex((b) => b.n === max);
+    const under = [
+      s.previous === null ? "" : `${s.previous} ${BEFORE[view2.period]}`,
+      s.onTime === null ? "" : `${s.onTime}% on time`
+    ].filter(Boolean).join(" · ");
+    return `
+      <section class="card st-card">
+        <h2>Completed</h2>
+        <p class="st-big num">${s.completed}</p>
+        <p class="st-sub">${under || (s.completed ? THIS[view2.period] : `Nothing finished ${THIS[view2.period]} yet`)}</p>
+        ${max ? `
+        <div class="st-cols" role="img" aria-label="${s.buckets.map((b) => `${b.said} ${b.n}`).join(", ")}">
+          ${s.buckets.map((b, i) => `
+          <div class="st-col ${i === top ? "is-top" : ""}">
+            <span class="st-plot">${b.n ? `<span class="st-val num">${b.n}</span><span class="st-bar" style="height:${100 * b.n / max}%"></span>` : ""}</span>
+            <span class="st-lab">${b.label}</span>
+          </div>`).join("")}
+        </div>` : ""}
+      </section>`;
+  }
+  function boardsHTML2(s) {
+    if (view2.boardId || !s.boards.length) return "";
+    const rows = s.boards.slice(0, 6).map((x) => ({ name: x.list.name, n: x.n }));
+    const rest = s.boards.slice(6).reduce((n, x) => n + x.n, 0);
+    if (rest) rows.push({ name: "Other boards", n: rest });
+    return `
+      <section class="card st-card">
+        <h2>By board</h2>
+        <p class="st-sub">Completed ${THIS[view2.period]}</p>
+        ${rowsHTML(rows, "Completed by board")}
+      </section>`;
+  }
+  function timeHTML2(s) {
+    if (!s.completed) return "";
+    const t2 = s.time;
+    const had = t2 ? `${t2.n} of ${s.completed} ${s.completed === 1 ? "task" : "tasks"} had a start.` : "";
+    const in_ = (n) => n === 0 ? "the day they were started" : `within ${daysText(n)} of starting`;
+    const said2 = !t2 ? "" : t2.n === 1 ? had : t2.most === null ? `Half were done ${in_(t2.half)}. ${had}` : t2.half === t2.most ? `85% were done ${in_(t2.most)}. ${had}` : `Half were done ${in_(t2.half)}, and 85% within ${daysText(t2.most)}. ${had}`;
+    return `
+      <section class="card st-card">
+        <h2>Time to finish</h2>
+        ${t2 ? `
+        <p class="st-big">${daysText(t2.half)}</p>
+        <p class="st-sub">${said2}</p>
+        ${rowsHTML(t2.groups.map((g) => ({ name: g.label, n: g.n })), "Tasks by time to finish")}` : '<p class="st-sub">Move a card out of the first column when you begin it, or give it a Start date. Then you see here how long tasks take.</p>'}
+      </section>`;
+  }
+  function longestHTML(s) {
+    if (!s.longest.length) return "";
+    return `
+      <section class="card st-card">
+        <h2>In progress the longest</h2>
+        <div class="st-long">
+          ${s.longest.map(({ task: t2, days }) => `
+          <button type="button" data-stats-open="${t2.id}"><span class="st-what"><span class="st-title">${esc(t2.title)}</span>${view2.boardId ? "" : `<span class="st-where">${esc(listById(t2.listId)?.name || "")}</span>`}</span><span class="st-n num">${daysText(days)}</span></button>`).join("")}
+        </div>
+      </section>`;
+  }
+  function bodyHTML() {
+    if (view2.boardId && listById(view2.boardId)?.status !== "active") view2.boardId = null;
+    const s = statistics({ tasks: S.tasks, lists: S.lists, me: me(), period: view2.period, boardId: view2.boardId });
+    const notes = [
+      s.since ? `Counts tasks finished since ${fmtDate(s.since)}. Older ones have no finish date.` : "Counts tasks you finish from now on. Older ones have no finish date.",
+      shared2() ? "On shared boards, only the tasks you finish." : ""
+    ].filter(Boolean).join(" ");
+    return { bar: barHTML(), body: `
+    <div class="st-grid">${completedHTML(s)}${timeHTML2(s)}${boardsHTML2(s)}${longestHTML(s)}</div>
+    <p class="hint st-note">${esc(notes)}</p>` };
+  }
+  function statsHTML() {
+    const { bar: bar2, body } = bodyHTML();
+    return `
+  <div class="screen">
+    <header class="page-head">
+      <div class="page-title-row">${pageTitleHTML(TITLE2)}</div>
+      ${bar2}
+    </header>
+    <div class="scroll-area">${body}</div>
+  </div>`;
+  }
+  function statsMainHTML() {
+    const { bar: bar2, body } = bodyHTML();
+    return `
+    <header class="main-head">
+      <h1 class="page-title-text">${TITLE2}</h1>
+      <span class="main-head-gap"></span>
+      ${bar2}
+    </header>
+    <div class="st-wide">${body}</div>`;
+  }
+  function bindStats() {
+    if (!isDesktop2.matches) {
+      bindPageTitle();
+      bindScrollShadow();
+    }
+    app.querySelectorAll("[data-stats-period]").forEach((b) => b.addEventListener("click", () => {
+      view2.period = b.dataset.statsPeriod;
+      UI.sortMenu = false;
+      rerender();
+    }));
+    app.querySelector("[data-stats-boardbtn]").addEventListener("click", (e) => {
+      e.stopPropagation();
+      UI.sortMenu = !UI.sortMenu;
+      rerender();
+    });
+    app.querySelectorAll("[data-stats-board]").forEach((b) => b.addEventListener("click", (e) => {
+      e.stopPropagation();
+      view2.boardId = b.dataset.statsBoard || null;
+      UI.sortMenu = false;
+      rerender();
+    }));
+    app.querySelectorAll("[data-stats-open]").forEach((b) => b.addEventListener("click", () => {
+      if (!taskById(b.dataset.statsOpen)) return;
+      UI.detailId = b.dataset.statsOpen;
+      UI.detailFrom = "stats";
+      UI.screen = "detail";
+      UI.sortMenu = false;
+      rerender();
+    }));
+  }
+
   // src/ui/shell.js
   function accountLine() {
     const a = current();
@@ -16882,6 +17113,7 @@ ${xref}
     pressable(app.querySelector("[data-open-notes]"), () => openNotes());
     pressable(app.querySelector("[data-open-meetings]"), () => openMeetings());
     pressable(app.querySelector("[data-open-agenda]"), () => openAgenda());
+    pressable(app.querySelector("[data-open-stats]"), () => openStats());
   }
   function listsMenuHTML() {
     return `
@@ -16922,6 +17154,13 @@ ${xref}
           <span class="lrow-icon">${icon("meeting", 18)}</span>
           <span class="lname">Meetings</span>
           <span class="lcount num">${activeMeetings().length}</span>
+        </div>
+      </div>
+      <div class="card list-card">
+        <div class="lrow" data-open-stats role="button" tabindex="0">
+          <span class="lrow-icon">${icon("chart", 18)}</span>
+          <span class="lname">Statistics</span>
+          ${icon("chevronRight", 18)}
         </div>
       </div>
       <h2 class="menu-title">Archive &amp; Bin</h2>
@@ -17025,8 +17264,8 @@ ${xref}
   }
   function desktopHTML() {
     const list3 = listById(S.currentList);
-    if (!["detail", "folders", "settings", "notes", "note", "meetings", "meeting", "all"].includes(UI.screen)) boardKey();
-    const main = UI.screen === "detail" ? detailHTML() : UI.screen === "folders" ? foldersHTML() : UI.screen === "settings" ? settingsHTML() : UI.screen === "notes" ? notesHTML() : UI.screen === "note" ? noteDetailHTML() : UI.screen === "meetings" ? meetingsHTML() : UI.screen === "meeting" ? meetingHTML() : UI.screen === "all" ? agendaMainHTML() : `
+    if (!["detail", "folders", "settings", "notes", "note", "meetings", "meeting", "all", "stats"].includes(UI.screen)) boardKey();
+    const main = UI.screen === "detail" ? detailHTML() : UI.screen === "folders" ? foldersHTML() : UI.screen === "settings" ? settingsHTML() : UI.screen === "notes" ? notesHTML() : UI.screen === "note" ? noteDetailHTML() : UI.screen === "meetings" ? meetingsHTML() : UI.screen === "meeting" ? meetingHTML() : UI.screen === "all" ? agendaMainHTML() : UI.screen === "stats" ? statsMainHTML() : `
     <header class="main-head">
       <h1 class="page-title-text">${esc(list3.name)}</h1>
       ${sharedChipHTML(list3)}
@@ -17039,7 +17278,8 @@ ${xref}
     const onNotes = UI.screen === "notes" || UI.screen === "note" && !inFolders;
     const onMeetings = UI.screen === "meetings" || UI.screen === "meeting" && !inFolders;
     const onAgenda = UI.screen === "all" || UI.screen === "detail" && !inFolders && UI.detailFrom === "all";
-    const onBoard = !inFolders && !onNotes && !onMeetings && !onAgenda && UI.screen !== "settings";
+    const onStats = UI.screen === "stats" || UI.screen === "detail" && !inFolders && UI.detailFrom === "stats";
+    const onBoard = !inFolders && !onNotes && !onMeetings && !onAgenda && !onStats && UI.screen !== "settings";
     return `
   <div class="shell">
     <aside class="sidebar">
@@ -17067,6 +17307,10 @@ ${xref}
         ${icon("meeting", 16)}
         <span class="name">Meetings</span>
         <span class="count num">${activeMeetings().length}</span>
+      </div>
+      <div class="side-item side-notes ${onStats ? "active" : ""}" data-open-stats role="button" tabindex="0">
+        ${icon("chart", 16)}
+        <span class="name">Statistics</span>
       </div>
       <span class="section-title side-label">Archive &amp; Bin</span>
       ${folderEntries().map((f) => `
@@ -17125,6 +17369,10 @@ ${xref}
     }
     if (UI.screen === "all") {
       bindAgenda();
+      return;
+    }
+    if (UI.screen === "stats") {
+      bindStats();
       return;
     }
     bindViewbar();
@@ -17209,7 +17457,7 @@ ${xref}
     if (!shownKey || was.key !== shownKey) return;
     putScroll(app, was);
   }
-  var TOP_LEVEL = ["list", "all", "notes", "meetings", "folders", "settings"];
+  var TOP_LEVEL = ["list", "all", "stats", "notes", "meetings", "folders", "settings"];
   var shownScreen = null;
   var cameFrom = null;
   function render() {
@@ -17224,7 +17472,7 @@ ${xref}
     if (shownScreen === "lists" && TOP_LEVEL.includes(from)) cameFrom = { screen: from, key: was.key, scroll: was };
   }
   function screenHTML() {
-    return UI.screen === "lists" ? listsMenuHTML() : UI.screen === "detail" ? detailHTML() : UI.screen === "folders" ? foldersHTML() : UI.screen === "settings" ? settingsHTML() : UI.screen === "notes" ? notesHTML() : UI.screen === "note" ? noteDetailHTML() : UI.screen === "meeting" ? meetingHTML() : UI.screen === "meetings" ? meetingsHTML() : UI.screen === "all" ? agendaHTML() : mobileListHTML();
+    return UI.screen === "lists" ? listsMenuHTML() : UI.screen === "detail" ? detailHTML() : UI.screen === "folders" ? foldersHTML() : UI.screen === "settings" ? settingsHTML() : UI.screen === "notes" ? notesHTML() : UI.screen === "note" ? noteDetailHTML() : UI.screen === "meeting" ? meetingHTML() : UI.screen === "meetings" ? meetingsHTML() : UI.screen === "all" ? agendaHTML() : UI.screen === "stats" ? statsHTML() : mobileListHTML();
   }
   var withNav = () => !["detail", "note", "meeting"].includes(UI.screen) && !(UI.screen === "notes" && UI.composer.expanded) && !(UI.screen === "settings" && (UI.settingsPage === "import" || UI.settingsPage === "export"));
   function draw2() {
@@ -17273,6 +17521,7 @@ ${xref}
       else if (UI.screen === "meetings") bindMeetings();
       else if (UI.screen === "meeting") bindMeeting();
       else if (UI.screen === "all") bindAgenda();
+      else if (UI.screen === "stats") bindStats();
       else bindMobileList();
       if (nav) bindMobileNav();
     }
@@ -17481,7 +17730,7 @@ ${xref}
   }
   function buildBackPeek() {
     const t2 = taskById(UI.detailId);
-    const to = t2 && t2.status !== "active" ? "folders" : UI.detailFrom === "all" ? "all" : "list";
+    const to = t2 && t2.status !== "active" ? "folders" : cardPage();
     const under = peekLayer(asScreen(to, screenHTML), "peek peek-under");
     const nav = peekLayer(asScreen(to, mobileNavHTML), "peek-nav");
     const shade = peekLayer("", "peek-shade");

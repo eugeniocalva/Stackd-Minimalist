@@ -5,7 +5,7 @@
 import './src/boot.js'; // first: tells index.html's file:// fallback the modules started
 import {
   S, UI, HOME, AWAY_MS, isDesktop, setRenderer, setAfterCommit, setSaveFailed, rerender, commit, taskById,
-  setMediaRemover, meetingById, setRecording, recoverTake,
+  setMediaRemover, cardPage, meetingById, setRecording, recoverTake,
   forgetPlan,
 } from './src/store.js';
 import { initReminders, syncReminders } from './src/notify.js';
@@ -24,6 +24,7 @@ import { notesHTML, bindNotes } from './src/ui/notes.js';
 import { noteDetailHTML, bindNoteDetail, noteLeft } from './src/ui/notedetail.js';
 import { meetingsHTML, bindMeetings } from './src/ui/meetings.js';
 import { agendaHTML, bindAgenda } from './src/ui/agenda.js';
+import { statsHTML, bindStats } from './src/ui/stats.js';
 import { meetingHTML, bindMeeting, meetingLeft } from './src/ui/meeting.js';
 import { resumeJobs, setPlanErrorHandler, setTranscribedHandler, allowance } from './src/ai.js';
 import { fmtBytes } from './src/media.js';
@@ -80,7 +81,7 @@ function keepScroll(was) {
    notes the page it replaces, with its scroll offsets. A swipe to the left
    on the menu puts that page back. Kept until the app is closed; a menu
    that opens cold has nowhere to go back to. */
-const TOP_LEVEL = ['list', 'all', 'notes', 'meetings', 'folders', 'settings'];
+const TOP_LEVEL = ['list', 'all', 'stats', 'notes', 'meetings', 'folders', 'settings'];
 let shownScreen = null;  // the mobile screen on show, null on wide screens and before the app proper
 let cameFrom = null;     // { screen, key, scroll }
 
@@ -110,6 +111,7 @@ function screenHTML() {
     : UI.screen === 'meeting' ? meetingHTML()
     : UI.screen === 'meetings' ? meetingsHTML()
     : UI.screen === 'all' ? agendaHTML()
+    : UI.screen === 'stats' ? statsHTML()
     : mobileListHTML();
 }
 /* no nav on a detail, nor behind an open composer (its toolbar must stay above the keyboard) */
@@ -152,6 +154,7 @@ function draw() {
     else if (UI.screen === 'meetings') bindMeetings();
     else if (UI.screen === 'meeting') bindMeeting();
     else if (UI.screen === 'all') bindAgenda();
+    else if (UI.screen === 'stats') bindStats();
     else bindMobileList();
     if (nav) bindMobileNav();
   }
@@ -378,7 +381,7 @@ function buildMenuPeek() {
    shaded, with its bottom bar already in place */
 function buildBackPeek() {
   const t = taskById(UI.detailId);
-  const to = t && t.status !== 'active' ? 'folders' : UI.detailFrom === 'all' ? 'all' : 'list';
+  const to = t && t.status !== 'active' ? 'folders' : cardPage();
   const under = peekLayer(asScreen(to, screenHTML), 'peek peek-under');
   const nav = peekLayer(asScreen(to, mobileNavHTML), 'peek-nav');
   const shade = peekLayer('', 'peek-shade');

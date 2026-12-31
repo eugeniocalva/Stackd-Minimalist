@@ -46,6 +46,7 @@ import { searchFieldHTML, bindSearch } from './search.js';
 import { meetingsHTML, bindMeetings, openMeetings } from './meetings.js';
 import { meetingHTML, bindMeeting } from './meeting.js';
 import { agendaMainHTML, bindAgenda, openAgenda } from './agenda.js';
+import { statsMainHTML, bindStats, openStats } from './stats.js';
 import { promptDialog, noticeDialog } from './primitives.js';
 import { APP_ORIGIN, APP_HOST, isLegacyOrigin } from '../legal.js';
 import { makeBackup } from '../backup.js';
@@ -205,6 +206,7 @@ function bindFolderLinks() {
   pressable(app.querySelector('[data-open-notes]'), () => openNotes());
   pressable(app.querySelector('[data-open-meetings]'), () => openMeetings());
   pressable(app.querySelector('[data-open-agenda]'), () => openAgenda());
+  pressable(app.querySelector('[data-open-stats]'), () => openStats());
 }
 
 /* — mobile: the main menu (PRD-improvements US-08). Only the app name is
@@ -250,6 +252,13 @@ export function listsMenuHTML() {
           <span class="lrow-icon">${icon('meeting', 18)}</span>
           <span class="lname">Meetings</span>
           <span class="lcount num">${activeMeetings().length}</span>
+        </div>
+      </div>
+      <div class="card list-card">
+        <div class="lrow" data-open-stats role="button" tabindex="0">
+          <span class="lrow-icon">${icon('chart', 18)}</span>
+          <span class="lname">Statistics</span>
+          ${icon('chevronRight', 18)}
         </div>
       </div>
       <h2 class="menu-title">Archive &amp; Bin</h2>
@@ -342,7 +351,7 @@ export function bindAddButton(btn) {
 
 export function desktopHTML() {
   const list = listById(S.currentList);
-  if (!['detail', 'folders', 'settings', 'notes', 'note', 'meetings', 'meeting', 'all'].includes(UI.screen)) boardKey();
+  if (!['detail', 'folders', 'settings', 'notes', 'note', 'meetings', 'meeting', 'all', 'stats'].includes(UI.screen)) boardKey();
   const main = UI.screen === 'detail' ? detailHTML()
     : UI.screen === 'folders' ? foldersHTML()
     : UI.screen === 'settings' ? settingsHTML()
@@ -351,6 +360,7 @@ export function desktopHTML() {
     : UI.screen === 'meetings' ? meetingsHTML()
     : UI.screen === 'meeting' ? meetingHTML()
     : UI.screen === 'all' ? agendaMainHTML()
+    : UI.screen === 'stats' ? statsMainHTML()
     : `
     <header class="main-head">
       <h1 class="page-title-text">${esc(list.name)}</h1>
@@ -368,7 +378,8 @@ export function desktopHTML() {
   const onNotes = UI.screen === 'notes' || (UI.screen === 'note' && !inFolders);
   const onMeetings = UI.screen === 'meetings' || (UI.screen === 'meeting' && !inFolders);
   const onAgenda = UI.screen === 'all' || (UI.screen === 'detail' && !inFolders && UI.detailFrom === 'all');
-  const onBoard = !inFolders && !onNotes && !onMeetings && !onAgenda && UI.screen !== 'settings';
+  const onStats = UI.screen === 'stats' || (UI.screen === 'detail' && !inFolders && UI.detailFrom === 'stats');
+  const onBoard = !inFolders && !onNotes && !onMeetings && !onAgenda && !onStats && UI.screen !== 'settings';
   return `
   <div class="shell">
     <aside class="sidebar">
@@ -396,6 +407,10 @@ export function desktopHTML() {
         ${icon('meeting', 16)}
         <span class="name">Meetings</span>
         <span class="count num">${activeMeetings().length}</span>
+      </div>
+      <div class="side-item side-notes ${onStats ? 'active' : ''}" data-open-stats role="button" tabindex="0">
+        ${icon('chart', 16)}
+        <span class="name">Statistics</span>
       </div>
       <span class="section-title side-label">Archive &amp; Bin</span>
       ${folderEntries().map((f) => `
@@ -433,6 +448,7 @@ export function bindDesktop() {
   if (UI.screen === 'meetings') { bindMeetings(); return; }
   if (UI.screen === 'meeting') { bindMeeting(); return; }
   if (UI.screen === 'all') { bindAgenda(); return; }
+  if (UI.screen === 'stats') { bindStats(); return; }
   bindViewbar();
   bindSearch(app);
   bindChecks();

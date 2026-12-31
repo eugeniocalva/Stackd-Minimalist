@@ -119,7 +119,7 @@ export const HOME = 'all';
     app is where it was left. */
 export const AWAY_MS = 30 * 60_000;
 export const UI = {
-  screen: HOME,          // 'all' | 'lists' | 'list' | 'detail' | 'folders' | 'settings' | 'notes' | 'note' | 'meetings' | 'meeting'
+  screen: HOME,          // 'all' | 'stats' | 'lists' | 'list' | 'detail' | 'folders' | 'settings' | 'notes' | 'note' | 'meetings' | 'meeting'
   folder: 'archived',    // which tab the folders screen shows
   folderKind: 'tasks',   // 'tasks' | 'notes' | 'meetings' | 'boards' — segment inside a folder
   menuSlide: false,      // the next render of the main menu slides in from the left (swipe)
@@ -130,7 +130,7 @@ export const UI = {
   recorder: null,        // { meetingId } while a recording runs (ui/recorder.js owns the session)
   recorderDenied: false, // the microphone permission was refused on the last attempt
   sortMenu: false,
-  detailFrom: null,      // 'all' when a card was opened from All open tasks, so Back returns there
+  detailFrom: null,      // 'all' or 'stats' when a card was opened from All open tasks or Statistics, so Back returns there
   lastPage: HOME,        // the last top-level page shown: the menu marks All open tasks when it is 'all' (decision 130)
   refocusAddsub: false,
   composer: { expanded: false, formatOpen: false, focus: null },   // Notes composer; focus = field to refocus after a render
@@ -601,7 +601,9 @@ export function setAgendaSort(sort) {
 const touch = (t) => { t.updatedAt = Date.now(); };
 const nextOrder = () => Math.max(0, ...S.tasks.map((t) => t.order + 1));
 /* an open card that is archived or deleted leads back to the page it was opened from: All open tasks or its board */
-const leaveDetail = (id) => { if (UI.detailId === id) { UI.detailId = null; UI.screen = UI.detailFrom === 'all' ? 'all' : 'list'; } };
+/** The page an open card goes back to: the one it was opened from, else its board. */
+export const cardPage = () => UI.detailFrom || 'list';
+const leaveDetail = (id) => { if (UI.detailId === id) { UI.detailId = null; UI.screen = cardPage(); } };
 
 /* When work on a card began and ended (PRD 1.7.0 §19, decisions 184 to 194).
    startedAt: it left the board's first lane. Kept when a finished card is
@@ -614,6 +616,7 @@ const MAX_COMPLETIONS = 400;                 // a daily card's last year and a b
 let whoAmI = () => null;
 /** app.js: the signed-in account's id, or null. */
 export function setWho(fn) { whoAmI = fn; }
+export const me = () => whoAmI();
 const byOn = (listId) => (listById(listId)?.share ? whoAmI() : null);
 const placeOf = (t) => ({ listId: t.listId, lane: t.lane, done: !!t.done });
 /** After a card changed place or state; was: placeOf() before.

@@ -1840,6 +1840,13 @@ page, also on archived and deleted cards. On boards: "In progress 21 days", in
 the list, Kanban and the computer's table, not in All open tasks. "Not recorded"
 stands where a card moved on or was finished before the app kept the dates.
 
+**J3 is built and agreed (2026-12-31).** The numbers are in
+`src/stats.js` (checked by `check-stats`), the page in `src/ui/stats.js`. "The
+week before" shows only when something was recorded back then, and "85% within"
+only from five tasks with a start. The longest in progress takes every board in
+Boards, shared ones too. Until `doneBy` is switched on (J5), finished tasks on
+shared boards are not counted.
+
 ### 19.7 Sources (read 2026-12-31)
 
 [Todoist widgets](https://www.todoist.com/help/articles/use-a-todoist-widget-on-an-apple-device-ptRdme),

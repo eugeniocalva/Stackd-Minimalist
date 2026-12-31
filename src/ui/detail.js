@@ -3,7 +3,7 @@
    tasks open read-only with Restore and Delete only (PRD AC-05.6). */
 
 import {
-  S, UI, RETENTION_DAYS, priorityName, reminderLabel, laneName, firstLane,
+  S, UI, RETENTION_DAYS, priorityName, reminderLabel, laneName, firstLane, cardPage,
   taskById, listById, setPriority, setTags, setTitle, setSubtaskTitle, setSchedule, clearSchedule,
   setDescription, hasDescription, copyTask, deleteForever, commit, rerender,
   meetingById, meetingTitle,
@@ -245,7 +245,7 @@ export function bindDetail() {
   bindScrollShadow();
   bindDescription(t);
   app.querySelector('[data-from-meeting]')?.addEventListener('click', (e) => openMeeting(e.currentTarget.dataset.fromMeeting));
-  app.querySelector('[data-back]').addEventListener('click', () => { flushDescription?.(); UI.screen = UI.detailFrom === 'all' ? 'all' : 'list'; rerender(); });   // back to All open tasks when opened there
+  app.querySelector('[data-back]').addEventListener('click', () => { flushDescription?.(); UI.screen = cardPage(); rerender(); });   // back to All open tasks when opened there
   app.querySelector('.detail-title-row .check').addEventListener('change', () => completeTask(t.id, app.querySelector('.detail-title-row')));
 
   /* ⋯ menu */
