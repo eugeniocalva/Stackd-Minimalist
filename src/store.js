@@ -657,6 +657,23 @@ export function toggleDone(id) {
   touch(t); commit();
 }
 
+/** A circle tapped in an iPhone widget (PRD 1.7.0 decision 195), taken in when
+    the app opens: { id, at, due }. at: when it was tapped, which is when it was
+    finished. due: the round of a repeating card that was ticked, so a round
+    already finished on another device is not finished twice. Does not commit;
+    true when the card changed. */
+export function tickedInWidget({ id, at, due = null }) {
+  const t = taskById(id);
+  if (!t || t.status !== 'active' || t.done || !isLive(listById(t.listId))) return false;
+  const now = Date.now(), when = Number.isFinite(at) && at > 0 ? Math.min(at, now) : now;
+  const repeats = t.recur !== 'none' && !!t.due;
+  if (repeats && due && due !== t.due) return false;
+  toggleDone(id);
+  if (repeats) { t.lastCompletedAt = when; t.completions.at(-1).at = when; }
+  else t.doneAt = Math.max(when, t.startedAt || 0);
+  return true;
+}
+
 export function reorderTask(id, beforeId) {
   const ordered = sortedTasks(taskById(id).listId).filter((t) => t.id !== id);
   const idx = ordered.findIndex((t) => t.id === beforeId);

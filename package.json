@@ -6,7 +6,7 @@
   "license": "UNLICENSED",
   "type": "module",
   "scripts": {
-    "check": "node scripts/check-age.mjs && node scripts/check-dates.mjs && node scripts/check-reminders.mjs && node scripts/check-stats.mjs && node scripts/check-store.mjs && node scripts/check-text.mjs && node scripts/check-transcript.mjs && node scripts/check-ai.mjs && node scripts/check-backup.mjs && node scripts/check-import.mjs && node scripts/check-export.mjs && node scripts/check-speech.mjs && node scripts/check-voice.mjs && node scripts/check-brand.mjs && node --disable-warning=ExperimentalWarning scripts/check-sync.mjs && node scripts/check-lock.mjs && node scripts/check-secure.mjs && node scripts/check-origins.mjs && node scripts/check-shell.mjs && node scripts/check-fixes-data.mjs && node scripts/check-fixes-meetings.mjs && node scripts/check-fixes-notes.mjs && node scripts/check-fixes-shell.mjs && node --disable-warning=ExperimentalWarning scripts/check-fixes-sync.mjs && node scripts/check-bundle.mjs",
+    "check": "node scripts/check-age.mjs && node scripts/check-dates.mjs && node scripts/check-reminders.mjs && node scripts/check-stats.mjs && node scripts/check-store.mjs && node scripts/check-widgets.mjs && node scripts/check-text.mjs && node scripts/check-transcript.mjs && node scripts/check-ai.mjs && node scripts/check-backup.mjs && node scripts/check-import.mjs && node scripts/check-export.mjs && node scripts/check-speech.mjs && node scripts/check-voice.mjs && node scripts/check-brand.mjs && node --disable-warning=ExperimentalWarning scripts/check-sync.mjs && node scripts/check-lock.mjs && node scripts/check-secure.mjs && node scripts/check-origins.mjs && node scripts/check-shell.mjs && node scripts/check-fixes-data.mjs && node scripts/check-fixes-meetings.mjs && node scripts/check-fixes-notes.mjs && node scripts/check-fixes-shell.mjs && node --disable-warning=ExperimentalWarning scripts/check-fixes-sync.mjs && node scripts/check-bundle.mjs",
     "bundle": "node scripts/bundle.mjs",
     "build": "node scripts/build-www.mjs",
     "sync": "npm run build && cap sync",
@@ -28,7 +28,8 @@
     "@capgo/capacitor-speech-recognition": "8.6.0",
     "@revenuecat/purchases-capacitor": "^13.7.4",
     "stackd-device-auth": "file:plugins/device-auth",
-    "stackd-secure-storage": "file:plugins/secure-storage"
+    "stackd-secure-storage": "file:plugins/secure-storage",
+    "stackd-widgets": "file:plugins/widgets"
   },
   "devDependencies": {
     "@capacitor/assets": "^3.0.5",

@@ -291,24 +291,24 @@
   }
   function nativePlan(plan2, now2, held = /* @__PURE__ */ new Map()) {
     const isHeld = (e) => e.fireAt <= now2 && held.has(e.taskId);
-    const wanted = plan2.filter((e) => e.firedAt === null && (e.fireAt > now2 || held.has(e.taskId) || isTimely(e, now2))).slice(0, MAX_NATIVE);
+    const wanted2 = plan2.filter((e) => e.firedAt === null && (e.fireAt > now2 || held.has(e.taskId) || isTimely(e, now2))).slice(0, MAX_NATIVE);
     const ids = /* @__PURE__ */ new Map();
     const used = /* @__PURE__ */ new Set();
-    for (const e of wanted) {
+    for (const e of wanted2) {
       if (isHeld(e)) {
         const id = held.get(e.taskId).id;
         ids.set(e.taskId, id);
         used.add(id);
       }
     }
-    for (const e of [...wanted].sort((a, b) => a.taskId < b.taskId ? -1 : a.taskId > b.taskId ? 1 : 0)) {
+    for (const e of [...wanted2].sort((a, b) => a.taskId < b.taskId ? -1 : a.taskId > b.taskId ? 1 : 0)) {
       if (ids.has(e.taskId)) continue;
       let id = nid(e.taskId);
       while (used.has(id)) id = id + 1 & 2147483647;
       used.add(id);
       ids.set(e.taskId, id);
     }
-    return wanted.map((e) => {
+    return wanted2.map((e) => {
       if (isHeld(e)) return { ...e, id: ids.get(e.taskId), sig: held.get(e.taskId).sig, held: true };
       const text2 = e.fireAt <= now2 ? reminderText(e, e.board, phraseAt(e, now2)) : {};
       const out = { ...e, ...text2, id: ids.get(e.taskId) };
@@ -1211,6 +1211,19 @@
     stampWork(t2, was, { moved: false });
     touch(t2);
     commit();
+  }
+  function tickedInWidget({ id, at, due = null }) {
+    const t2 = taskById(id);
+    if (!t2 || t2.status !== "active" || t2.done || !isLive(listById(t2.listId))) return false;
+    const now2 = Date.now(), when2 = Number.isFinite(at) && at > 0 ? Math.min(at, now2) : now2;
+    const repeats = t2.recur !== "none" && !!t2.due;
+    if (repeats && due && due !== t2.due) return false;
+    toggleDone(id);
+    if (repeats) {
+      t2.lastCompletedAt = when2;
+      t2.completions.at(-1).at = when2;
+    } else t2.doneAt = Math.max(when2, t2.startedAt || 0);
+    return true;
   }
   function reorderTask(id, beforeId) {
     const ordered = sortedTasks(taskById(id).listId).filter((t3) => t3.id !== id);
@@ -2869,6 +2882,7 @@
     sparkle: '<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/>',
     attach: '<path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
     clipboard: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>',
+    eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>',
     lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>'
   };
   function icon(name, size = 20) {
@@ -4087,7 +4101,7 @@
   }
   async function request(path, { method = "GET", body, signal, timeout = TIMEOUT_MS, raw = false } = {}) {
     const ctl = new AbortController();
-    const timer2 = setTimeout(() => ctl.abort(), timeout);
+    const timer3 = setTimeout(() => ctl.abort(), timeout);
     signal?.addEventListener("abort", () => ctl.abort());
     let res;
     try {
@@ -4099,12 +4113,12 @@
         signal: ctl.signal
       });
     } catch (e) {
-      clearTimeout(timer2);
+      clearTimeout(timer3);
       const err = new Error(e?.name === "AbortError" ? "That took too long. Try again." : "No connection. Try again when you are back online.");
       err.code = e?.name === "AbortError" ? "timeout" : "offline";
       throw err;
     }
-    clearTimeout(timer2);
+    clearTimeout(timer3);
     if (res.status === 204) return { ok: true };
     if (raw && res.ok) return res;
     let data = null;
@@ -6255,9 +6269,9 @@ ${title.toLowerCase()}`);
         const changes = diff(collect(S), doc.shadow, Date.now(), doc.serverOffset, seen).slice(0, BATCH);
         const spaceChanges = Object.fromEntries(Object.keys(spacesOf()).map((id) => [id, spacesOf()[id].fresh ? [] : spaceDiff(id, seenIn[id] = /* @__PURE__ */ new Map()).slice(0, BATCH)]));
         const spaces = Object.fromEntries(Object.entries(spaceChanges).map(([id, cs]) => [id, { cursor: spacesOf()[id].cursor, changes: wire(cs) }]));
-        const sent = performance.now?.() ?? 0;
+        const sent2 = performance.now?.() ?? 0;
         const r = await request("/v1/sync", { method: "POST", body: { cursor: doc.cursor, changes: wire(changes), spaces }, timeout: 6e4 });
-        const rtt = (performance.now?.() ?? 0) - sent;
+        const rtt = (performance.now?.() ?? 0) - sent2;
         doc.serverOffset = Math.round(r.serverTime + rtt / 2 - Date.now());
         const refused = new Set((r.rejected || []).map((x) => `${x.kind}:${x.id}`));
         for (const c of changes) if (!refused.has(c.key)) doc.shadow[c.key] = [c.hash, c.changedAt];
@@ -6649,9 +6663,9 @@ ${title.toLowerCase()}`);
       sheet2.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", async () => {
         st.mode = b.dataset.mode;
         if (st.mode === "create") {
-          const wanted = wait(b, "One moment…");
+          const wanted2 = wait(b, "One moment…");
           await ask();
-          if (!wanted()) return;
+          if (!wanted2()) return;
         }
         go(st.mode === "create" ? "age" : "email");
       }));
@@ -6677,29 +6691,29 @@ ${title.toLowerCase()}`);
       }
       if (s === "email") {
         const input = q("[data-email]");
-        const send = async () => {
+        const send2 = async () => {
           st.email = input.value.trim();
           if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(st.email)) {
             st.error = "Enter a valid email address.";
             draw3();
             return;
           }
-          const wanted = wait(q("[data-next]"), "Sending…");
+          const wanted2 = wait(q("[data-next]"), "Sending…");
           try {
             await start(st.email);
           } catch (e) {
-            if (wanted()) {
+            if (wanted2()) {
               st.error = e.message;
               draw3();
             }
             return;
           }
           st.sentAt = Date.now();
-          if (wanted()) go("code");
+          if (wanted2()) go("code");
         };
-        q("[data-next]").addEventListener("click", send);
+        q("[data-next]").addEventListener("click", send2);
         input.addEventListener("keydown", (e) => {
-          if (e.key === "Enter") send();
+          if (e.key === "Enter") send2();
         });
         input.focus();
       }
@@ -6719,10 +6733,10 @@ ${title.toLowerCase()}`);
             draw3();
             return;
           }
-          const wanted = wait(q("[data-next]"), "Checking…");
+          const wanted2 = wait(q("[data-next]"), "Checking…");
           try {
             const r = await verify(st.email, code);
-            if (!wanted()) return;
+            if (!wanted2()) return;
             st.ticket = r.ticket;
             st.known = r.account === "existing";
             if (st.known) {
@@ -6730,14 +6744,14 @@ ${title.toLowerCase()}`);
               return;
             }
             if (st.mode !== "create") await ask();
-            if (!wanted()) return;
+            if (!wanted2()) return;
             if (isMinor()) {
               st.step = "age-minor";
               draw3();
             } else if (ageRefusedUntil() || st.mode !== "create" && current2()?.age !== "adult") go("age");
             else await finish6(true);
           } catch (e) {
-            if (wanted()) {
+            if (wanted2()) {
               st.error = e.message;
               draw3();
             }
@@ -6749,18 +6763,18 @@ ${title.toLowerCase()}`);
         });
         q("[data-next]").addEventListener("click", submit);
         resend.addEventListener("click", async () => {
-          const wanted = wait(resend, "Sending…");
+          const wanted2 = wait(resend, "Sending…");
           try {
             await start(st.email);
           } catch (e) {
-            if (wanted()) {
+            if (wanted2()) {
               st.error = e.message;
               draw3();
             }
             return;
           }
           st.sentAt = Date.now();
-          if (wanted()) {
+          if (wanted2()) {
             toast("A new code is on its way");
             draw3();
           }
@@ -6774,12 +6788,12 @@ ${title.toLowerCase()}`);
         draw3();
         return;
       }
-      const wanted = wait(sheet2.querySelector("[data-next]"), create ? "Creating your account…" : "Signing in…");
+      const wanted2 = wait(sheet2.querySelector("[data-next]"), create ? "Creating your account…" : "Signing in…");
       try {
         if (create) await register(st.email, st.ticket);
         else await signIn(st.email, st.ticket);
       } catch (e) {
-        if (!wanted()) return;
+        if (!wanted2()) return;
         if (e.code === "conflict") {
           st.known = !st.known;
           if (st.known) await finish6(false);
@@ -7630,11 +7644,11 @@ ${title.toLowerCase()}`);
     }
     const ac = new AbortController();
     inflight.set(key, ac);
-    const timer2 = setTimeout(() => ac.abort(), REQUEST_TIMEOUT_MS);
+    const timer3 = setTimeout(() => ac.abort(), REQUEST_TIMEOUT_MS);
     apply(meetingId, reduce(m, { type: "start", step: "summarise", id: uid(), at: now2 }));
     try {
       const t2 = m.transcript;
-      const sent = { createdAt: t2.createdAt, updatedAt: t2.updatedAt };
+      const sent2 = { createdAt: t2.createdAt, updatedAt: t2.updatedAt };
       const data = await call("/v1/summarise", {
         method: "POST",
         signal: ac.signal,
@@ -7648,7 +7662,7 @@ ${title.toLowerCase()}`);
       const cur = meetingById(meetingId);
       if (!cur) return;
       apply(meetingId, reduce(cur, { type: "done", step: "summarise" }));
-      setMinutes(meetingId, data.minutes, data.actions, { transcriptUpdatedAt: sent.updatedAt });
+      setMinutes(meetingId, data.minutes, data.actions, { transcriptUpdatedAt: sent2.updatedAt });
     } catch (e) {
       settle2();
       const cur = meetingById(meetingId);
@@ -7661,7 +7675,7 @@ ${title.toLowerCase()}`);
       settle2();
     }
     function settle2() {
-      clearTimeout(timer2);
+      clearTimeout(timer3);
       inflight.delete(key);
     }
   }
@@ -9588,10 +9602,10 @@ ${xref}
     return `${one || "stackd-tasks"} ${day}.${ext}`;
   }
   function makeExport(state3, options2) {
-    const { boardIds, fields: wanted, format, now: now2 = /* @__PURE__ */ new Date() } = options2;
+    const { boardIds, fields: wanted2, format, now: now2 = /* @__PURE__ */ new Date() } = options2;
     const tasks = selectTasks(state3, options2);
     const records = tasks.map((t2) => taskValues(state3, t2));
-    const fields = EXPORT_FIELDS.map(([k]) => k).filter((k) => k === "title" || wanted.includes(k));
+    const fields = EXPORT_FIELDS.map(([k]) => k).filter((k) => k === "title" || wanted2.includes(k));
     const [, , ext, type] = FORMATS2.find(([k]) => k === format) || FORMATS2[0];
     const names = state3.lists.filter((l) => boardIds.includes(l.id)).map((l) => l.name);
     const at = now2.toISOString();
@@ -10490,6 +10504,199 @@ ${xref}
     });
   }
 
+  // src/stats.js
+  var PERIODS = [["week", "Week"], ["month", "Month"], ["year", "Year"]];
+  var dayOf2 = (ts) => toISO(new Date(ts));
+  var weekday2 = (iso2) => ((/* @__PURE__ */ new Date(`${iso2}T12:00:00`)).getDay() + 6) % 7;
+  function periodOf(period, today = todayISO()) {
+    const [y, m] = today.split("-");
+    if (period === "week") {
+      const start3 = addDays(today, -weekday2(today));
+      const names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+      return { start: start3, end: addDays(start3, 6), before: addDays(start3, -7), buckets: names.map((n, i) => ({ label: n.slice(0, 3), said: n, from: addDays(start3, i), to: addDays(start3, i) })) };
+    }
+    if (period === "month") {
+      const start3 = `${y}-${m}-01`, end = addDays(addMonths(start3, 1), -1), last2 = Number(end.slice(8));
+      const day = (d) => `${y}-${m}-${String(d).padStart(2, "0")}`;
+      return { start: start3, end, before: addMonths(start3, -1), buckets: [[1, 7], [8, 14], [15, 21], [22, last2]].map(([a, b]) => ({ label: `${a}–${b}`, said: `${a} to ${b}`, from: day(a), to: day(b) })) };
+    }
+    const start2 = `${y}-01-01`;
+    return {
+      start: start2,
+      end: `${y}-12-31`,
+      before: addMonths(start2, -12),
+      buckets: Array.from({ length: 12 }, (_, i) => {
+        const from = addMonths(start2, i);
+        const name = (/* @__PURE__ */ new Date(`${from}T12:00:00`)).toLocaleDateString("en-US", { month: "long" });
+        return { label: name.slice(0, 3), said: name, from, to: addDays(addMonths(start2, i + 1), -1) };
+      })
+    };
+  }
+  function completions({ tasks, lists, me: me2 = null }) {
+    const boards3 = new Map(lists.filter((l) => l.status !== "deleted").map((l) => [l.id, l]));
+    const mine = (t2, by) => !boards3.get(t2.listId).share || !!me2 && by === me2;
+    const out = [];
+    for (const t2 of tasks) {
+      if (t2.status === "deleted" || !boards3.has(t2.listId)) continue;
+      if (t2.done && t2.doneAt && mine(t2, t2.doneBy)) {
+        const w = workTime(t2);
+        out.push({ day: w.finished, listId: t2.listId, days: w.days, late: w.late });
+      }
+      for (const c of t2.completions || []) if (mine(t2, c.by)) out.push({ day: dayOf2(c.at), listId: t2.listId, days: null, late: null });
+    }
+    return out;
+  }
+  var within2 = (sorted, share) => sorted[Math.max(0, Math.ceil(share * sorted.length) - 1)];
+  var GROUPS = [["Same day", 0, 0], ["1–3 days", 1, 3], ["4–7 days", 4, 7], ["Longer", 8, Infinity]];
+  function statistics({ tasks, lists, me: me2 = null, period = "week", boardId = null, today = todayISO() }) {
+    const p = periodOf(period, today);
+    const every = completions({ tasks, lists, me: me2 });
+    const all = boardId ? every.filter((c) => c.listId === boardId) : every;
+    const now2 = all.filter((c) => c.day >= p.start && c.day <= p.end);
+    const since = every.reduce((min, c) => min === null || c.day < min ? c.day : min, null);
+    const dated = now2.filter((c) => c.late !== null);
+    const timed2 = now2.map((c) => c.days).filter((d) => d !== null).sort((a, b) => a - b);
+    const live = new Set(lists.filter((l) => l.status === "active" && (!boardId || l.id === boardId)).map((l) => l.id));
+    const longest = tasks.filter((t2) => t2.status === "active" && !t2.done && live.has(t2.listId)).map((t2) => ({ task: t2, ...workTime(t2, today) })).filter((x) => x.state === "doing" && x.days > 0).sort((a, b) => b.days - a.days || a.task.order - b.task.order).slice(0, 5).map(({ task, days }) => ({ task, days }));
+    return {
+      ...p,
+      since,
+      completed: now2.length,
+      /* null when nothing was recorded yet back then: "0 the week before" would not be true */
+      previous: since && since < p.start ? all.filter((c) => c.day >= p.before && c.day < p.start).length : null,
+      onTime: dated.length ? Math.round(100 * dated.filter((c) => c.late === 0).length / dated.length) : null,
+      buckets: p.buckets.map((b) => ({ ...b, n: now2.filter((c) => c.day >= b.from && c.day <= b.to).length })),
+      boards: lists.map((l) => ({ list: l, n: now2.filter((c) => c.listId === l.id).length })).filter((x) => x.n).sort((a, b) => b.n - a.n),
+      time: timed2.length ? {
+        n: timed2.length,
+        half: within2(timed2, 0.5),
+        most: timed2.length >= 5 ? within2(timed2, 0.85) : null,
+        // of fewer, "85%" says nothing
+        groups: GROUPS.map(([label, a, b]) => ({ label, n: timed2.filter((d) => d >= a && d <= b).length }))
+      } : null,
+      longest
+    };
+  }
+
+  // src/widgets.js
+  var plugin7 = () => {
+    const cap2 = globalThis.Capacitor;
+    const p = cap2?.isNativePlatform?.() ? cap2.Plugins?.Widgets : null;
+    return typeof p?.write === "function" ? p : null;
+  };
+  var possible2 = () => !!plugin7();
+  var NAMES_KEY = "stackd-widget-names";
+  var namesShown = () => setting() === "off" || localStorage.getItem(NAMES_KEY) === "1";
+  function showNames(on) {
+    if (on) localStorage.setItem(NAMES_KEY, "1");
+    else localStorage.removeItem(NAMES_KEY);
+    syncWidgets({ now: true });
+  }
+  var MAX_TASKS = 1e3;
+  var MAX_TITLE = 140;
+  function snapshot({ names = namesShown(), today = todayISO() } = {}) {
+    if (!S.onboarded) return { v: 1, ready: false, names: true, dayFirst: true, boards: [], tasks: [], done: {} };
+    const lists = activeLists(), place2 = /* @__PURE__ */ new Map(), open5 = /* @__PURE__ */ new Map();
+    for (const l of lists) {
+      const mine = sortedTasks(l.id).filter((t2) => !t2.done);
+      open5.set(l.id, mine.length);
+      mine.forEach((t2, i) => place2.set(t2.id, i));
+    }
+    const done3 = {}, from = addDays(today, -7);
+    for (const c of completions({ tasks: S.tasks, lists: S.lists, me: me() })) if (c.day >= from) done3[c.day] = (done3[c.day] || 0) + 1;
+    return {
+      v: 1,
+      ready: true,
+      names,
+      dayFirst: S.dateFormat === "dmy",
+      /* counted: does a tick here count in "Done this week", as in Statistics */
+      boards: lists.map((l) => ({ id: l.id, name: l.name, open: open5.get(l.id), counted: !l.share || !!me() })),
+      tasks: agendaGroups({ today, sort: "soonest" }).flatMap((g) => g.tasks).slice(0, MAX_TASKS).map((t2) => ({
+        id: t2.id,
+        board: t2.listId,
+        n: place2.get(t2.id) ?? 0,
+        title: names ? [...String(t2.title)].slice(0, MAX_TITLE).join("") : "",
+        ...t2.due ? { due: t2.due } : {},
+        ...t2.due && t2.dueTime ? { time: t2.dueTime } : {}
+      })),
+      done: done3
+    };
+  }
+  var sent = null;
+  var timer2 = null;
+  function syncWidgets({ now: now2 = false } = {}) {
+    if (!plugin7()) return;
+    clearTimeout(timer2);
+    timer2 = now2 ? (send(), null) : setTimeout(send, 800);
+  }
+  function send() {
+    timer2 = null;
+    const json2 = JSON.stringify(snapshot());
+    if (json2 === sent) return Promise.resolve();
+    sent = json2;
+    return Promise.resolve(plugin7()?.write({ json: json2 })).catch(() => {
+      sent = null;
+    });
+  }
+  var taking = null;
+  function takeTicks() {
+    const p = plugin7();
+    if (!p) return Promise.resolve(0);
+    return taking ||= (async () => {
+      let n = 0;
+      try {
+        const ticks = (await p.ticks())?.ticks || [];
+        for (const t2 of ticks) if (tickedInWidget(t2)) n++;
+        if (n) commit();
+        if (ticks.length) {
+          clearTimeout(timer2);
+          await send();
+          await p.clear({ ids: ticks.map((t2) => t2.id) });
+        }
+      } catch {
+      }
+      taking = null;
+      return n;
+    })();
+  }
+  function readPath(path) {
+    const m = /^\/(task|board)\/([\w-]{1,80})$/.exec(String(path || ""));
+    if (m) return m[1] === "task" ? taskById(m[2]) ? { kind: "task", id: m[2] } : { kind: "home" } : listById(m[2])?.status === "active" ? { kind: "board", id: m[2] } : { kind: "home" };
+    return { kind: { "/add": "add", "/voice": "voice", "/stats": "stats" }[path] || "home" };
+  }
+  var wanted = null;
+  var goTo = null;
+  var mayGo = () => true;
+  function retry() {
+    if (!wanted || !goTo || !mayGo()) return;
+    const { kind, id } = readPath(wanted);
+    wanted = null;
+    goTo[kind](id);
+  }
+  async function initWidgets({ go, ready: ready2 }) {
+    const p = plugin7();
+    if (!p) return;
+    goTo = go;
+    mayGo = ready2;
+    const want = (path) => {
+      if (path) {
+        wanted = path;
+        retry();
+      }
+    };
+    p.addListener?.("open", (e) => want(e?.path));
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") takeTicks();
+      else syncWidgets({ now: true });
+    });
+    await takeTicks();
+    syncWidgets({ now: true });
+    try {
+      want((await p.opened())?.path);
+    } catch {
+    }
+  }
+
   // src/ui/lockscreen.js
   function lockHTML() {
     return `
@@ -10526,9 +10733,19 @@ ${xref}
           <div class="set-text"><span class="set-title">${esc(label)}</span><span class="set-sub">${now2 === "off" ? `The app opens without asking. It can ask for ${name} first.` : `${name} opens it on this device. It locks the screen; it does not encrypt your data.`}</span></div>
           <button class="btn btn-sm btn-secondary" data-lock-after aria-haspopup="menu" aria-label="Change the app lock">Change</button>
         </div>
+        ${possible2() && now2 !== "off" ? `
+        <div class="set-row set-wrap">
+          <span class="lrow-icon">${icon("eye", 18)}</span>
+          <div class="set-text"><span class="set-title" id="widget-names">Show task names in widgets</span><span class="set-sub">${namesShown() ? "Anyone who sees this iPhone’s screen can read them." : "Widgets show only how many there are."}</span></div>
+          <button class="switch" role="switch" aria-checked="${namesShown()}" aria-labelledby="widget-names" data-widget-names></button>
+        </div>` : ""}
       </div>`;
   }
   function bindLockSection(root = app) {
+    root.querySelector("[data-widget-names]")?.addEventListener("click", () => {
+      showNames(!namesShown());
+      rerender();
+    });
     const btn = root.querySelector("[data-lock-after]");
     if (!btn) return;
     status2().then(({ kind }) => root.querySelectorAll("[data-lock-name]").forEach((n) => {
@@ -10544,7 +10761,9 @@ ${xref}
           noticeDialog("Nothing to unlock with yet", onMac() ? "Set a password for this Mac first: System Settings › Touch ID & Password, or Login Password on a Mac without Touch ID." : isDesktop() ? "Set up Windows Hello first: Windows Settings › Accounts › Sign-in options. A face, a fingerprint or a PIN for Windows will do." : "Set a passcode on this iPhone first: Settings › Face ID & Passcode.");
           return;
         }
+        if (r === "ok" && v === "off") showNames(false);
         if (r === "ok") {
+          syncWidgets({ now: true });
           toast(v === "off" ? "App lock is off" : `App lock: ${label.toLowerCase()}`);
           rerender();
         }
@@ -10957,10 +11176,10 @@ ${xref}
     const input = root.querySelector("[data-search]");
     if (!input) return;
     const clearBtn = root.querySelector("[data-search-clear]");
-    let timer2 = null;
+    let timer3 = null;
     const apply2 = (value) => {
-      clearTimeout(timer2);
-      timer2 = null;
+      clearTimeout(timer3);
+      timer3 = null;
       if (value === UI.query) return;
       UI.query = value;
       UI.searchFocus = true;
@@ -10968,8 +11187,8 @@ ${xref}
       rerender();
     };
     input.addEventListener("input", () => {
-      clearTimeout(timer2);
-      timer2 = setTimeout(() => apply2(input.value), 150);
+      clearTimeout(timer3);
+      timer3 = setTimeout(() => apply2(input.value), 150);
       clearBtn?.classList.toggle("hidden", !input.value && isDesktop2.matches);
     });
     input.addEventListener("keydown", (e) => {
@@ -12152,11 +12371,11 @@ ${xref}
       return;
     }
     bindScrollShadow();
-    let timer2 = null;
+    let timer3 = null;
     const flush = () => {
-      if (!timer2) return;
-      clearTimeout(timer2);
-      timer2 = null;
+      if (!timer3) return;
+      clearTimeout(timer3);
+      timer3 = null;
       updateNote(n.id, { title: n.title, body: n.body, color: n.color, tags: n.tags, checklist: n.checklist });
       const d = app.querySelector("[data-dates]");
       if (d) d.textContent = datesLine(n);
@@ -12167,8 +12386,8 @@ ${xref}
       if (patch2.checklist !== void 0 && patch2.checklist !== null) patch2 = { ...patch2, checklist: authoringOrder(n.checklist, patch2.checklist) };
       Object.assign(n, patch2);
       n.updatedAt = Date.now();
-      clearTimeout(timer2);
-      timer2 = setTimeout(flush, 500);
+      clearTimeout(timer3);
+      timer3 = setTimeout(flush, 500);
     };
     const host = app.querySelector("[data-editor-host]");
     bindEditor(host, { mode: "detail", get: () => view(n), set: set3, resortOnToggle: true });
@@ -13296,12 +13515,12 @@ ${xref}
       }
     });
     if (readOnly) return;
-    let timer2 = null;
+    let timer3 = null;
     const pending = {};
     const flush = () => {
-      if (!timer2) return;
-      clearTimeout(timer2);
-      timer2 = null;
+      if (!timer3) return;
+      clearTimeout(timer3);
+      timer3 = null;
       editMinutes(m.id, { ...pending });
       Object.keys(pending).forEach((k) => delete pending[k]);
     };
@@ -13311,8 +13530,8 @@ ${xref}
         grow(ta);
         const key = ta.dataset.min;
         pending[key] = key === "summary" ? ta.value : ta.value.split("\n").map((s) => s.trim()).filter(Boolean);
-        clearTimeout(timer2);
-        timer2 = setTimeout(flush, 500);
+        clearTimeout(timer3);
+        timer3 = setTimeout(flush, 500);
       });
       ta.addEventListener("blur", flush);
     });
@@ -13480,11 +13699,11 @@ ${xref}
         return;
       }
       const title = el.querySelector("[data-title]");
-      let timer2 = null;
+      let timer3 = null;
       const flush = () => {
-        if (!timer2) return;
-        clearTimeout(timer2);
-        timer2 = null;
+        if (!timer3) return;
+        clearTimeout(timer3);
+        timer3 = null;
         editAction(m.id, a.id, { title: title.value });
       };
       const grow2 = () => {
@@ -13494,8 +13713,8 @@ ${xref}
       grow2();
       title.addEventListener("input", () => {
         grow2();
-        clearTimeout(timer2);
-        timer2 = setTimeout(flush, 500);
+        clearTimeout(timer3);
+        timer3 = setTimeout(flush, 500);
       });
       title.addEventListener("blur", flush);
       title.addEventListener("keydown", (e) => {
@@ -13698,18 +13917,18 @@ ${xref}
     }
     bindScrollShadow();
     const input = app.querySelector("[data-title]");
-    let timer2 = null;
+    let timer3 = null;
     const flush = () => {
-      if (!timer2) return;
-      clearTimeout(timer2);
-      timer2 = null;
+      if (!timer3) return;
+      clearTimeout(timer3);
+      timer3 = null;
       updateMeeting(m.id, { title: input.value });
     };
     flushCurrent2 = flush;
     editing3 = m.id;
     input.addEventListener("input", () => {
-      clearTimeout(timer2);
-      timer2 = setTimeout(flush, 500);
+      clearTimeout(timer3);
+      timer3 = setTimeout(flush, 500);
     });
     input.addEventListener("blur", flush);
     input.addEventListener("keydown", (e) => {
@@ -13933,19 +14152,19 @@ ${xref}
   var FIRST_WORD_MS = 5e3;
   var STOP_GRACE_MS = 3e3;
   var cap = () => globalThis.Capacitor;
-  var plugin7 = () => cap()?.Plugins?.SpeechRecognition;
+  var plugin8 = () => cap()?.Plugins?.SpeechRecognition;
   var native3 = () => !!cap()?.isNativePlatform?.();
   var BrowserSR = () => globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
   var browserOnDevice = (SR) => !!SR && typeof SR.available === "function" && "processLocally" in (SR.prototype || {});
   function engine() {
-    if (native3()) return typeof plugin7()?.start === "function" ? "native" : "none";
+    if (native3()) return typeof plugin8()?.start === "function" ? "native" : "none";
     return browserOnDevice(BrowserSR()) ? "browser" : "none";
   }
   async function status3() {
     const kind = engine();
     if (kind === "none") return { engine: kind, state: "none", permission: null };
     if (kind === "native") {
-      const p = plugin7();
+      const p = plugin8();
       let permission = "prompt", onDevice = false;
       try {
         permission = (await p.checkPermissions())?.speechRecognition || "prompt";
@@ -13970,17 +14189,17 @@ ${xref}
   async function askPermission() {
     if (engine() !== "native") return "granted";
     try {
-      return (await plugin7().requestPermissions())?.speechRecognition || "denied";
+      return (await plugin8().requestPermissions())?.speechRecognition || "denied";
     } catch {
       return "denied";
     }
   }
   function makeSession({ pauseMs = PAUSE_MS, firstWordMs = FIRST_WORD_MS, onWords, onEnd, stopEngine, now: now2 = () => Date.now(), timers = globalThis }) {
     const startedAt = now2();
-    let text2 = "", firstAt = null, how = null, stopping = false, done3 = false, timer2 = null, grace = null;
+    let text2 = "", firstAt = null, how = null, stopping = false, done3 = false, timer3 = null, grace = null;
     const clear = () => {
-      if (timer2) timers.clearTimeout(timer2);
-      timer2 = null;
+      if (timer3) timers.clearTimeout(timer3);
+      timer3 = null;
     };
     const stop = (why) => {
       if (done3 || stopping) return;
@@ -13995,7 +14214,7 @@ ${xref}
     };
     const arm2 = (ms, why) => {
       clear();
-      timer2 = timers.setTimeout(() => stop(why), ms);
+      timer3 = timers.setTimeout(() => stop(why), ms);
     };
     const finish6 = (extra = {}) => {
       if (done3) return;
@@ -14065,7 +14284,7 @@ ${xref}
     return { tap: () => session2.tap(), cancel: () => session2.cancel() };
   }
   async function startNative2(session2, hints2, wire) {
-    const p = plugin7();
+    const p = plugin8();
     const handles = [];
     wire(() => {
       p.stop().catch(() => {
@@ -14467,7 +14686,7 @@ ${xref}
   }
 
   // src/voice/parse.js
-  var MAX_TITLE = 200;
+  var MAX_TITLE2 = 200;
   var DONE = "done";
   function words(text2) {
     const out = [];
@@ -14869,7 +15088,7 @@ ${xref}
     const [first, ...rest] = runs;
     let title = first ? capital(said(text2, toks, first[0], first[1])) : "";
     const extra = rest.map(([a, b]) => said(text2, toks, a, b));
-    if (title.length > MAX_TITLE) title = title.slice(0, MAX_TITLE).trimEnd();
+    if (title.length > MAX_TITLE2) title = title.slice(0, MAX_TITLE2).trimEnd();
     const needs = [];
     if (!title) needs.push("title");
     if (!st.board) needs.push("board");
@@ -14941,7 +15160,7 @@ ${xref}
     const body = bodyAt >= 0 ? capital(said(text2, toks, bodyAt, ws.length)) : "";
     const notes = [];
     if (!title && !body) notes.push("The note has no words yet.");
-    return { kind: "note", title: title.slice(0, MAX_TITLE), body, notes, needs: title || body ? [] : ["title"] };
+    return { kind: "note", title: title.slice(0, MAX_TITLE2), body, notes, needs: title || body ? [] : ["title"] };
   }
   var COLUMN_LEAD = [
     "with the columns",
@@ -15180,7 +15399,7 @@ ${xref}
         if (ws[p2] !== "to" && ws[p2] !== "as") continue;
         const t3 = target(text2, toks, ws, a, p2, tasks);
         if (t3 && t3.end === p2) {
-          newTitle = capital(said(text2, toks, p2 + 1, b)).slice(0, MAX_TITLE);
+          newTitle = capital(said(text2, toks, p2 + 1, b)).slice(0, MAX_TITLE2);
           return { kind: "change", op, target: { said: t3.said, item: t3.item, choices: t3.choices }, parts: { said: ["title"], newTitle }, notes };
         }
       }
@@ -16019,17 +16238,17 @@ ${xref}
     if (!card) return;
     const body = card.querySelector("[data-desc-body]");
     const tools = card.querySelector(".desc-tools");
-    let timer2 = null;
+    let timer3 = null;
     const flush = () => {
-      if (!timer2) return;
-      clearTimeout(timer2);
-      timer2 = null;
+      if (!timer3) return;
+      clearTimeout(timer3);
+      timer3 = null;
       setDescription(t2.id, body.innerHTML, { quiet: true });
     };
     flushDescription = flush;
     const changed = () => {
-      clearTimeout(timer2);
-      timer2 = setTimeout(flush, 500);
+      clearTimeout(timer3);
+      timer3 = setTimeout(flush, 500);
     };
     const editing4 = (on) => {
       tools.hidden = !on;
@@ -16729,80 +16948,6 @@ ${xref}
     });
   }
 
-  // src/stats.js
-  var PERIODS = [["week", "Week"], ["month", "Month"], ["year", "Year"]];
-  var dayOf2 = (ts) => toISO(new Date(ts));
-  var weekday2 = (iso2) => ((/* @__PURE__ */ new Date(`${iso2}T12:00:00`)).getDay() + 6) % 7;
-  function periodOf(period, today = todayISO()) {
-    const [y, m] = today.split("-");
-    if (period === "week") {
-      const start3 = addDays(today, -weekday2(today));
-      const names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-      return { start: start3, end: addDays(start3, 6), before: addDays(start3, -7), buckets: names.map((n, i) => ({ label: n.slice(0, 3), said: n, from: addDays(start3, i), to: addDays(start3, i) })) };
-    }
-    if (period === "month") {
-      const start3 = `${y}-${m}-01`, end = addDays(addMonths(start3, 1), -1), last2 = Number(end.slice(8));
-      const day = (d) => `${y}-${m}-${String(d).padStart(2, "0")}`;
-      return { start: start3, end, before: addMonths(start3, -1), buckets: [[1, 7], [8, 14], [15, 21], [22, last2]].map(([a, b]) => ({ label: `${a}–${b}`, said: `${a} to ${b}`, from: day(a), to: day(b) })) };
-    }
-    const start2 = `${y}-01-01`;
-    return {
-      start: start2,
-      end: `${y}-12-31`,
-      before: addMonths(start2, -12),
-      buckets: Array.from({ length: 12 }, (_, i) => {
-        const from = addMonths(start2, i);
-        const name = (/* @__PURE__ */ new Date(`${from}T12:00:00`)).toLocaleDateString("en-US", { month: "long" });
-        return { label: name.slice(0, 3), said: name, from, to: addDays(addMonths(start2, i + 1), -1) };
-      })
-    };
-  }
-  function completions({ tasks, lists, me: me2 = null }) {
-    const boards3 = new Map(lists.filter((l) => l.status !== "deleted").map((l) => [l.id, l]));
-    const mine = (t2, by) => !boards3.get(t2.listId).share || !!me2 && by === me2;
-    const out = [];
-    for (const t2 of tasks) {
-      if (t2.status === "deleted" || !boards3.has(t2.listId)) continue;
-      if (t2.done && t2.doneAt && mine(t2, t2.doneBy)) {
-        const w = workTime(t2);
-        out.push({ day: w.finished, listId: t2.listId, days: w.days, late: w.late });
-      }
-      for (const c of t2.completions || []) if (mine(t2, c.by)) out.push({ day: dayOf2(c.at), listId: t2.listId, days: null, late: null });
-    }
-    return out;
-  }
-  var within2 = (sorted, share) => sorted[Math.max(0, Math.ceil(share * sorted.length) - 1)];
-  var GROUPS = [["Same day", 0, 0], ["1–3 days", 1, 3], ["4–7 days", 4, 7], ["Longer", 8, Infinity]];
-  function statistics({ tasks, lists, me: me2 = null, period = "week", boardId = null, today = todayISO() }) {
-    const p = periodOf(period, today);
-    const every = completions({ tasks, lists, me: me2 });
-    const all = boardId ? every.filter((c) => c.listId === boardId) : every;
-    const now2 = all.filter((c) => c.day >= p.start && c.day <= p.end);
-    const since = every.reduce((min, c) => min === null || c.day < min ? c.day : min, null);
-    const dated = now2.filter((c) => c.late !== null);
-    const timed2 = now2.map((c) => c.days).filter((d) => d !== null).sort((a, b) => a - b);
-    const live = new Set(lists.filter((l) => l.status === "active" && (!boardId || l.id === boardId)).map((l) => l.id));
-    const longest = tasks.filter((t2) => t2.status === "active" && !t2.done && live.has(t2.listId)).map((t2) => ({ task: t2, ...workTime(t2, today) })).filter((x) => x.state === "doing" && x.days > 0).sort((a, b) => b.days - a.days || a.task.order - b.task.order).slice(0, 5).map(({ task, days }) => ({ task, days }));
-    return {
-      ...p,
-      since,
-      completed: now2.length,
-      /* null when nothing was recorded yet back then: "0 the week before" would not be true */
-      previous: since && since < p.start ? all.filter((c) => c.day >= p.before && c.day < p.start).length : null,
-      onTime: dated.length ? Math.round(100 * dated.filter((c) => c.late === 0).length / dated.length) : null,
-      buckets: p.buckets.map((b) => ({ ...b, n: now2.filter((c) => c.day >= b.from && c.day <= b.to).length })),
-      boards: lists.map((l) => ({ list: l, n: now2.filter((c) => c.listId === l.id).length })).filter((x) => x.n).sort((a, b) => b.n - a.n),
-      time: timed2.length ? {
-        n: timed2.length,
-        half: within2(timed2, 0.5),
-        most: timed2.length >= 5 ? within2(timed2, 0.85) : null,
-        // of fewer, "85%" says nothing
-        groups: GROUPS.map(([label, a, b]) => ({ label, n: timed2.filter((d) => d >= a && d <= b).length }))
-      } : null,
-      longest
-    };
-  }
-
   // src/ui/stats.js
   var TITLE2 = "Statistics";
   var view2 = { period: "week", boardId: null };
@@ -17235,17 +17380,17 @@ ${xref}
   var HOLD_MS2 = 500;
   function bindAddButton(btn) {
     if (!btn) return;
-    let timer2 = null, held = false;
+    let timer3 = null, held = false;
     const stop = () => {
-      clearTimeout(timer2);
-      timer2 = null;
+      clearTimeout(timer3);
+      timer3 = null;
     };
     btn.addEventListener("pointerdown", (e) => {
       if (e.button !== 0) return;
       held = false;
       stop();
-      timer2 = setTimeout(() => {
-        timer2 = null;
+      timer3 = setTimeout(() => {
+        timer3 = null;
         held = true;
         buzz("LIGHT");
         openVoice();
@@ -17535,6 +17680,7 @@ ${xref}
   setAfterCommit(() => {
     syncReminders();
     request2("edit");
+    syncWidgets();
   });
   var NO_SPACE = "Stack'd has run out of space on this device. Empty Deleted or remove old tasks; new changes are not saved until then.";
   setSaveFailed(() => {
@@ -17554,8 +17700,12 @@ ${xref}
     }
     syncInert();
     render();
-    if (wasLocked && !on) request2("unlock");
+    const opened = wasLocked && !on;
     wasLocked = on;
+    if (opened) {
+      request2("unlock");
+      retry();
+    }
   });
   onGone((name) => toast(`You are no longer on “${name}”`, { ms: 6e3 }));
   var shownInvites = "";
@@ -17886,4 +18036,33 @@ ${xref}
   render();
   launchDone();
   initReminders({ openTask });
+  function goTo2(screen) {
+    leftAt = null;
+    goHome();
+    UI.screen = screen;
+    rerender();
+  }
+  initWidgets({
+    ready: () => S.onboarded && !locked() && !waiting(),
+    go: Object.fromEntries(Object.entries({
+      task: openTask,
+      board: (id) => {
+        S.currentList = id;
+        goTo2("list");
+        commit();
+      },
+      stats: () => goTo2("stats"),
+      home: () => goTo2(HOME),
+      add: () => {
+        goTo2(HOME);
+        openSheet();
+      },
+      voice: () => {
+        goTo2(HOME);
+        openVoice();
+      }
+    }).map(([k, fn]) => [k, (id) => {
+      if (!halfDone()) fn(id);
+    }]))
+  });
 })();

@@ -29,6 +29,7 @@ const SHELL = [
   'src/dates.js',
   'src/worktime.js',
   'src/stats.js',
+  'src/widgets.js',
   'src/store.js',
   'src/reminders.js',
   'src/notify.js',

@@ -6,6 +6,7 @@
 import { app, esc } from '../util.js';
 import { icon } from './icons.js';
 import * as lock from '../lock.js';
+import * as widgets from '../widgets.js';
 import * as deviceauth from '../deviceauth.js';
 import { openMenu, toast, noticeDialog } from './primitives.js';
 import { isDesktop, onMac } from '../desktop.js';
@@ -48,10 +49,19 @@ export function lockSectionHTML() {
             : `${name} opens it on this device. It locks the screen; it does not encrypt your data.`}</span></div>
           <button class="btn btn-sm btn-secondary" data-lock-after aria-haspopup="menu" aria-label="Change the app lock">Change</button>
         </div>
+        ${widgets.possible() && now !== 'off' ? `
+        <div class="set-row set-wrap">
+          <span class="lrow-icon">${icon('eye', 18)}</span>
+          <div class="set-text"><span class="set-title" id="widget-names">Show task names in widgets</span><span class="set-sub">${widgets.namesShown()
+            ? 'Anyone who sees this iPhone’s screen can read them.'
+            : 'Widgets show only how many there are.'}</span></div>
+          <button class="switch" role="switch" aria-checked="${widgets.namesShown()}" aria-labelledby="widget-names" data-widget-names></button>
+        </div>` : ''}
       </div>`;
 }
 
 export function bindLockSection(root = app) {
+  root.querySelector('[data-widget-names]')?.addEventListener('click', () => { widgets.showNames(!widgets.namesShown()); rerender(); });
   const btn = root.querySelector('[data-lock-after]');
   if (!btn) return;
   deviceauth.status().then(({ kind }) => root.querySelectorAll('[data-lock-name]').forEach((n) => { n.textContent = deviceauth.nameOf(kind); }));
@@ -68,7 +78,8 @@ export function bindLockSection(root = app) {
           : 'Set a passcode on this iPhone first: Settings › Face ID & Passcode.');
         return;
       }
-      if (r === 'ok') { toast(v === 'off' ? 'App lock is off' : `App lock: ${label.toLowerCase()}`); rerender(); }
+      if (r === 'ok' && v === 'off') widgets.showNames(false);   // turned on again, the names are hidden again
+      if (r === 'ok') { widgets.syncWidgets({ now: true }); toast(v === 'off' ? 'App lock is off' : `App lock: ${label.toLowerCase()}`); rerender(); }
     },
   }))));
 }

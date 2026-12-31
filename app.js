@@ -40,6 +40,8 @@ import { isRecording, recordingMeetingId } from './src/ui/recorder.js';
 import { toast, dismissToast, noticeDialog, focusKey, refocus, caretOf, putCaret, syncInert } from './src/ui/primitives.js';
 import { openPlanRequired, openAllowanceUsed } from './src/ui/paywall.js';
 import { openVoice } from './src/ui/voice.js';
+import { openSheet } from './src/ui/addsheet.js';
+import { initWidgets, syncWidgets, retry as widgetTap } from './src/widgets.js';
 import { bindSwipeRight, bindSwipeLeft, slideTo } from './src/ui/gestures.js';
 import * as agesignal from './src/agesignal.js';
 import { approvalHTML, bindApproval } from './src/ui/approval.js';
@@ -169,7 +171,7 @@ function draw() {
 
 setRenderer(render);
 /* after every commit: native reminders in step, and sync within 2 s of an edit (AC-05.4) */
-setAfterCommit(() => { syncReminders(); sync.request('edit'); });
+setAfterCommit(() => { syncReminders(); sync.request('edit'); syncWidgets(); });
 /* 1.7.0 (BUG-32): in a dialog, whole (a toast cut it to one line; decision 42),
    and again while saving keeps failing (the store says when), never twice at once */
 const NO_SPACE = "Stack'd has run out of space on this device. Empty Deleted or remove old tasks; new changes are not saved until then.";
@@ -192,8 +194,9 @@ lock.onLockChange((on) => {
   }
   syncInert();   // 1.7.0 (BUG-55): and the lock screen is not left inert behind them
   render();
-  if (wasLocked && !on) sync.request('unlock');
+  const opened = wasLocked && !on;
   wasLocked = on;
+  if (opened) { sync.request('unlock'); widgetTap(); }   // a widget was tapped while it was locked
 });
 /* shared boards (PRD-improvements US-12): a board that left this device says so once;
    a new invitation redraws the menu and the dot */
@@ -526,3 +529,18 @@ systemDark.addEventListener('change', render); // theme 'system' follows the OS 
 render();
 launchDone();   // the first screen is drawn: the launch screen fades out (PRD 1.7.0 §15)
 initReminders({ openTask });
+/* a tap on a widget (PRD 1.7.0 §19): where it leads, once the app is open
+   and nothing is half done. Over an open sheet or a recording it is dropped:
+   the app is in front, and what was being written stays. */
+function goTo(screen) { leftAt = null; goHome(); UI.screen = screen; rerender(); }
+initWidgets({
+  ready: () => S.onboarded && !lock.locked() && !agesignal.waiting(),
+  go: Object.fromEntries(Object.entries({
+    task: openTask,
+    board: (id) => { S.currentList = id; goTo('list'); commit(); },
+    stats: () => goTo('stats'),
+    home: () => goTo(HOME),
+    add: () => { goTo(HOME); openSheet(); },
+    voice: () => { goTo(HOME); openVoice(); },
+  }).map(([k, fn]) => [k, (id) => { if (!halfDone()) fn(id); }])),
+});

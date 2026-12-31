@@ -1,0 +1,25 @@
+{
+  "name": "stackd-widgets",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Hands the iPhone widgets what they show and takes in what was ticked there, through the App Group (PRD 1.7.0 decision 191).",
+  "license": "UNLICENSED",
+  "files": [
+    "ios/Sources",
+    "Package.swift",
+    "StackdWidgets.podspec"
+  ],
+  "keywords": [
+    "capacitor",
+    "plugin",
+    "native"
+  ],
+  "peerDependencies": {
+    "@capacitor/core": ">=8.0.0"
+  },
+  "capacitor": {
+    "ios": {
+      "src": "ios"
+    }
+  }
+}

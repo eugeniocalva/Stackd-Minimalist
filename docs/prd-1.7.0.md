@@ -1847,6 +1847,15 @@ only from five tasks with a start. The longest in progress takes every board in
 Boards, shared ones too. Until `doneBy` is switched on (J5), finished tasks on
 shared boards are not counted.
 
+**J4, the widgets, is being drawn (2026-12-31).** The widgets are in
+`widgets/ios` (SwiftUI), the app's side in `src/widgets.js` and
+`plugins/widgets`, checked by `check-widgets`. `scripts/ios/add-widgets.rb` adds
+them to the iPhone project. "iOS to TestFlight" has a "widget pictures" option:
+it draws them with their own code in the iPhone simulator and compiles the app
+with them, without signing. Not in a TestFlight build yet: the App Group, the
+widget's App ID and the signing come after the owner has chosen the design.
+One change from the plan: the widgets need iOS 17; on iOS 16 there are none.
+
 ### 19.7 Sources (read 2026-12-31)
 
 [Todoist widgets](https://www.todoist.com/help/articles/use-a-todoist-widget-on-an-apple-device-ptRdme),
