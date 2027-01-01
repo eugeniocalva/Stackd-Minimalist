@@ -3,7 +3,7 @@
    the app's sync engine end to end against the real proxy Worker on an
    in-memory SQL database, with a second "device" speaking HTTP. */
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 
 const mem = new Map();
 globalThis.localStorage = {
@@ -244,6 +244,14 @@ assert.equal(n.color, null, 'an unknown colour is dropped');
     assert.equal(store.taskById(T.id).doneAt ?? null, null, 'finished there: it did not say when, and nothing is made up');
     pushes = []; await sync.now();
     assert.ok(pushes.every((n) => n === 0), 'and nothing goes back and forth');
+  }
+
+  /* who finished a card on a shared board: a code, never the account's id, which a plan is tied to (decision 202) */
+  {
+    const ids = ['3f0e8a52-7c11-4b0e-9d55-0c6c6a1b2f01', '3f0e8a52-7c11-4b0e-9d55-0c6c6a1b2f02'], codes = ids.map(sync.finisherCode);
+    assert.notEqual(codes[0], codes[1]); assert.equal(codes[0], sync.finisherCode(ids[0]), 'the same on every device');
+    assert.ok(codes.every((c) => /^[0-9a-f]{1,14}$/.test(c)), 'too short to hold an id'); assert.equal(sync.finisherCode(null), null);
+    assert.match(readFileSync(new URL('../app.js', import.meta.url), 'utf8'), /setWho\(\(\) => sync\.finisherCode\(account\.current\(\)\?\.userId\)\)/);
   }
 
   /* what the import guide remembers travels with the settings (PRD 1.7.0 §06.4, decision 19) */

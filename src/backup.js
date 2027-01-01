@@ -198,7 +198,7 @@ function cleanPriority(r) {
   return { id, name: text(r.name, 24).trim() || 'Priority', color: pick(r.color, PRIORITY_COLORS, 'gray') };
 }
 
-const who = (v) => (typeof v === 'string' && ID.test(v) ? v : null);   // an account's id
+const who = (v) => (typeof v === 'string' && ID.test(v) ? v : null);   // a person's code (sync.js, finisherCode)
 function cleanTask(r, i, ctx) {
   obj(r, 'a task that is not a record');
   const board = ctx.boards.get(r.listId) || ctx.firstBoard;

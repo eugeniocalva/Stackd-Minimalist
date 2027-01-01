@@ -1506,6 +1506,17 @@ for a privacy page that opens.
   instead of being sent on); then `main` and the studio website, on the
   owner's go.
 
+#### H3 and H5, prepared (2027-01-01)
+
+- **Store package:** `scripts/desktop-msix.mjs` packs the Windows program for
+  the Microsoft Store. Tried here with a test identity: it packs, and
+  Microsoft's tool accepts the manifest. **Not installed or started yet**; that
+  needs the owner at the PC. The three real identity values come from Partner
+  Center once the name is reserved; then a job is added to `desktop.yml`.
+- **Store texts, privacy answers and reviewer's notes:** a draft in
+  [store-listing.md](store-listing.md), with six questions (L-1 to L-6) for the
+  owner. Nothing is entered anywhere.
+
 ### 17.3 The owner's steps
 
 Claude gives each one click by click when its phase starts. Accounts,
@@ -1558,7 +1569,7 @@ in stackd-site. Pushing stackd-site's `main` is what publishes it.
 | H-4 | Transcription understands English only today: add other languages before selling it, or say so in the listing | H4 |
 | H-5 | How long the old github.io address stays | H2 |
 | H-6 | The publisher name in the Microsoft Store | H3 |
-| H-7 | Listing text, category, and the screenshots, shown as mock-ups first | H3, H5 |
+| H-7 | Listing text, category, and the screenshots, shown as mock-ups first. Text drafted in [store-listing.md](store-listing.md), questions L-1 to L-6 | H3, H5 |
 
 ### 17.6 Risks
 
@@ -1781,6 +1792,9 @@ Asked by the owner on 2026-12-31; researched, drawn and decided the same day.
 | 197 | A task ticked in a widget | Stays crossed out for about 6 seconds, a second tap takes the tick back; then it goes and the next one moves up |
 | 198 | The Add widget | One button; New task or Add by voice is chosen in Edit Widget, New task to start with |
 | 199 | Which iPhones have widgets | iOS 17 and newer; none on older ones, where the app itself still runs |
+| 200 | Moving through the dates in Statistics | As Stack'd Finance's Analytics: ‹ the period › under the title; an arrow goes one period back or on, a tap on the name opens Week, Month or Year and "Custom range…", and "This week" brings you back. Not into the future, where nothing can be finished yet. "In progress the longest" shows only for a period with today in it, because it is about today (asked 2027-01-01) |
+| 201 | Adding by voice from the Home Screen | Its own widget, "Add by voice", for the Home Screen and the Lock Screen; the choice inside the Add widget (198) stays (asked 2027-01-01) |
+| 202 | How a shared card says who finished it | A one-way code made from the account, never the account's id: the others on the board receive it, and a plan is tied to the id (found in J5, 2027-01-01) |
 
 ### 19.3 How it is built
 
@@ -1812,6 +1826,9 @@ Asked by the owner on 2026-12-31; researched, drawn and decided the same day.
    TestFlight. The owner may have to add an App Group and the widget's App ID
    in the Apple Developer account; the steps are written then.
 5. **J5,** all checks, a security review, the QA report, builds for every app.
+   Done on 2027-01-01 except the builds, which wait for the owner's go: see
+   [qa-report.md](qa-report.md). The new iPhone build and the web app go out
+   before the server, because the privacy version changed.
 
 The App Store and Microsoft Store submissions wait for J. The studio website
 does not depend on it.
@@ -1834,9 +1851,10 @@ that device has the new version. An older device that edits a card does not wipe
 the dates. Checked in `check-store`, `check-backup`, `check-sync` and by
 dragging a card in a browser.
 
-**Off until the privacy page covers it:** `doneBy`. The page says that members
-see your email and what you add, not who finished a card. The text changes and
-`setWho` is switched on together, in J5, so that people accept once.
+**Who finished a card (`doneBy`)** was off until the privacy page covered it.
+On since J5 (2027-01-01), with the privacy page of that date: a one-way code
+(`finisherCode` in `src/sync.js`, decision 202). Cards finished on a shared
+board before that say nobody, and are not counted.
 
 **J2 is built and agreed (2026-12-31).** `src/worktime.js`
 works out the time from the card's dates. In the card: a Time part, last on the
@@ -1848,18 +1866,20 @@ stands where a card moved on or was finished before the app kept the dates.
 `src/stats.js` (checked by `check-stats`), the page in `src/ui/stats.js`. "The
 week before" shows only when something was recorded back then, and "85% within"
 only from five tasks with a start. The longest in progress takes every board in
-Boards, shared ones too. Until `doneBy` is switched on (J5), finished tasks on
-shared boards are not counted.
+Boards, shared ones too. Since J5 you can go back in time (decision 200):
+`src/ui/periodsheet.js`, and "moving through time" in `src/stats.js`.
 
 **J4, the widgets: the design is agreed (2026-12-31, decisions 196 to 199).** The whole app compiles with them on GitHub's Mac. The widgets are in
 `widgets/ios` (SwiftUI), the app's side in `src/widgets.js` and
 `plugins/widgets`, checked by `check-widgets`. `scripts/ios/add-widgets.rb` adds
 them to the iPhone project. "iOS to TestFlight" has a "widget pictures" option:
 it draws them with their own code in the iPhone simulator and compiles the app
-with them, without signing. Not in a TestFlight build yet: the signing
-comes next: the owner made the App Group
+with them, without signing. For the signing,
+the owner made the App Group
 `group.com.eugeniocalva.stackd` and the App ID `com.eugeniocalva.stackd.widgets`
-and turned the group on for both App IDs (2027-01-01); then a dry run, then TestFlight.
+and turned the group on for both App IDs (2027-01-01). **In TestFlight since build 37**
+(uploaded 2027-01-01, signed with the group on both parts); to be tried on the
+owner's iPhone.
 
 ### 19.7 Sources (read 2026-12-31)
 

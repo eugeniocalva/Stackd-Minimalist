@@ -2,8 +2,9 @@ import SwiftUI
 import WidgetKit
 import AppIntents
 
-/* The four widgets iOS offers (PRD 1.7.0 decision 191): Today, One board, Add
-   and Done this week. Today and Add are on the Lock Screen too. */
+/* The five widgets iOS offers (PRD 1.7.0 decisions 191 and 201): Today, One
+   board, Add, Add by voice and Done this week. Today and the two that add are
+   on the Lock Screen too. */
 
 struct Entry: TimelineEntry { let now: Moment; var date: Date { now.date } }
 
@@ -142,6 +143,17 @@ struct AddWidget: Widget {
     }
 }
 
+/// The same button, already set to voice: in the gallery under its own name,
+/// because nobody looks for it inside Edit Widget (decision 201).
+struct VoiceWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "voice", provider: Plain()) { _ in Page { AddView(voice: true) } }
+            .configurationDisplayName("Add by voice")
+            .description("One tap, then say the task.")
+            .supportedFamilies([.systemSmall, .accessoryCircular])
+    }
+}
+
 // MARK: Done this week
 
 struct DoneWidget: Widget {
@@ -159,6 +171,7 @@ struct StackdWidgets: WidgetBundle {
         TodayWidget()
         BoardWidget()
         AddWidget()
+        VoiceWidget()
         DoneWidget()
     }
 }

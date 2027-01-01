@@ -44,6 +44,11 @@ export function hash(text) {
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16);
 }
 
+/** How a card on a shared board says who finished it (PRD 1.7.0 decision 202):
+    a code only that person's own apps recognise. Never the account's id, which
+    the others on the board would receive, and which a plan is tied to. */
+export const finisherCode = (userId) => (userId ? hash(`finished by ${userId}`) : null);
+
 /** What leaves the device for each kind (AC-05.1, AC-05.2): never a
     recording, a job, an error, or when a reminder last fired. */
 export function toWire(kind, x) {

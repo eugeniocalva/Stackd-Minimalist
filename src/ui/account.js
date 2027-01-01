@@ -11,6 +11,7 @@ import { openSignIn, openSignOutDialog, acceptThenSync } from './signin.js';
 import * as account from '../account.js';
 import * as sync from '../sync.js';
 import * as lock from '../lock.js';
+import { NAMES_KEY } from '../widgets.js';
 import * as backup from '../backup.js';
 import * as media from '../media.js';
 import { saveFile } from '../files.js';
@@ -122,7 +123,7 @@ export async function signOutFlow({ everywhere = false } = {}) {
 export async function removeLocalData() {
   await Promise.all(S.meetings.filter((m) => m.recording).map((m) => media.remove(m.recording.key).catch(() => {})));
   /* 1.7.0 (BUG-20, BUG-22): with the lock, and what was kept for a Merge */
-  [STORE_KEY, NOTE_DRAFT_KEY, backup.BACKUP_KEY, lock.LOCK_KEY, sync.KEPT_KEY].forEach((k) => localStorage.removeItem(k));
+  [STORE_KEY, NOTE_DRAFT_KEY, backup.BACKUP_KEY, lock.LOCK_KEY, NAMES_KEY, sync.KEPT_KEY].forEach((k) => localStorage.removeItem(k));
   globalThis.location?.reload();
 }
 

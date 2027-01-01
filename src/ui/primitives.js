@@ -197,7 +197,15 @@ export function overlay(innerHTML, { onClose } = {}) {
   const onKey = (e) => { if (e.key === 'Escape' && topmost() === ov) { e.stopPropagation(); close(undefined); } };
   ov.addEventListener('click', (e) => { if (e.target === ov) close(undefined); });
   document.addEventListener('keydown', onKey, true);
+  ov.dismiss = () => close(undefined);
   return { ov, close };
+}
+
+/** Everything that lies over the page goes: the app was locked, or waits for a
+    parent. Closed like a tap beside it, so whoever waits for the answer hears. */
+export function dismissOverlays() {
+  document.querySelectorAll('.overlay').forEach((o) => (o.dismiss ? o.dismiss() : o.remove()));
+  document.querySelectorAll('.menu-popover, .menu-backdrop').forEach((o) => o.remove());
 }
 
 /* ── Confirm dialog ──────────────────────────────────────────────────── */

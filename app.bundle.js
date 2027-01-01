@@ -70,9 +70,9 @@
   }
   function addMonths(iso2, n) {
     const [y, m, day] = iso2.split("-").map(Number);
-    const first = new Date(y, m - 1 + n, 1);
-    const last2 = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
-    return toISO(new Date(first.getFullYear(), first.getMonth(), Math.min(day, last2)));
+    const first2 = new Date(y, m - 1 + n, 1);
+    const last2 = new Date(first2.getFullYear(), first2.getMonth() + 1, 0).getDate();
+    return toISO(new Date(first2.getFullYear(), first2.getMonth(), Math.min(day, last2)));
   }
   var addYears = (iso2, n) => addMonths(iso2, 12 * n);
   var daysBetween = (a, b) => Math.round((parse(b) - parse(a)) / 864e5);
@@ -128,21 +128,21 @@
     const days = Math.round((d - today) / 864e5);
     const overdue = days < 0 || days === 0 && isOverdue(due, dueTime, now2);
     const cls = overdue ? "tag-overdue" : days <= 3 ? "tag-soon" : "tag-neutral";
-    let label;
-    if (days < 0) label = "Overdue";
-    else if (days === 0) label = "Today";
-    else if (days === 1) label = "Tomorrow";
-    else if (days < 7) label = d.toLocaleDateString("en-US", { weekday: "short" });
-    else label = fmtDate(due, format);
+    let label2;
+    if (days < 0) label2 = "Overdue";
+    else if (days === 0) label2 = "Today";
+    else if (days === 1) label2 = "Tomorrow";
+    else if (days < 7) label2 = d.toLocaleDateString("en-US", { weekday: "short" });
+    else label2 = fmtDate(due, format);
     if (full) {
-      label = "Due " + (days >= 0 && days < 7 && days > 1 ? `${d.toLocaleDateString("en-US", { weekday: "short" })} ${fmtDate(due, format)}` : days === 0 ? "today" : days === 1 ? "tomorrow" : fmtDate(due, format));
+      label2 = "Due " + (days >= 0 && days < 7 && days > 1 ? `${d.toLocaleDateString("en-US", { weekday: "short" })} ${fmtDate(due, format)}` : days === 0 ? "today" : days === 1 ? "tomorrow" : fmtDate(due, format));
     }
-    if (dueTime && days >= 0) label += ` ${dueTime}`;
-    return { label, cls, days };
+    if (dueTime && days >= 0) label2 += ` ${dueTime}`;
+    return { label: label2, cls, days };
   }
   function fmtDateLong(due, dueTime = null, format = DEFAULT_FORMAT) {
-    const label = `${parse(due).toLocaleDateString("en-US", { weekday: "short" })} · ${fmtDate(due, format)}`;
-    return dueTime ? `${label} · ${dueTime}` : label;
+    const label2 = `${parse(due).toLocaleDateString("en-US", { weekday: "short" })} · ${fmtDate(due, format)}`;
+    return dueTime ? `${label2} · ${dueTime}` : label2;
   }
   var fmtMonth = (year, month2) => new Date(year, month2, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" });
   var fmtTime = (ts) => new Date(ts).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
@@ -196,8 +196,8 @@
     return Math.max(0, Math.ceil((deletedAt + retentionDays * 864e5 - now2) / 864e5));
   }
   function monthGrid(year, month2) {
-    const first = new Date(year, month2, 1);
-    const lead = (first.getDay() + 6) % 7;
+    const first2 = new Date(year, month2, 1);
+    const lead = (first2.getDay() + 6) % 7;
     const start2 = new Date(year, month2, 1 - lead);
     return Array.from({ length: 42 }, (_, i) => {
       const d = new Date(start2.getFullYear(), start2.getMonth(), start2.getDate() + i);
@@ -222,10 +222,10 @@
   }
   function reminderText(task, boardName, readAt) {
     const at = task.dueTime ? ` at ${task.dueTime}` : "";
-    const when2 = new Date(readAt);
-    const days = daysBetween(toISO(when2), task.due);
+    const when3 = new Date(readAt);
+    const days = daysBetween(toISO(when3), task.due);
     const day = days === 0 ? "today" : days === 1 ? "tomorrow" : days === -1 ? "yesterday" : fmtDateLong(task.due);
-    const line = isOverdue(task.due, task.dueTime, when2) ? `Overdue, was due ${day}${at}` : `Due ${day}${at}`;
+    const line = isOverdue(task.due, task.dueTime, when3) ? `Overdue, was due ${day}${at}` : `Due ${day}${at}`;
     return { title: task.title, body: boardName ? `${line} · ${boardName}` : line };
   }
   function planReminders(tasks, lists = []) {
@@ -1086,14 +1086,14 @@
       const i = S.priorities.findIndex((x) => x.id === p);
       return i === -1 ? 0 : n - i;
     };
-    const when2 = (t2) => `${t2.due} ${t2.dueTime || "24:00"}`;
+    const when3 = (t2) => `${t2.due} ${t2.dueTime || "24:00"}`;
     const [field, dir] = S.sort === "manual" ? [null, 1] : [S.sort.split("-")[0], S.sort.endsWith("asc") ? 1 : -1];
     const ts = tasksOf(listId).slice();
     ts.sort((a, b) => {
       if (a.done !== b.done) return a.done ? 1 : -1;
       if (field === "due") {
         if (!!a.due !== !!b.due) return a.due ? -1 : 1;
-        if (a.due && when2(a) !== when2(b)) return (when2(a) < when2(b) ? -1 : 1) * dir;
+        if (a.due && when3(a) !== when3(b)) return (when3(a) < when3(b) ? -1 : 1) * dir;
       } else if (field === "priority") {
         const ra = rank(a.priority), rb = rank(b.priority);
         if (!!ra !== !!rb) return ra ? -1 : 1;
@@ -1160,6 +1160,9 @@
   };
   var MAX_COMPLETIONS = 400;
   var whoAmI = () => null;
+  function setWho(fn) {
+    whoAmI = fn;
+  }
   var me = () => whoAmI();
   var byOn = (listId) => listById(listId)?.share ? whoAmI() : null;
   var placeOf = (t2) => ({ listId: t2.listId, lane: t2.lane, done: !!t2.done });
@@ -1177,8 +1180,8 @@
       t2.doneBy = null;
     }
     if (!moved) return;
-    const first = t2.lane === firstLane(t2.listId);
-    if (first) t2.startedAt = null;
+    const first2 = t2.lane === firstLane(t2.listId);
+    if (first2) t2.startedAt = null;
     else if (!t2.startedAt && (!was || was.done || was.lane === firstLane(was.listId))) t2.startedAt = now2;
   }
   var doneOrigin = /* @__PURE__ */ new Map();
@@ -1215,14 +1218,14 @@
   function tickedInWidget({ id, at, due = null }) {
     const t2 = taskById(id);
     if (!t2 || t2.status !== "active" || t2.done || !isLive(listById(t2.listId))) return false;
-    const now2 = Date.now(), when2 = Number.isFinite(at) && at > 0 ? Math.min(at, now2) : now2;
+    const now2 = Date.now(), when3 = Number.isFinite(at) && at > 0 ? Math.min(at, now2) : now2;
     const repeats = t2.recur !== "none" && !!t2.due;
     if (repeats && due && due !== t2.due) return false;
-    toggleDone(id);
-    if (repeats) {
-      t2.lastCompletedAt = when2;
-      t2.completions.at(-1).at = when2;
-    } else t2.doneAt = Math.max(when2, t2.startedAt || 0);
+    if (repeats) rollForward(id, { at: when3 });
+    else {
+      toggleDone(id);
+      t2.doneAt = Math.max(when3, t2.startedAt || 0);
+    }
     return true;
   }
   function reorderTask(id, beforeId) {
@@ -1509,12 +1512,12 @@
     touchMeeting(m);
     return commit();
   }
-  function renameSpeaker(id, label, name) {
+  function renameSpeaker(id, label2, name) {
     const m = meetingById(id);
     const t2 = m?.transcript;
-    if (!t2 || !Object.hasOwn(t2.speakers, label)) return;
+    if (!t2 || !Object.hasOwn(t2.speakers, label2)) return;
     const n = String(name ?? "").trim();
-    t2.speakers[label] = n || null;
+    t2.speakers[label2] = n || null;
     t2.updatedAt = Date.now();
     touchMeeting(m);
     commit();
@@ -1761,10 +1764,10 @@
   var CLOCK = /^\d{2}:\d{2}$/;
   var RECORDS_MAX = 2e4;
   var importRoom = () => Math.max(0, RECORDS_MAX - S.tasks.length - S.notes.length - S.meetings.length);
-  function importTasks({ boardId = null, newBoard: newBoard2 = null, items = [], show: show4 = false }) {
+  function importTasks({ boardId: boardId2 = null, newBoard: newBoard2 = null, items = [], show: show4 = false }) {
     const made = { listId: null, boardMade: false, laneIds: [], taskIds: [] };
-    let list3 = boardId ? listById(boardId) : null;
-    if (boardId && (!isLive(list3) || list3.share)) return { error: "board" };
+    let list3 = boardId2 ? listById(boardId2) : null;
+    if (boardId2 && (!isLive(list3) || list3.share)) return { error: "board" };
     if (items.length > importRoom()) return { error: "too_many" };
     const before = { lists: S.lists, lanes: list3 ? list3.lanes.slice() : null, tasks: S.tasks.length, currentList: S.currentList };
     const ui = { screen: UI.screen, settingsPage: UI.settingsPage, detailId: UI.detailId };
@@ -2005,7 +2008,7 @@
     commit();
   }
   var clearSchedule = (id) => setSchedule(id, {});
-  function rollForward(id) {
+  function rollForward(id, { at = Date.now() } = {}) {
     const t2 = taskById(id);
     if (!t2 || t2.status !== "active" || t2.recur === "none" || !t2.due) return null;
     const prev = {
@@ -2019,7 +2022,7 @@
       completions: [...t2.completions || []]
     };
     t2.recurDay = t2.recurDay ?? anchorDayOf(t2.due, t2.recur);
-    const nextDue = nextOccurrence(t2.due, t2.recur, void 0, t2.recurDay);
+    const nextDue = nextOccurrence(t2.due, t2.recur, toISO(new Date(at)), t2.recurDay);
     if (t2.start) t2.start = addDays(t2.start, daysBetween(t2.due, nextDue));
     t2.due = nextDue;
     armReminder(t2);
@@ -2027,7 +2030,7 @@
       s.done = false;
     });
     t2.completedCount += 1;
-    t2.lastCompletedAt = Date.now();
+    t2.lastCompletedAt = at;
     const by = byOn(t2.listId);
     t2.completions = [...t2.completions || [], { at: t2.lastCompletedAt, ...by ? { by } : {} }].slice(-MAX_COMPLETIONS);
     t2.startedAt = null;
@@ -2067,7 +2070,11 @@
     t2.lane = lane;
     t2.order = nextOrder();
     t2.done = lane === "done";
-    if (wasDone && t2.done && t2.doneAt && !t2.doneBy && !listById(was.listId)?.share) t2.doneBy = byOn(listId);
+    const by = listById(was.listId)?.share ? null : byOn(listId);
+    if (by) {
+      if (wasDone && t2.done && t2.doneAt && !t2.doneBy) t2.doneBy = by;
+      if (t2.completions?.length) t2.completions = t2.completions.map((c) => c.by ? c : { ...c, by });
+    }
     stampWork(t2, was);
     if (wasDone && !t2.done) armReminder(t2);
     S.currentList = listId;
@@ -2340,15 +2347,15 @@
     commit();
   }
   function addLabel(name) {
-    const [label] = normalizeTags([name]);
-    if (!label || allTags().some((x) => sameTag(x, label))) return;
-    S.labels.push(label);
+    const [label2] = normalizeTags([name]);
+    if (!label2 || allTags().some((x) => sameTag(x, label2))) return;
+    S.labels.push(label2);
     commit();
   }
   function renameLabel(from, to) {
-    const [label] = normalizeTags([to]);
-    if (!label || label === from) return;
-    const swap = (tags) => normalizeTags(tags.map((x) => sameTag(x, from) ? label : x));
+    const [label2] = normalizeTags([to]);
+    if (!label2 || label2 === from) return;
+    const swap = (tags) => normalizeTags(tags.map((x) => sameTag(x, from) ? label2 : x));
     S.labels = swap(S.labels);
     [...S.tasks.filter(own), ...S.notes].forEach((t2) => {
       if (t2.tags.some((x) => sameTag(x, from))) {
@@ -2359,8 +2366,8 @@
     commit();
   }
   function labelMergeTarget(from, to) {
-    const [label] = normalizeTags([to]);
-    return label && ownTags().find((x) => sameTag(x, label) && !sameTag(x, from)) || null;
+    const [label2] = normalizeTags([to]);
+    return label2 && ownTags().find((x) => sameTag(x, label2) && !sameTag(x, from)) || null;
   }
   function deleteLabel(name) {
     S.labels = S.labels.filter((x) => !sameTag(x, name));
@@ -3372,16 +3379,16 @@
         e.preventDefault();
         return;
       }
-      const first = items[0], last2 = items[items.length - 1], at = document.activeElement;
+      const first2 = items[0], last2 = items[items.length - 1], at = document.activeElement;
       if (!ov.contains(at)) {
         e.preventDefault();
-        first.focus();
-      } else if (e.shiftKey && at === first) {
+        first2.focus();
+      } else if (e.shiftKey && at === first2) {
         e.preventDefault();
         last2.focus();
       } else if (!e.shiftKey && at === last2) {
         e.preventDefault();
-        first.focus();
+        first2.focus();
       }
     };
     document.addEventListener("keydown", onTab);
@@ -3425,7 +3432,12 @@
       if (e.target === ov) close(void 0);
     });
     document.addEventListener("keydown", onKey, true);
+    ov.dismiss = () => close(void 0);
     return { ov, close };
+  }
+  function dismissOverlays() {
+    document.querySelectorAll(".overlay").forEach((o) => o.dismiss ? o.dismiss() : o.remove());
+    document.querySelectorAll(".menu-popover, .menu-backdrop").forEach((o) => o.remove());
   }
   var confirmFocusTarget = (danger) => danger ? "[data-cancel]" : "[data-ok]";
   function confirmDialog(title, body, { confirmLabel = "Confirm", danger = false } = {}) {
@@ -3444,14 +3456,14 @@
       ov.querySelector(confirmFocusTarget(danger)).focus();
     });
   }
-  function noticeDialog(title, body, { label = "OK", holdKeys = false } = {}) {
+  function noticeDialog(title, body, { label: label2 = "OK", holdKeys = false } = {}) {
     return new Promise((resolve2) => {
       const { ov, close } = overlay(`
       <div class="sheet dialog" role="alertdialog" aria-labelledby="dlg-title" aria-describedby="dlg-body" tabindex="-1">
         <h2 id="dlg-title">${esc(title)}</h2>
         <p id="dlg-body">${esc(body)}</p>
         <div class="dialog-actions">
-          <button class="btn btn-primary" data-ok><span class="btn-label">${esc(label)}</span></button>
+          <button class="btn btn-primary" data-ok><span class="btn-label">${esc(label2)}</span></button>
         </div>
       </div>`, { onClose: () => resolve2() });
       ov.querySelector("[data-ok]").addEventListener("click", () => close());
@@ -3579,7 +3591,7 @@
   var PRIVACY_URL = `${APP_ORIGIN}/privacy.html`;
   var DELETION_URL = `${APP_ORIGIN}/account-deletion.html`;
   var TERMS_VERSION = "2026-12-30";
-  var PRIVACY_VERSION = "2026-12-30";
+  var PRIVACY_VERSION = "2027-01-01";
   var appName = () => globalThis.Capacitor?.isNativePlatform?.() ? "Minimalist" : globalThis.__TAURI__?.core ? "Stack'd Minimalist" : "Stack'd";
   function isLegacyOrigin(host = globalThis.location?.hostname || "") {
     return /(^|\.)github\.io$/i.test(host);
@@ -3601,19 +3613,19 @@
     if (at === null) return "No reminder set.";
     if (at <= Date.now()) return `That reminder time (${momentLabel(at)}) has already passed.`;
     if (done3) return "Reminders are off while the task is done. Reopen it to get this one.";
-    const when2 = `Reminder on ${momentLabel(at)}`;
+    const when3 = `Reminder on ${momentLabel(at)}`;
     switch (reminderPermission()) {
       case "granted":
-        return isNative() ? `${when2}.` : `${when2}, while Stack'd is open.`;
+        return isNative() ? `${when3}.` : `${when3}, while Stack'd is open.`;
       case "default":
-        return `${when2}. Saving asks to allow notifications.`;
+        return `${when3}. Saving asks to allow notifications.`;
       case "denied":
         return `Notifications are blocked for ${appName()}. Allow them in settings to get this reminder.`;
       // 1.7.0 (BUG-53)
       case "install":
         return "Reminders need Stack'd on your Home Screen (iOS 16.4 or later). Tasks in this Safari tab don't move there.";
       case "phone":
-        return `${when2}, on your phone.`;
+        return `${when3}, on your phone.`;
       // the desktop app (decision 139)
       case "file":
         return "Reminders don't work when index.html is opened from disk. Open Stack'd from the website or a local web server instead (tasks made here don't move there).";
@@ -3703,8 +3715,8 @@
           if (c.iso === d.due) cls.push("range-end");
         }
         const marks = [c.iso === today && "today", c.iso === d.start && "start date", c.iso === d.due && "due date"].filter(Boolean);
-        const label = longDate(c.iso) + (marks.length ? `, ${marks.join(", ")}` : "");
-        return `<button class="${cls.join(" ")}" data-day="${c.iso}" tabindex="${c.iso === cursor ? 0 : -1}" aria-label="${label}">${c.day}</button>`;
+        const label2 = longDate(c.iso) + (marks.length ? `, ${marks.join(", ")}` : "");
+        return `<button class="${cls.join(" ")}" data-day="${c.iso}" tabindex="${c.iso === cursor ? 0 : -1}" aria-label="${label2}">${c.day}</button>`;
       }).join("");
     }
     function syncFields() {
@@ -3747,16 +3759,16 @@
       }
       if (e.key !== "Tab") return;
       const items = [...sheet2.querySelectorAll(TABBABLE2)];
-      const first = items[0], last2 = items[items.length - 1];
+      const first2 = items[0], last2 = items[items.length - 1];
       if (!sheet2.contains(document.activeElement)) {
         e.preventDefault();
-        first.focus();
-      } else if (e.shiftKey && document.activeElement === first) {
+        first2.focus();
+      } else if (e.shiftKey && document.activeElement === first2) {
         e.preventDefault();
         last2.focus();
       } else if (!e.shiftKey && document.activeElement === last2) {
         e.preventDefault();
-        first.focus();
+        first2.focus();
       }
     };
     document.addEventListener("keydown", onKey, true);
@@ -3878,14 +3890,14 @@
     const tagGroups = () => {
       const own3 = boardTags(draft2.listId);
       const chosen = new Set(draft2.tags.map(low));
-      const first = allTags2.filter((t2) => own3.has(low(t2)) || chosen.has(low(t2)));
+      const first2 = allTags2.filter((t2) => own3.has(low(t2)) || chosen.has(low(t2)));
       const rest = allTags2.filter((t2) => !own3.has(low(t2)) && !chosen.has(low(t2)));
-      return { chosen, first, rest };
+      return { chosen, first: first2, rest };
     };
     const tagChipsHTML = () => {
-      const { chosen, first, rest } = tagGroups();
+      const { chosen, first: first2, rest } = tagGroups();
       const chip = (t2) => `<button class="chip ${chosen.has(low(t2)) ? "on" : ""}" data-val="${esc(t2)}">#${esc(t2)}</button>`;
-      return [...first.map(chip), ...showAllTags ? rest.map(chip) : [], '<button class="chip" data-addtag>+ Add tag</button>'].join("");
+      return [...first2.map(chip), ...showAllTags ? rest.map(chip) : [], '<button class="chip" data-addtag>+ Add tag</button>'].join("");
     };
     const tagMoreHTML = () => {
       const { rest } = tagGroups();
@@ -4648,7 +4660,7 @@
         if (text2) o2["text" in o2 ? "#text" : "text"] = text2;
         return o2;
       }
-      const first = kids[0].name;
+      const first2 = kids[0].name;
       const pairLike = (k) => {
         if (k.kids.length || typeof k.attrs.name !== "string" || !k.attrs.name.trim()) return false;
         if (RECORD_TAGS.has(localName(k.name).toLowerCase())) return false;
@@ -4657,7 +4669,7 @@
       };
       let same2 = true, pairs2 = true;
       for (const k of kids) {
-        if (k.name !== first) same2 = false;
+        if (k.name !== first2) same2 = false;
         if (!pairLike(k)) pairs2 = false;
       }
       if (same2 && pairs2 && !a.length) {
@@ -4796,9 +4808,9 @@
   var unescape = (s) => (s.includes("_x") ? s.replace(/_x([0-9A-Fa-f]{4})_/g, (_, h) => String.fromCharCode(parseInt(h, 16))) : s).replace(/\r\n?/g, "\n");
   var BUILT_IN = /* @__PURE__ */ new Set([14, 15, 16, 17, 18, 19, 20, 21, 22, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 45, 47, 50, 51, 52, 53, 54, 55, 56, 57, 58]);
   function kindOfCode(code) {
-    const first = String(code).split(";")[0];
-    if (/\[(h+|m+|s+)\]/i.test(first)) return "number";
-    const bare2 = first.replace(/"[^"]*"/g, "").replace(/\[[^\]]*\]/g, "").replace(/[\\_*]./g, "").replace(/s\.0+/gi, "s");
+    const first2 = String(code).split(";")[0];
+    if (/\[(h+|m+|s+)\]/i.test(first2)) return "number";
+    const bare2 = first2.replace(/"[^"]*"/g, "").replace(/\[[^\]]*\]/g, "").replace(/[\\_*]./g, "").replace(/s\.0+/gi, "s");
     if (/^(general|standard)$/i.test(bare2.trim()) || /[0#?]/.test(bare2)) return "number";
     return /[dmyhs]/i.test(bare2) ? "date" : "number";
   }
@@ -5479,7 +5491,7 @@
   var KEPT = Object.fromEntries(Object.entries(KEEP).map(([k, v]) => [v, k]));
   function describe(text2) {
     let s = text2.replace(/[&<>"']/g, (c) => ESC2[c]).replace(/\\([\\*_~])/g, (_, c) => KEEP[c]);
-    s = s.replace(/\[([^\][\n]{1,500})\]\(\s*([^\s()]{1,2000})(?:\s+(?:&quot;|&#39;)[^()\n]{0,500})?\s*\)/g, (_, label, url) => label.trim() === url.trim() ? url : `${label} (${url})`);
+    s = s.replace(/\[([^\][\n]{1,500})\]\(\s*([^\s()]{1,2000})(?:\s+(?:&quot;|&#39;)[^()\n]{0,500})?\s*\)/g, (_, label2, url) => label2.trim() === url.trim() ? url : `${label2} (${url})`);
     s = s.replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>").replace(/__([^_\n]+)__/g, "<b>$1</b>");
     s = s.replace(/~~([^~\n]+)~~/g, "<s>$1</s>");
     s = s.replace(/\*(?=[^\s*])([^*\n]*?[^\s*])\*/g, "<i>$1</i>").replace(/(^|[\s(])_([^_\s][^_\n]*?)_(?=[\s).,;:!?]|$)/gm, "$1<i>$2</i>");
@@ -5581,14 +5593,14 @@ ${title.toLowerCase()}`);
       }
       const tags = [];
       let priority2 = "none";
-      for (const label of parseLabels(get2(row2, "labels"), lined)) {
-        const what = own2(answers2.labels, label) ? answers2.labels[label] : "keep";
+      for (const label2 of parseLabels(get2(row2, "labels"), lined)) {
+        const what = own2(answers2.labels, label2) ? answers2.labels[label2] : "keep";
         if (what === "drop") continue;
         if (isObj(what) && ctx.priorities.some((p) => p.id === what.priority)) {
           priority2 = what.priority;
           continue;
         }
-        tags.push(label);
+        tags.push(label2);
       }
       const named = get2(row2, "priority").trim();
       if (named) {
@@ -5821,9 +5833,9 @@ ${title.toLowerCase()}`);
   }
   function cleanTranscript(r, now2) {
     const speakers = {};
-    Object.entries(isObj2(r.speakers) ? r.speakers : {}).forEach(([label, name]) => {
-      if (!SPEAKER.test(label)) bad("a speaker label");
-      speakers[label] = typeof name === "string" && name.trim() ? name.trim().slice(0, 80) : null;
+    Object.entries(isObj2(r.speakers) ? r.speakers : {}).forEach(([label2, name]) => {
+      if (!SPEAKER.test(label2)) bad("a speaker label");
+      speakers[label2] = typeof name === "string" && name.trim() ? name.trim().slice(0, 80) : null;
     });
     const segments = list(r.segments, "a transcript that is not a list").map((s) => {
       obj(s, "a transcript line that is not a record");
@@ -6054,6 +6066,7 @@ ${title.toLowerCase()}`);
     h2 = Math.imul(h2 ^ h2 >>> 16, 2246822507) ^ Math.imul(h1 ^ h1 >>> 13, 3266489909);
     return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16);
   }
+  var finisherCode = (userId) => userId ? hash(`finished by ${userId}`) : null;
   function toWire(kind, x) {
     if (kind === "task") {
       const { reminderFiredAt, ...t2 } = x;
@@ -6539,6 +6552,168 @@ ${title.toLowerCase()}`);
   onForget(({ keepData = true, reason } = {}) => reset({ keepShadow: keepData && reason !== "deleted" }));
   var pendingCount = () => pendingNow();
 
+  // src/deviceauth.js
+  var plugin5 = () => {
+    const cap2 = globalThis.Capacitor;
+    const p = cap2?.isNativePlatform?.() ? cap2.Plugins?.DeviceAuth : null;
+    return typeof p?.ask === "function" ? p : null;
+  };
+  var possible = () => !!plugin5() || isDesktop();
+  var NAMES2 = { face: "Face ID", touch: "Touch ID", passcode: "your iPhone’s passcode", hello: "Windows Hello", password: "your Mac’s password" };
+  var nameOf2 = (kind) => NAMES2[kind] || NAMES2[onMac() ? "password" : isDesktop() ? "hello" : "passcode"];
+  async function status2() {
+    try {
+      if (isDesktop()) {
+        const kind = await invoke("auth_status");
+        return { ready: !!NAMES2[kind], kind: NAMES2[kind] ? kind : null };
+      }
+      const r = await plugin5()?.status();
+      return { ready: !!r?.ready, kind: r?.kind || null };
+    } catch {
+      return { ready: false, kind: null };
+    }
+  }
+  async function ask2(reason) {
+    try {
+      if (onMac()) reason = reason[0].toLowerCase() + reason.slice(1);
+      const r = isDesktop() ? await invoke("auth_ask", { reason }) : (await plugin5()?.ask({ reason }))?.result;
+      return ["ok", "unavailable"].includes(r) ? r : "cancelled";
+    } catch {
+      return "cancelled";
+    }
+  }
+
+  // src/lock.js
+  var AFTER = [["off", "Off"], ["immediately", "Immediately"], ["5m", "After 5 minutes"], ["1h", "After 1 hour"]];
+  var AFTER_MS = { immediately: 0, "5m": 5 * 6e4, "1h": 36e5 };
+  var LOCK_KEY = "stackd-lock";
+  function shouldLock({ after = "off", lastActiveAt = 0, now: now2 = Date.now(), booting = false }) {
+    if (!(after in AFTER_MS)) return false;
+    const away = now2 - lastActiveAt;
+    return booting && after === "immediately" || away < 0 || away >= AFTER_MS[after];
+  }
+  var read4 = () => {
+    try {
+      const v = JSON.parse(localStorage.getItem(LOCK_KEY));
+      return v && v.after in AFTER_MS ? v : null;
+    } catch {
+      return null;
+    }
+  };
+  var write3 = (v) => {
+    if (v) localStorage.setItem(LOCK_KEY, JSON.stringify(v));
+    else localStorage.removeItem(LOCK_KEY);
+  };
+  var setting = () => possible() ? read4()?.after || "off" : "off";
+  var isLocked = false;
+  var asking = false;
+  var askNow = false;
+  var listeners4 = /* @__PURE__ */ new Set();
+  var locked = () => isLocked;
+  function onLockChange(fn) {
+    listeners4.add(fn);
+  }
+  var emit = () => listeners4.forEach((fn) => fn(isLocked));
+  function lock() {
+    if (isLocked || asking || setting() === "off") return;
+    isLocked = askNow = true;
+    emit();
+  }
+  function askByItself() {
+    const yes2 = askNow && globalThis.document?.visibilityState !== "hidden";
+    if (yes2) askNow = false;
+    return yes2;
+  }
+  function open() {
+    isLocked = false;
+    const v = read4();
+    if (v) write3({ ...v, lastActiveAt: Date.now() });
+    emit();
+  }
+  var once2 = async (reason) => {
+    if (asking) return "cancelled";
+    asking = true;
+    let r = "cancelled";
+    try {
+      r = await ask2(reason);
+      return r;
+    } finally {
+      asking = false;
+      answered(r);
+    }
+  };
+  var answered = () => {
+  };
+  async function unlock() {
+    if (!isLocked) return "ok";
+    const r = await once2(`Unlock ${appName()}`);
+    if (r === "ok") {
+      open();
+      return "ok";
+    }
+    if (r === "unavailable") {
+      write3(null);
+      open();
+      return "gone";
+    }
+    return "cancelled";
+  }
+  async function change(after) {
+    const r = await once2(after === "off" ? "Turn off the app lock" : "Turn on the app lock");
+    if (r === "ok" || after === "off" && r === "unavailable") {
+      write3(after === "off" ? null : { after, lastActiveAt: Date.now() });
+      return "ok";
+    }
+    return r;
+  }
+  var touchedAt = 0;
+  function touch2(now2 = Date.now()) {
+    if (isLocked || now2 - touchedAt < 15e3) return;
+    touchedAt = now2;
+    const v = read4();
+    if (v) write3({ ...v, lastActiveAt: now2 });
+  }
+  function init2() {
+    const v = read4();
+    if (setting() !== "off" && shouldLock({ after: v.after, lastActiveAt: v.lastActiveAt || 0, booting: true })) isLocked = askNow = true;
+    let leftAt2 = 0;
+    const left = () => {
+      leftAt2 ||= Date.now();
+      if (!asking) {
+        touchedAt = 0;
+        touch2();
+      }
+    };
+    const back = () => {
+      if (asking) return;
+      const at = leftAt2;
+      leftAt2 = 0;
+      if (at && setting() !== "off" && shouldLock({ after: setting(), lastActiveAt: at })) lock();
+    };
+    const here = () => globalThis.document?.visibilityState !== "hidden";
+    answered = (r) => {
+      if (r === "ok") leftAt2 = 0;
+      else if (here()) back();
+    };
+    globalThis.document?.addEventListener?.("visibilitychange", async () => {
+      if (here()) {
+        back();
+        return;
+      }
+      if (onMac() && setting() === "immediately" && !(await putAway() && !here())) return;
+      left();
+    });
+    if (isDesktop()) {
+      const timed2 = () => ["5m", "1h"].includes(setting());
+      window.addEventListener("blur", async () => {
+        if (leftAt2) return;
+        if (timed2()) left();
+        else if (setting() === "immediately" && await putAway() && !document.hasFocus()) left();
+      });
+      window.addEventListener("focus", back);
+    }
+  }
+
   // src/ui/signin.js
   var RESEND_S = 60;
   var plural2 = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
@@ -6572,12 +6747,12 @@ ${title.toLowerCase()}`);
       if (prev) go(prev, { back: true });
       else close();
     };
-    const wait = (btn, label) => {
+    const wait = (btn, label2) => {
       clearInterval(resendTimer);
       sheet2.querySelectorAll("button, input, select").forEach((b) => {
         if (!b.hasAttribute("data-keep")) b.disabled = true;
       });
-      if (btn) btn.textContent = label;
+      if (btn) btn.textContent = label2;
       const mine = turn;
       return () => turn === mine;
     };
@@ -6837,6 +7012,10 @@ ${title.toLowerCase()}`);
       ov.querySelector("[data-ok]").addEventListener("click", () => close(true));
       ov.querySelector("[data-cancel]").focus();
     });
+    if (!yes2 && locked()) {
+      acceptAsked = false;
+      return false;
+    }
     if (!yes2) {
       toast("Sync waits until you accept them in Settings.", { ms: 6e3 });
       return false;
@@ -6844,8 +7023,9 @@ ${title.toLowerCase()}`);
     try {
       await accept();
     } catch (e) {
-      acceptAsked = false;
-      toast(e.message, { ms: 8e3 });
+      const old = e.code === "accept_required";
+      acceptAsked = old;
+      toast(old ? client() === "web" ? "Reload this page to accept the new version." : "Update the app to accept the new version. Sync waits until then." : e.message, { ms: 8e3 });
       return false;
     }
     return true;
@@ -6856,7 +7036,7 @@ ${title.toLowerCase()}`);
     else startSync();
     return true;
   }
-  var answered = null;
+  var answered2 = null;
   async function firstSyncFlow() {
     if (started()) {
       request2("signin");
@@ -6872,12 +7052,13 @@ ${title.toLowerCase()}`);
     }
     let choice = p.plan;
     const uid3 = current()?.userId;
-    if (choice === "ask") choice = answered?.userId === uid3 ? answered.choice : await openMergeDialog(p.local, p.remote);
+    if (choice === "ask") choice = answered2?.userId === uid3 ? answered2.choice : await openMergeDialog(p.local, p.remote);
+    if (!choice && locked()) return;
     if (!choice) choice = "merge";
-    answered = { userId: uid3, choice };
+    answered2 = { userId: uid3, choice };
     try {
       await firstSync(choice);
-      answered = null;
+      answered2 = null;
     } catch (e) {
       if (e.code !== "accept_required") toast(e.message, { ms: 8e3 });
       else {
@@ -7317,15 +7498,15 @@ ${title.toLowerCase()}`);
   var RC_KEYS = { ios: "appl_REPLACE_ME" };
   var PAID_TIERS = ["plus", "pro", "max"];
   var PRODUCT_IDS = { plus: "plus_monthly", pro: "pro_monthly", max: "max_monthly" };
-  var plugin5 = () => globalThis.Capacitor?.Plugins?.Purchases;
+  var plugin6 = () => globalThis.Capacitor?.Plugins?.Purchases;
   var platform = () => globalThis.Capacitor?.getPlatform?.() || "web";
-  var available2 = () => !!(globalThis.Capacitor?.isNativePlatform?.() && typeof plugin5()?.configure === "function" && RC_KEYS[platform()] && !RC_KEYS[platform()].includes("REPLACE_ME"));
+  var available2 = () => !!(globalThis.Capacitor?.isNativePlatform?.() && typeof plugin6()?.configure === "function" && RC_KEYS[platform()] && !RC_KEYS[platform()].includes("REPLACE_ME"));
   var configured = false;
   var offeringsCache = null;
   async function configure(subscriberId) {
     if (!available2() || configured) return false;
     try {
-      await plugin5().configure({ apiKey: RC_KEYS[platform()], appUserID: subscriberId });
+      await plugin6().configure({ apiKey: RC_KEYS[platform()], appUserID: subscriberId });
       configured = true;
     } catch (e) {
       console.warn("purchases: configure failed", e?.message || e);
@@ -7335,8 +7516,8 @@ ${title.toLowerCase()}`);
   async function identify(userId) {
     if (!configured) return;
     try {
-      await plugin5().logIn({ appUserID: userId });
-      await plugin5().syncPurchases();
+      await plugin6().logIn({ appUserID: userId });
+      await plugin6().syncPurchases();
       offeringsCache = null;
     } catch (e) {
       console.warn("purchases: identify failed", e?.message || e);
@@ -7345,7 +7526,7 @@ ${title.toLowerCase()}`);
   async function anonymous(subscriberId) {
     if (!configured) return;
     try {
-      await plugin5().logIn({ appUserID: subscriberId });
+      await plugin6().logIn({ appUserID: subscriberId });
       offeringsCache = null;
     } catch (e) {
       console.warn("purchases: anonymous failed", e?.message || e);
@@ -7355,7 +7536,7 @@ ${title.toLowerCase()}`);
     if (!configured) return {};
     if (offeringsCache && !force) return offeringsCache;
     try {
-      const res = await plugin5().getOfferings();
+      const res = await plugin6().getOfferings();
       const packages = res?.current?.availablePackages || [];
       const out = {};
       PAID_TIERS.forEach((tier) => {
@@ -7380,7 +7561,7 @@ ${title.toLowerCase()}`);
     const offer = (await offerings())[tier];
     if (!offer) throw new Error("This plan is not available in the store right now.");
     try {
-      const res = await plugin5().purchasePackage({ aPackage: offer.package });
+      const res = await plugin6().purchasePackage({ aPackage: offer.package });
       return { tier: tierOf(res?.customerInfo), customerInfo: res?.customerInfo };
     } catch (e) {
       if (cancelled(e)) return { cancelled: true };
@@ -7388,12 +7569,12 @@ ${title.toLowerCase()}`);
     }
   }
   async function restore() {
-    const res = await plugin5().restorePurchases();
+    const res = await plugin6().restorePurchases();
     return { tier: tierOf(res?.customerInfo), customerInfo: res?.customerInfo };
   }
   async function manageUrl() {
     try {
-      const res = await plugin5().getCustomerInfo();
+      const res = await plugin6().getCustomerInfo();
       return res?.customerInfo?.managementURL || null;
     } catch {
       return null;
@@ -7408,7 +7589,7 @@ ${title.toLowerCase()}`);
   var available3 = () => typeof indexedDB !== "undefined";
   var keyFor = (meetingId, take = "") => take ? `rec-${meetingId}-${take}` : `rec-${meetingId}`;
   var dbPromise = null;
-  function open() {
+  function open2() {
     if (!available3()) return Promise.reject(new Error("IndexedDB is not available"));
     if (dbPromise) return dbPromise;
     dbPromise = new Promise((resolve2, reject) => {
@@ -7444,14 +7625,14 @@ ${title.toLowerCase()}`);
   });
   var range = (key) => IDBKeyRange.bound([key, 0], [key, Number.MAX_SAFE_INTEGER]);
   async function begin(key, { meetingId, mimeType }) {
-    const db = await open();
+    const db = await open2();
     const tx = db.transaction([RECS, CHUNKS], "readwrite");
     tx.objectStore(RECS).put({ key, meetingId, mimeType, durationMs: 0, sizeBytes: 0, chunks: 0, updatedAt: Date.now() });
     tx.objectStore(CHUNKS).delete(range(key));
     await done2(tx);
   }
   async function append(key, chunk, durationMs) {
-    const db = await open();
+    const db = await open2();
     const tx = db.transaction([RECS, CHUNKS], "readwrite");
     const recs = tx.objectStore(RECS);
     const row2 = await result(recs.get(key));
@@ -7462,7 +7643,7 @@ ${title.toLowerCase()}`);
     return { chunks: row2.chunks + 1, sizeBytes: row2.sizeBytes + chunk.size };
   }
   async function finish2(key, durationMs) {
-    const db = await open();
+    const db = await open2();
     const tx = db.transaction(RECS, "readwrite");
     const row2 = await result(tx.objectStore(RECS).get(key));
     if (row2) tx.objectStore(RECS).put({ ...row2, durationMs, updatedAt: Date.now() });
@@ -7470,11 +7651,11 @@ ${title.toLowerCase()}`);
     return row2 ? { ...row2, durationMs } : null;
   }
   async function list2() {
-    const db = await open();
+    const db = await open2();
     return result(db.transaction(RECS).objectStore(RECS).getAll()) || [];
   }
   async function blob(key) {
-    const db = await open();
+    const db = await open2();
     const tx = db.transaction([RECS, CHUNKS]);
     const row2 = await result(tx.objectStore(RECS).get(key));
     if (!row2) return null;
@@ -7484,7 +7665,7 @@ ${title.toLowerCase()}`);
   }
   async function remove2(key) {
     if (!available3()) return;
-    const db = await open();
+    const db = await open2();
     const tx = db.transaction([RECS, CHUNKS], "readwrite");
     tx.objectStore(RECS).delete(key);
     tx.objectStore(CHUNKS).delete(range(key));
@@ -7903,9 +8084,9 @@ ${title.toLowerCase()}`);
     ${action}
   </div>`;
   }
-  var bar = (label, left, total, text2) => `
-  <div class="plan-bar" role="group" aria-label="${esc(label)}">
-    <div class="plan-bar-line"><span>${esc(label)}</span><span class="num">${esc(text2)}</span></div>
+  var bar = (label2, left, total, text2) => `
+  <div class="plan-bar" role="group" aria-label="${esc(label2)}">
+    <div class="plan-bar-line"><span>${esc(label2)}</span><span class="num">${esc(text2)}</span></div>
     <div class="plan-track"><div class="plan-fill" style="width:${total ? Math.round(100 * Math.max(0, Math.min(1, left / total))) : 0}%"></div></div>
   </div>`;
   function planSectionHTML() {
@@ -8048,7 +8229,7 @@ ${title.toLowerCase()}`);
     const tier = S.plan.tier;
     const next2 = PAID_TIERS[PAID_TIERS.indexOf(tier) + 1] || null;
     const what = step === "summarise" ? "summaries" : "audio minutes";
-    const when2 = resetsAt || S.plan.renewsAt;
+    const when3 = resetsAt || S.plan.renewsAt;
     const { ov, close } = sheet(`
   <div class="sheet" role="dialog" aria-label="Allowance used">
     <div class="sheet-handle"></div>
@@ -8056,7 +8237,7 @@ ${title.toLowerCase()}`);
       <span class="section-title">Allowance used</span>
       <button class="icon-btn" data-close aria-label="Close">${icon("x")}</button>
     </div>
-    <p class="plan-intro">You've used this ${tier === "tester" ? "day's" : "month's"} ${what}.${when2 ? ` Resets ${esc(fmtDate(when2, S.dateFormat))}.` : ""}</p>
+    <p class="plan-intro">You've used this ${tier === "tester" ? "day's" : "month's"} ${what}.${when3 ? ` Resets ${esc(fmtDate(when3, S.dateFormat))}.` : ""}</p>
     ${next2 && available2() ? `<div class="plan-cards">${cardHTML(next2, tier)}</div>` : ""}
     <button type="button" class="btn btn-secondary btn-block" data-close>OK</button>
   </div>`);
@@ -8142,12 +8323,12 @@ ${title.toLowerCase()}`);
     input.addEventListener("change", () => {
       const file = input.files?.[0];
       input.remove();
-      if (file) open2(file);
+      if (file) open3(file);
     });
     input.addEventListener("cancel", () => input.remove());
     input.click();
   }
-  async function open2(file) {
+  async function open3(file) {
     if (file.size > MAX_FILE_BYTES2) {
       refuse("This file is too large to import.");
       return;
@@ -8183,28 +8364,28 @@ ${title.toLowerCase()}`);
         G.read = read6;
         G.parts = read6.parts;
         if (typeof read6.doc?.name === "string" && read6.doc.name.trim()) G.where.name = read6.doc.name.trim().slice(0, 80);
-        let first = null, why = null;
+        let first2 = null, why = null;
         for (const p of [read6.suggested, ...read6.parts.filter((x) => x !== read6.suggested)]) {
           try {
             usePart(p);
-            first = p;
+            first2 = p;
             break;
           } catch (e) {
             why ??= e;
           }
         }
-        if (!first) throw why;
+        if (!first2) throw why;
         if (!G.trusted && S.importLayouts.length && read6.parts.length <= 12) {
           const known = read6.parts.find((p) => {
             try {
-              return p !== first && S.importLayouts.some((l) => l.signature === signature(tableOfPart(read6, p).columns));
+              return p !== first2 && S.importLayouts.some((l) => l.signature === signature(tableOfPart(read6, p).columns));
             } catch {
               return false;
             }
           });
           if (known) {
             usePart(known);
-            if (!G.trusted) usePart(first);
+            if (!G.trusted) usePart(first2);
           }
         }
       } else useTable(read6.table);
@@ -8287,14 +8468,14 @@ ${title.toLowerCase()}`);
   }
   var keyPrefix = () => signature(G.table.columns);
   function makePlan(overrides = {}) {
-    const boardId = G.where.mode === "board" ? G.where.boardId : null;
+    const boardId2 = G.where.mode === "board" ? G.where.boardId : null;
     const live = new Set(activeLists().map((l) => l.id));
     return plan(G.table, { ...answers(), ...overrides }, {
       lanes: targetLanes(),
       keyPrefix: keyPrefix(),
       linkPrefix: G.mapping.key ? linkPrefix(G.mapping.key) : null,
       /* a link or number is looked for on every task; a title only on the board the tasks go to */
-      existing: S.tasks.filter((t2) => t2.status !== "deleted" && live.has(t2.listId) && (t2.importKey || boardId && t2.listId === boardId && t2.status === "active")).map((t2) => ({ title: t2.listId === boardId ? t2.title : "", lane: t2.lane, importKey: t2.importKey || null })),
+      existing: S.tasks.filter((t2) => t2.status !== "deleted" && live.has(t2.listId) && (t2.importKey || boardId2 && t2.listId === boardId2 && t2.status === "active")).map((t2) => ({ title: t2.listId === boardId2 ? t2.title : "", lane: t2.lane, importKey: t2.importKey || null })),
       priorities: S.priorities
     });
   }
@@ -8345,7 +8526,7 @@ ${title.toLowerCase()}`);
       `${esc(G.fileName)} has ${plural3(G.table.columns.length, "column")} and ${plural3(G.table.rows.length, "row")}. Stack'd placed these by their names. Change any that are wrong.`,
       `
       <div class="card list-card">
-        ${FIELDS.map(([key, label]) => pickRow(label, G.mapping[key] ? sampleOf(G.mapping[key]) : "", G.mapping[key] || "Not in this file", `data-field="${key}"`, { none: !G.mapping[key] })).join("")}
+        ${FIELDS.map(([key, label2]) => pickRow(label2, G.mapping[key] ? sampleOf(G.mapping[key]) : "", G.mapping[key] || "Not in this file", `data-field="${key}"`, { none: !G.mapping[key] })).join("")}
       </div>
       <p class="hint set-hint">${unused > 0 ? `${plural3(unused, "other column")} ${unused === 1 ? "is" : "are"} not imported. ` : ""}Link or number is used to skip a card you imported before.</p>`,
       "Continue",
@@ -8407,10 +8588,10 @@ ${title.toLowerCase()}`);
       const d = parseDate(sample, order);
       return d ? fmtDate(d.date, "ymd") : "";
     };
-    const option = (order, label) => `
+    const option = (order, label2) => `
         <button type="button" class="guide-row guide-choice" role="radio" aria-checked="${G.dateOrder === order}" data-date-order="${order}">
           <span class="guide-radio" aria-hidden="true"></span>
-          <span class="guide-left"><span class="set-title">${label}</span><span class="guide-sample">${esc(sample)} is ${esc(read6(order))}</span></span>
+          <span class="guide-left"><span class="set-title">${label2}</span><span class="guide-sample">${esc(sample)} is ${esc(read6(order))}</span></span>
         </button>`;
     return chrome("Dates", "The dates in this file can be read two ways. Which comes first, the day or the month?", `
       <div class="card list-card" role="radiogroup" aria-label="How dates are written">
@@ -8549,8 +8730,8 @@ ${title.toLowerCase()}`);
       dateOrder: G.facts.dates === "ambiguous" ? G.dateOrder : null,
       archived: G.archived
     };
-    const boardId = G.where.mode === "board" ? G.where.boardId : null;
-    const made = importTasks({ boardId, newBoard: name, items: p.items, show: true });
+    const boardId2 = G.where.mode === "board" ? G.where.boardId : null;
+    const made = importTasks({ boardId: boardId2, newBoard: name, items: p.items, show: true });
     if (made.error) {
       refuse(made.error === "storage" ? "There is not enough room on this device for these tasks. Empty Deleted or remove old tasks, then try again." : made.error === "too_many" ? `Stack'd holds up to 20,000 tasks, notes and meetings, and there is room for ${plural3(importRoom(), "more")}.` : "That board can no longer take them. Go back and choose another.");
       return;
@@ -8661,10 +8842,10 @@ ${title.toLowerCase()}`);
       ]);
     }));
     qa("[data-label-pick]").forEach((b) => b.addEventListener("click", () => {
-      const label = G.facts.labels[+b.dataset.labelPick].name;
-      const now2 = G.labels[label] ?? "keep";
+      const label2 = G.facts.labels[+b.dataset.labelPick].name;
+      const now2 = G.labels[label2] ?? "keep";
       const set3 = (c) => {
-        G.labels[label] = c;
+        G.labels[label2] = c;
         redraw(`[data-label-pick="${b.dataset.labelPick}"]`);
       };
       openMenu(b, [
@@ -8802,7 +8983,7 @@ ${title.toLowerCase()}`);
     const day = DAY_CODE[dateFormat] || DAY_CODE.dmy;
     return `${XML}<styleSheet xmlns="${MAIN}"><numFmts count="2"><numFmt numFmtId="164" formatCode="${day}"/><numFmt numFmtId="165" formatCode="${day} hh:mm"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="11"/><name val="Calibri"/><family val="2"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="6"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="left" vertical="top"/></xf><xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="left" vertical="top"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
   }
-  function writeXLSX(records, fields, { label, text: text2, rich, dateFormat, zip }) {
+  function writeXLSX(records, fields, { label: label2, text: text2, rich, dateFormat, zip }) {
     const str2 = (ref, s, style) => {
       const t2 = String(s ?? "");
       return t2 === "" ? "" : `<c r="${ref}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${xmlText(literal(t2.slice(0, MAX_CELL3)))}</t></is></c>`;
@@ -8824,7 +9005,7 @@ ${title.toLowerCase()}`);
       });
       return `<c r="${ref}" s="${WRAP}" t="inlineStr"><is>${runs.join("")}</is></c>`;
     };
-    const rows = [`<row r="1">${fields.map((k, i) => str2(`${column2(i)}1`, label[k], HEAD)).join("")}</row>`];
+    const rows = [`<row r="1">${fields.map((k, i) => str2(`${column2(i)}1`, label2[k], HEAD)).join("")}</row>`];
     records.forEach((r, n) => {
       const at = n + 2;
       rows.push(`<row r="${at}">${fields.map((k, i) => {
@@ -9693,7 +9874,7 @@ ${xref}
         <div class="set-row set-wrap">
           <div class="set-text"><span class="set-title">${title}</span>${sub ? `<span class="set-sub">${sub}</span>` : ""}</div>
           <div class="segmented solid" role="radiogroup" aria-label="${title}">
-            ${choices.map(([v, label]) => `<button type="button" class="seg ${value === v ? "active" : ""}" role="radio" aria-checked="${value === v}" data-${name}="${v}">${label}</button>`).join("")}
+            ${choices.map(([v, label2]) => `<button type="button" class="seg ${value === v ? "active" : ""}" role="radio" aria-checked="${value === v}" data-${name}="${v}">${label2}</button>`).join("")}
           </div>
         </div>`;
   function boardsHTML() {
@@ -9724,7 +9905,7 @@ ${xref}
       "Choose what each task brings with it.",
       `
       <div class="card list-card">
-        ${EXPORT_FIELDS.map(([k, label]) => checkRow(label, k === "title" ? "Always in the file" : "", k === "title" || X.fields.has(k), `data-field="${k}"`, { disabled: k === "title" })).join("")}
+        ${EXPORT_FIELDS.map(([k, label2]) => checkRow(label2, k === "title" ? "Always in the file" : "", k === "title" || X.fields.has(k), `data-field="${k}"`, { disabled: k === "title" })).join("")}
       </div>
       <div class="guide-actions"><button type="button" class="btn btn-sm btn-secondary" data-fields-reset ${same2 ? "disabled" : ""}>Reset</button></div>`,
       `${plural4(n, "field")} in each row`,
@@ -9746,7 +9927,7 @@ ${xref}
     const misses = X.format === "pdf" ? pdfMisses(S, options()) : 0;
     const fields = new Set(X.fields);
     const model = documentModel(tasks.slice(0, 3).map((t2) => taskValues(S, t2)), [...fields, "title"], { byList: false, format: S.dateFormat });
-    const first = model.flatMap((b) => b.groups.flatMap((g) => g.tasks.map((t2) => ({ ...t2, board: b.board }))));
+    const first2 = model.flatMap((b) => b.groups.flatMap((g) => g.tasks.map((t2) => ({ ...t2, board: b.board }))));
     const names = [...new Set(tasks.map((t2) => t2.listId))].map((id) => boards2().find((l) => l.id === id)?.name).filter(Boolean);
     const from = names.length === 1 ? `from ${names[0]}` : `from ${plural4(names.length, "board")}`;
     return chrome2(
@@ -9754,10 +9935,10 @@ ${xref}
       `${esc(plural4(n, "task"))} ${esc(from)}.`,
       `
       <div class="card list-card" role="radiogroup" aria-label="Type of file">
-        ${FORMATS2.map(([k, label]) => `
+        ${FORMATS2.map(([k, label2]) => `
         <button type="button" class="guide-row guide-choice" role="radio" aria-checked="${X.format === k}" data-format="${k}">
           <span class="guide-radio" aria-hidden="true"></span>
-          <span class="guide-left"><span class="set-title">${label}</span><span class="guide-sample wrap">${ABOUT[k]}</span></span>
+          <span class="guide-left"><span class="set-title">${label2}</span><span class="guide-sample wrap">${ABOUT[k]}</span></span>
         </button>`).join("")}
       </div>
       ${doc2 ? `<div class="card list-card">
@@ -9765,10 +9946,10 @@ ${xref}
         ${toggleRow("Subtasks", "", "boxes", X.boxes ? "on" : "off", [["on", "As boxes"], ["off", "As a list"]])}
       </div>` : ""}
       ${misses ? `<p class="hint set-hint">${esc(plural4(misses, "task"))} ${misses === 1 ? "has" : "have"} letters a PDF made here cannot show, such as those of Greek, Russian or Chinese; they print as "?". Word shows them.</p>` : ""}
-      ${first.length ? `
+      ${first2.length ? `
       <span class="section-title list-label">${n === 1 ? "The task" : n === 2 ? "The two tasks" : "The first three"}</span>
       <div class="card list-card">
-        ${first.map((t2) => `
+        ${first2.map((t2) => `
         <div class="guide-row"><div class="guide-left"><span class="set-title">${esc(t2.title)}</span><span class="guide-sample wrap">${esc([fields.has("board") ? t2.board : "", ...t2.meta, t2.lines.length ? "description" : "", t2.subtasks.length ? plural4(t2.subtasks.length, "subtask") : ""].filter(Boolean).join(" · "))}</span></div></div>`).join("")}
       </div>` : ""}`,
       "",
@@ -10014,7 +10195,7 @@ ${xref}
       <p class="sub-empty">Nothing remembered yet.</p>
       <p class="hint set-hint">When you import a file, Stack'd remembers your answers here, so the next file of the same kind needs fewer questions.</p>`);
     }
-    const placed = (l) => FIELDS.filter(([k]) => l.mapping[k]).map(([k, label]) => `${label}: ${l.mapping[k]}`).join(" · ");
+    const placed = (l) => FIELDS.filter(([k]) => l.mapping[k]).map(([k, label2]) => `${label2}: ${l.mapping[k]}`).join(" · ");
     return pageHTML("Remembered imports", `
       <div class="card list-card">
         ${rows.map((l) => `
@@ -10140,370 +10321,6 @@ ${xref}
     refocus2("[data-restore-pick]");
   }
 
-  // src/deviceauth.js
-  var plugin6 = () => {
-    const cap2 = globalThis.Capacitor;
-    const p = cap2?.isNativePlatform?.() ? cap2.Plugins?.DeviceAuth : null;
-    return typeof p?.ask === "function" ? p : null;
-  };
-  var possible = () => !!plugin6() || isDesktop();
-  var NAMES2 = { face: "Face ID", touch: "Touch ID", passcode: "your iPhone’s passcode", hello: "Windows Hello", password: "your Mac’s password" };
-  var nameOf2 = (kind) => NAMES2[kind] || NAMES2[onMac() ? "password" : isDesktop() ? "hello" : "passcode"];
-  async function status2() {
-    try {
-      if (isDesktop()) {
-        const kind = await invoke("auth_status");
-        return { ready: !!NAMES2[kind], kind: NAMES2[kind] ? kind : null };
-      }
-      const r = await plugin6()?.status();
-      return { ready: !!r?.ready, kind: r?.kind || null };
-    } catch {
-      return { ready: false, kind: null };
-    }
-  }
-  async function ask2(reason) {
-    try {
-      if (onMac()) reason = reason[0].toLowerCase() + reason.slice(1);
-      const r = isDesktop() ? await invoke("auth_ask", { reason }) : (await plugin6()?.ask({ reason }))?.result;
-      return ["ok", "unavailable"].includes(r) ? r : "cancelled";
-    } catch {
-      return "cancelled";
-    }
-  }
-
-  // src/lock.js
-  var AFTER = [["off", "Off"], ["immediately", "Immediately"], ["5m", "After 5 minutes"], ["1h", "After 1 hour"]];
-  var AFTER_MS = { immediately: 0, "5m": 5 * 6e4, "1h": 36e5 };
-  var LOCK_KEY = "stackd-lock";
-  function shouldLock({ after = "off", lastActiveAt = 0, now: now2 = Date.now(), booting = false }) {
-    if (!(after in AFTER_MS)) return false;
-    const away = now2 - lastActiveAt;
-    return booting && after === "immediately" || away < 0 || away >= AFTER_MS[after];
-  }
-  var read4 = () => {
-    try {
-      const v = JSON.parse(localStorage.getItem(LOCK_KEY));
-      return v && v.after in AFTER_MS ? v : null;
-    } catch {
-      return null;
-    }
-  };
-  var write3 = (v) => {
-    if (v) localStorage.setItem(LOCK_KEY, JSON.stringify(v));
-    else localStorage.removeItem(LOCK_KEY);
-  };
-  var setting = () => possible() ? read4()?.after || "off" : "off";
-  var isLocked = false;
-  var asking = false;
-  var askNow = false;
-  var listeners4 = /* @__PURE__ */ new Set();
-  var locked = () => isLocked;
-  function onLockChange(fn) {
-    listeners4.add(fn);
-  }
-  var emit = () => listeners4.forEach((fn) => fn(isLocked));
-  function lock() {
-    if (isLocked || asking || setting() === "off") return;
-    isLocked = askNow = true;
-    emit();
-  }
-  function askByItself() {
-    const yes2 = askNow && globalThis.document?.visibilityState !== "hidden";
-    if (yes2) askNow = false;
-    return yes2;
-  }
-  function open3() {
-    isLocked = false;
-    const v = read4();
-    if (v) write3({ ...v, lastActiveAt: Date.now() });
-    emit();
-  }
-  var once2 = async (reason) => {
-    if (asking) return "cancelled";
-    asking = true;
-    let r = "cancelled";
-    try {
-      r = await ask2(reason);
-      return r;
-    } finally {
-      asking = false;
-      answered2(r);
-    }
-  };
-  var answered2 = () => {
-  };
-  async function unlock() {
-    if (!isLocked) return "ok";
-    const r = await once2(`Unlock ${appName()}`);
-    if (r === "ok") {
-      open3();
-      return "ok";
-    }
-    if (r === "unavailable") {
-      write3(null);
-      open3();
-      return "gone";
-    }
-    return "cancelled";
-  }
-  async function change(after) {
-    const r = await once2(after === "off" ? "Turn off the app lock" : "Turn on the app lock");
-    if (r === "ok" || after === "off" && r === "unavailable") {
-      write3(after === "off" ? null : { after, lastActiveAt: Date.now() });
-      return "ok";
-    }
-    return r;
-  }
-  var touchedAt = 0;
-  function touch2(now2 = Date.now()) {
-    if (isLocked || now2 - touchedAt < 15e3) return;
-    touchedAt = now2;
-    const v = read4();
-    if (v) write3({ ...v, lastActiveAt: now2 });
-  }
-  function init2() {
-    const v = read4();
-    if (setting() !== "off" && shouldLock({ after: v.after, lastActiveAt: v.lastActiveAt || 0, booting: true })) isLocked = askNow = true;
-    let leftAt2 = 0;
-    const left = () => {
-      leftAt2 ||= Date.now();
-      if (!asking) {
-        touchedAt = 0;
-        touch2();
-      }
-    };
-    const back = () => {
-      if (asking) return;
-      const at = leftAt2;
-      leftAt2 = 0;
-      if (at && setting() !== "off" && shouldLock({ after: setting(), lastActiveAt: at })) lock();
-    };
-    const here = () => globalThis.document?.visibilityState !== "hidden";
-    answered2 = (r) => {
-      if (r === "ok") leftAt2 = 0;
-      else if (here()) back();
-    };
-    globalThis.document?.addEventListener?.("visibilitychange", async () => {
-      if (here()) {
-        back();
-        return;
-      }
-      if (onMac() && setting() === "immediately" && !(await putAway() && !here())) return;
-      left();
-    });
-    if (isDesktop()) {
-      const timed2 = () => ["5m", "1h"].includes(setting());
-      window.addEventListener("blur", async () => {
-        if (leftAt2) return;
-        if (timed2()) left();
-        else if (setting() === "immediately" && await putAway() && !document.hasFocus()) left();
-      });
-      window.addEventListener("focus", back);
-    }
-  }
-
-  // src/ui/account.js
-  var legalLinks = () => `<p class="hint set-hint">What the account stores, where and for how long: <a href="${PRIVACY_URL}" target="_blank" rel="noopener">Privacy Policy</a> · <a href="${TERMS_URL}" target="_blank" rel="noopener">Terms</a></p>`;
-  var STORE_LINKS = "Cancel a subscription in the App Store (Settings › your name › Subscriptions) separately.";
-  function ago(at, now2 = Date.now()) {
-    const m = Math.floor((now2 - at) / 6e4);
-    if (m < 1) return "just now";
-    if (m < 60) return `${m} min ago`;
-    return fmtRelative(at);
-  }
-  var devices = null;
-  var loading = false;
-  function syncLine() {
-    const s = state2();
-    if (s.state === "syncing") return "Syncing…";
-    if (s.state === "offline") return s.pending ? `Offline, ${s.pending} change${s.pending === 1 ? "" : "s"} will sync` : "Offline";
-    if (s.state === "paused") return `Sync paused: ${s.paused?.message || "try again"}`;
-    return s.lastSyncAt ? `Synced ${ago(s.lastSyncAt)}` : "Not synced yet";
-  }
-  var syncDot = () => signedIn() && ["offline", "paused"].includes(state2().state) && state2().pending > 0;
-  var row = (iconName, title, sub, action = "") => `
-  <div class="set-row set-wrap">
-    <span class="lrow-icon">${icon(iconName, 18)}</span>
-    <div class="set-text"><span class="set-title">${title}</span>${sub ? `<span class="set-sub">${sub}</span>` : ""}</div>
-    ${action}
-  </div>`;
-  function accountSectionHTML() {
-    const avail = availability();
-    if (avail.reason === "legacy") return "";
-    const a = current();
-    if (!a) {
-      const why = avail.ok ? "" : avail.reason === "file" ? "Open Stack'd from its website to sign in." : "Sign-in arrives in the next update of the app.";
-      return `
-      <span class="section-title list-label" id="settings-account">Account</span>
-      <div class="card list-card">
-        ${row(
-        "lock",
-        "Sign in to sync across your devices",
-        why || "Optional. Without an account, everything stays on this device, as now.",
-        avail.ok ? '<button class="btn btn-sm btn-primary" data-signin>Sign in</button>' : ""
-      )}
-      </div>
-      ${legalLinks()}`;
-    }
-    const s = state2();
-    const info2 = info();
-    const list3 = devices?.devices || [];
-    return `
-      <span class="section-title list-label" id="settings-account">Account</span>
-      ${a.needsAccept ? `
-      <div class="notice notice-neutral">${icon("document", 18)}<span>The Terms or the Privacy Policy changed. Sync waits until you read and accept them.</span>
-        <button class="btn btn-sm btn-secondary" data-accept>Read and accept</button></div>` : ""}
-      <div class="card list-card">
-        ${row("note", esc(a.email), "Signed in on this device")}
-        ${row(s.state === "paused" ? "x" : "repeat", "Sync", esc(syncLine()), `<button class="btn btn-sm btn-secondary" data-sync-now ${s.state === "syncing" ? "disabled" : ""}>Sync now</button>`)}
-        ${info2 ? row("undo", "Restore this device's data from before sign-in", `Kept until ${fmtDate(info2.savedAt + BACKUP_DAYS * 864e5, S.dateFormat)}`, '<button class="btn btn-sm btn-secondary" data-restore-backup>Restore</button>') : ""}
-      </div>
-
-      <span class="section-title list-label">Devices</span>
-      <div class="card list-card" data-devices>
-        ${list3.length ? list3.map((d) => row(
-      d.platform === "web" ? "monitor" : "tasks",
-      esc(d.label) + (d.current ? " · This device" : ""),
-      `Signed in ${fmtDate(d.createdAt, S.dateFormat)} · active ${ago(d.lastSeenAt)}`,
-      d.current ? "" : `<button class="btn btn-sm btn-ghost" data-signout-device="${esc(d.id)}">Sign out</button>`
-    )).join("") : row("tasks", loading ? "Loading devices…" : "Devices", loading ? "" : "Could not load the list.", loading ? "" : '<button class="btn btn-sm btn-secondary" data-load-devices>Retry</button>')}
-      </div>
-      ${list3.length > 1 ? '<button class="btn btn-ghost btn-block set-under" data-signout-all>Sign out everywhere</button>' : ""}
-
-      <span class="section-title list-label">Account data</span>
-      <div class="card list-card">
-        ${row("download", "Export my data", "One file with your account details and everything synced to it.", '<button class="btn btn-sm btn-secondary" data-export>Export</button>')}
-        ${row("trash", "Delete account", "Removes the account and everything synced to it.", '<button class="btn btn-sm btn-ghost danger" data-delete-account>Delete</button>')}
-      </div>
-      <button class="btn btn-secondary btn-block set-under" data-signout>Sign out of this device</button>
-      ${legalLinks()}`;
-  }
-  async function loadDevices() {
-    loading = true;
-    try {
-      devices = await refresh();
-    } catch {
-      devices = null;
-    }
-    loading = false;
-    if (app.querySelector("[data-devices]")) rerender();
-  }
-  async function signOutFlow({ everywhere = false } = {}) {
-    const onlyHere = S.meetings.filter((m) => m.recording).length;
-    const choice = await openSignOutDialog({ pending: pendingCount(), onlyHere, web: client() === "web" });
-    if (!choice) return;
-    if (pendingCount() && choice.keepData === false) {
-      try {
-        await now();
-      } catch {
-      }
-    }
-    await signOut({ everywhere, keepData: choice.keepData });
-    devices = null;
-    if (!choice.keepData) await removeLocalData();
-    toast("Signed out");
-    rerender();
-  }
-  async function removeLocalData() {
-    await Promise.all(S.meetings.filter((m) => m.recording).map((m) => remove2(m.recording.key).catch(() => {
-    })));
-    [STORE_KEY, NOTE_DRAFT_KEY, BACKUP_KEY, LOCK_KEY, KEPT_KEY].forEach((k) => localStorage.removeItem(k));
-    globalThis.location?.reload();
-  }
-  async function emailTicket(email) {
-    const go = await confirmDialog("Confirm with an email code", `We send a code to ${email}. It is valid for 10 minutes.`, { confirmLabel: "Send a code" });
-    if (!go) return null;
-    try {
-      await start(email);
-    } catch (e) {
-      toast(e.message, { ms: 6e3 });
-      return null;
-    }
-    const code = await promptDialog("Enter the code from the email", { placeholder: "000000", confirmLabel: "Continue" });
-    if (!code) return null;
-    try {
-      return (await verify(email, code.replace(/\D/g, ""))).ticket;
-    } catch (e) {
-      toast(e.message, { ms: 6e3 });
-      return null;
-    }
-  }
-  function bindAccountSection(root = app) {
-    const q = (s) => root.querySelector(s);
-    q("[data-signin]")?.addEventListener("click", () => openSignIn());
-    if (!signedIn()) return;
-    if (!devices && !loading) loadDevices();
-    q("[data-load-devices]")?.addEventListener("click", loadDevices);
-    q("[data-sync-now]")?.addEventListener("click", async () => {
-      const s = await now();
-      toast(s.state === "synced" ? "Synced" : syncLine());
-      rerender();
-    });
-    q("[data-accept]")?.addEventListener("click", async () => {
-      if (await acceptThenSync({ again: true })) toast("Accepted");
-      rerender();
-    });
-    q("[data-restore-backup]")?.addEventListener("click", async () => {
-      const info2 = info();
-      if (!info2) return;
-      const ok = await confirmDialog("Restore this device's old data?", "This signs this device out and puts back what was here before sign-in. Your account keeps its data.", { confirmLabel: "Sign out and restore", danger: true });
-      if (!ok) return;
-      const records = backupRecords();
-      await signOut({ keepData: true });
-      if (records) replaceRecords(records);
-      localStorage.removeItem(KEPT_KEY);
-      dropBackup();
-      toast("Restored");
-      rerender();
-    });
-    root.querySelectorAll("[data-signout-device]").forEach((b) => b.addEventListener("click", async () => {
-      const d = devices?.devices.find((x) => x.id === b.dataset.signoutDevice);
-      if (!await confirmDialog(`Sign out ${d?.label || "this device"}?`, "It signs out at its next contact with Stack'd.", { confirmLabel: "Sign out", danger: true })) return;
-      try {
-        await signOutDevice(b.dataset.signoutDevice);
-        toast("Signed out");
-      } catch (e) {
-        toast(e.message);
-      }
-      loadDevices();
-    }));
-    q("[data-signout-all]")?.addEventListener("click", () => signOutFlow({ everywhere: true }));
-    q("[data-signout]")?.addEventListener("click", () => signOutFlow());
-    q("[data-export]")?.addEventListener("click", async () => {
-      try {
-        const done3 = await saveFile(await exportData(), "stackd-account.json");
-        if (done3 === "handed") toast("Your data was exported");
-        else if (done3 !== "cancelled") toast("This device cannot save files.");
-      } catch (e) {
-        toast(e.message || "The file could not be written.");
-      }
-    });
-    q("[data-delete-account]")?.addEventListener("click", async () => {
-      const keep2 = await choiceDialog(
-        "Delete your account?",
-        `This removes the account and everything synced to it, on the server and for every device. Recordings stay on the devices that made them. ${STORE_LINKS} The steps are also at ${DELETION_URL}.`,
-        [{ id: "keep", label: "Keep a copy here" }, { id: "remove", label: "Remove from here too", danger: true }]
-      );
-      if (!keep2) return;
-      const ticket = await emailTicket(current()?.email);
-      if (!ticket) return;
-      const typed = await promptDialog("Type DELETE to confirm", { placeholder: "DELETE", confirmLabel: "Delete account" });
-      if (typed !== "DELETE") {
-        if (typed !== null) toast("Nothing was deleted.");
-        return;
-      }
-      try {
-        await deleteAccount({ ticket, keepData: keep2 === "keep" });
-        devices = null;
-        if (keep2 === "remove") await removeLocalData();
-        toast("Your account was deleted");
-        rerender();
-      } catch (e) {
-        toast(e.message, { ms: 6e3 });
-      }
-    });
-  }
-
   // src/stats.js
   var PERIODS = [["week", "Week"], ["month", "Month"], ["year", "Year"]];
   var dayOf2 = (ts) => toISO(new Date(ts));
@@ -10532,9 +10349,61 @@ ${xref}
       })
     };
   }
+  var monthName = (iso2, month2 = "short") => (/* @__PURE__ */ new Date(`${iso2}T12:00:00`)).toLocaleDateString("en-US", { month: month2 });
+  var lastOfMonth = (iso2) => addDays(addMonths(`${iso2.slice(0, 7)}-01`, 1), -1);
+  var wholeMonths = (start2, end) => start2.endsWith("-01") && end === lastOfMonth(end) ? (end.slice(0, 4) - start2.slice(0, 4)) * 12 + (end.slice(5, 7) - start2.slice(5, 7)) + 1 : 0;
+  var dayMonth = (iso2, format) => format === "mdy" ? `${monthName(iso2)} ${+iso2.slice(8)}` : `${+iso2.slice(8)} ${monthName(iso2)}`;
+  function rangeLabel(a, b, format) {
+    const ya = a.slice(0, 4), yb = b.slice(0, 4), mdy = format === "mdy", year = mdy ? `, ${yb}` : ` ${yb}`;
+    if (a === b) return dayMonth(a, format) + year;
+    if (ya !== yb && daysBetween(a, b) > 31) return `${dayMonth(a, format)}${mdy ? `, ${ya}` : ` ${ya}`} – ${dayMonth(b, format)}${year}`;
+    if (a.slice(0, 7) === b.slice(0, 7)) return mdy ? `${monthName(a)} ${+a.slice(8)} – ${+b.slice(8)}${year}` : `${+a.slice(8)} – ${+b.slice(8)} ${monthName(b)}${year}`;
+    return `${dayMonth(a, format)} – ${dayMonth(b, format)}${year}`;
+  }
+  function periodLabel(type, { start: start2, end }, format = "dmy") {
+    return type === "year" ? start2.slice(0, 4) : type === "month" ? `${monthName(start2, "long")} ${start2.slice(0, 4)}` : rangeLabel(start2, end, format);
+  }
+  function customPeriod(a, b) {
+    const [start2, end] = a <= b ? [a, b] : [b, a];
+    const n = daysBetween(start2, end) + 1, months = wholeMonths(start2, end);
+    const unit = n <= 31 ? "day" : n <= 93 ? "week" : n <= 1096 ? "month" : "year";
+    const buckets = [];
+    for (let from = start2; from <= end; ) {
+      const last2 = unit === "day" ? from : unit === "week" ? addDays(from, 6 - weekday2(from)) : unit === "month" ? lastOfMonth(from) : `${from.slice(0, 4)}-12-31`;
+      const to = last2 < end ? last2 : end;
+      buckets.push({
+        label: unit === "day" ? String(+from.slice(8)) : unit === "week" ? dayMonth(from) : unit === "month" ? monthName(from) : from.slice(0, 4),
+        said: unit === "month" ? `${monthName(from, "long")} ${from.slice(0, 4)}` : unit === "year" ? from.slice(0, 4) : rangeLabel(from, to),
+        from,
+        to
+      });
+      from = addDays(to, 1);
+    }
+    const every = Math.ceil(buckets.length / (unit === "week" ? 5 : 12));
+    buckets.forEach((x, i) => {
+      if (i % every) x.label = "";
+    });
+    return { start: start2, end, before: months ? addMonths(start2, -months) : addDays(start2, -n), buckets };
+  }
+  var spanOf = (view3, today = todayISO()) => view3.type === "custom" ? customPeriod(view3.start, view3.end) : periodOf(view3.type, view3.on || today);
+  function stepView(view3, dir, today = todayISO()) {
+    const { start: start2, end } = spanOf(view3, today);
+    if (view3.type === "custom") {
+      const n = daysBetween(start2, end) + 1, months = wholeMonths(start2, end);
+      const from = months ? addMonths(start2, dir * months) : addDays(start2, dir * n);
+      if (from > today) return null;
+      return { type: "custom", start: from, end: months ? addDays(addMonths(from, months), -1) : addDays(from, n - 1) };
+    }
+    const on = view3.type === "week" ? addDays(start2, 7 * dir) : addMonths(start2, view3.type === "month" ? dir : 12 * dir);
+    return on > today ? null : onView(view3.type, on, today);
+  }
+  function onView(type, day, today = todayISO()) {
+    const p = periodOf(type, day);
+    return { type, on: p.start <= today && today <= p.end ? null : p.start };
+  }
   function completions({ tasks, lists, me: me2 = null }) {
     const boards3 = new Map(lists.filter((l) => l.status !== "deleted").map((l) => [l.id, l]));
-    const mine = (t2, by) => !boards3.get(t2.listId).share || !!me2 && by === me2;
+    const mine = (t2, by) => boards3.get(t2.listId).share ? !!me2 && by === me2 : !by || !me2 || by === me2;
     const out = [];
     for (const t2 of tasks) {
       if (t2.status === "deleted" || !boards3.has(t2.listId)) continue;
@@ -10548,15 +10417,15 @@ ${xref}
   }
   var within2 = (sorted, share) => sorted[Math.max(0, Math.ceil(share * sorted.length) - 1)];
   var GROUPS = [["Same day", 0, 0], ["1–3 days", 1, 3], ["4–7 days", 4, 7], ["Longer", 8, Infinity]];
-  function statistics({ tasks, lists, me: me2 = null, period = "week", boardId = null, today = todayISO() }) {
-    const p = periodOf(period, today);
+  function statistics({ tasks, lists, me: me2 = null, period = "week", span = null, boardId: boardId2 = null, today = todayISO() }) {
+    const p = span || periodOf(period, today);
     const every = completions({ tasks, lists, me: me2 });
-    const all = boardId ? every.filter((c) => c.listId === boardId) : every;
+    const all = boardId2 ? every.filter((c) => c.listId === boardId2) : every;
     const now2 = all.filter((c) => c.day >= p.start && c.day <= p.end);
     const since = every.reduce((min, c) => min === null || c.day < min ? c.day : min, null);
     const dated = now2.filter((c) => c.late !== null);
     const timed2 = now2.map((c) => c.days).filter((d) => d !== null).sort((a, b) => a - b);
-    const live = new Set(lists.filter((l) => l.status === "active" && (!boardId || l.id === boardId)).map((l) => l.id));
+    const live = new Set(lists.filter((l) => l.status === "active" && (!boardId2 || l.id === boardId2)).map((l) => l.id));
     const longest = tasks.filter((t2) => t2.status === "active" && !t2.done && live.has(t2.listId)).map((t2) => ({ task: t2, ...workTime(t2, today) })).filter((x) => x.state === "doing" && x.days > 0).sort((a, b) => b.days - a.days || a.task.order - b.task.order).slice(0, 5).map(({ task, days }) => ({ task, days }));
     return {
       ...p,
@@ -10572,7 +10441,7 @@ ${xref}
         half: within2(timed2, 0.5),
         most: timed2.length >= 5 ? within2(timed2, 0.85) : null,
         // of fewer, "85%" says nothing
-        groups: GROUPS.map(([label, a, b]) => ({ label, n: timed2.filter((d) => d >= a && d <= b).length }))
+        groups: GROUPS.map(([label2, a, b]) => ({ label: label2, n: timed2.filter((d) => d >= a && d <= b).length }))
       } : null,
       longest
     };
@@ -10697,6 +10566,208 @@ ${xref}
     }
   }
 
+  // src/ui/account.js
+  var legalLinks = () => `<p class="hint set-hint">What the account stores, where and for how long: <a href="${PRIVACY_URL}" target="_blank" rel="noopener">Privacy Policy</a> · <a href="${TERMS_URL}" target="_blank" rel="noopener">Terms</a></p>`;
+  var STORE_LINKS = "Cancel a subscription in the App Store (Settings › your name › Subscriptions) separately.";
+  function ago(at, now2 = Date.now()) {
+    const m = Math.floor((now2 - at) / 6e4);
+    if (m < 1) return "just now";
+    if (m < 60) return `${m} min ago`;
+    return fmtRelative(at);
+  }
+  var devices = null;
+  var loading = false;
+  function syncLine() {
+    const s = state2();
+    if (s.state === "syncing") return "Syncing…";
+    if (s.state === "offline") return s.pending ? `Offline, ${s.pending} change${s.pending === 1 ? "" : "s"} will sync` : "Offline";
+    if (s.state === "paused") return `Sync paused: ${s.paused?.message || "try again"}`;
+    return s.lastSyncAt ? `Synced ${ago(s.lastSyncAt)}` : "Not synced yet";
+  }
+  var syncDot = () => signedIn() && ["offline", "paused"].includes(state2().state) && state2().pending > 0;
+  var row = (iconName, title, sub, action = "") => `
+  <div class="set-row set-wrap">
+    <span class="lrow-icon">${icon(iconName, 18)}</span>
+    <div class="set-text"><span class="set-title">${title}</span>${sub ? `<span class="set-sub">${sub}</span>` : ""}</div>
+    ${action}
+  </div>`;
+  function accountSectionHTML() {
+    const avail = availability();
+    if (avail.reason === "legacy") return "";
+    const a = current();
+    if (!a) {
+      const why = avail.ok ? "" : avail.reason === "file" ? "Open Stack'd from its website to sign in." : "Sign-in arrives in the next update of the app.";
+      return `
+      <span class="section-title list-label" id="settings-account">Account</span>
+      <div class="card list-card">
+        ${row(
+        "lock",
+        "Sign in to sync across your devices",
+        why || "Optional. Without an account, everything stays on this device, as now.",
+        avail.ok ? '<button class="btn btn-sm btn-primary" data-signin>Sign in</button>' : ""
+      )}
+      </div>
+      ${legalLinks()}`;
+    }
+    const s = state2();
+    const info2 = info();
+    const list3 = devices?.devices || [];
+    return `
+      <span class="section-title list-label" id="settings-account">Account</span>
+      ${a.needsAccept ? `
+      <div class="notice notice-neutral">${icon("document", 18)}<span>The Terms or the Privacy Policy changed. Sync waits until you read and accept them.</span>
+        <button class="btn btn-sm btn-secondary" data-accept>Read and accept</button></div>` : ""}
+      <div class="card list-card">
+        ${row("note", esc(a.email), "Signed in on this device")}
+        ${row(s.state === "paused" ? "x" : "repeat", "Sync", esc(syncLine()), `<button class="btn btn-sm btn-secondary" data-sync-now ${s.state === "syncing" ? "disabled" : ""}>Sync now</button>`)}
+        ${info2 ? row("undo", "Restore this device's data from before sign-in", `Kept until ${fmtDate(info2.savedAt + BACKUP_DAYS * 864e5, S.dateFormat)}`, '<button class="btn btn-sm btn-secondary" data-restore-backup>Restore</button>') : ""}
+      </div>
+
+      <span class="section-title list-label">Devices</span>
+      <div class="card list-card" data-devices>
+        ${list3.length ? list3.map((d) => row(
+      d.platform === "web" ? "monitor" : "tasks",
+      esc(d.label) + (d.current ? " · This device" : ""),
+      `Signed in ${fmtDate(d.createdAt, S.dateFormat)} · active ${ago(d.lastSeenAt)}`,
+      d.current ? "" : `<button class="btn btn-sm btn-ghost" data-signout-device="${esc(d.id)}">Sign out</button>`
+    )).join("") : row("tasks", loading ? "Loading devices…" : "Devices", loading ? "" : "Could not load the list.", loading ? "" : '<button class="btn btn-sm btn-secondary" data-load-devices>Retry</button>')}
+      </div>
+      ${list3.length > 1 ? '<button class="btn btn-ghost btn-block set-under" data-signout-all>Sign out everywhere</button>' : ""}
+
+      <span class="section-title list-label">Account data</span>
+      <div class="card list-card">
+        ${row("download", "Export my data", "One file with your account details and everything synced to it.", '<button class="btn btn-sm btn-secondary" data-export>Export</button>')}
+        ${row("trash", "Delete account", "Removes the account and everything synced to it.", '<button class="btn btn-sm btn-ghost danger" data-delete-account>Delete</button>')}
+      </div>
+      <button class="btn btn-secondary btn-block set-under" data-signout>Sign out of this device</button>
+      ${legalLinks()}`;
+  }
+  async function loadDevices() {
+    loading = true;
+    try {
+      devices = await refresh();
+    } catch {
+      devices = null;
+    }
+    loading = false;
+    if (app.querySelector("[data-devices]")) rerender();
+  }
+  async function signOutFlow({ everywhere = false } = {}) {
+    const onlyHere = S.meetings.filter((m) => m.recording).length;
+    const choice = await openSignOutDialog({ pending: pendingCount(), onlyHere, web: client() === "web" });
+    if (!choice) return;
+    if (pendingCount() && choice.keepData === false) {
+      try {
+        await now();
+      } catch {
+      }
+    }
+    await signOut({ everywhere, keepData: choice.keepData });
+    devices = null;
+    if (!choice.keepData) await removeLocalData();
+    toast("Signed out");
+    rerender();
+  }
+  async function removeLocalData() {
+    await Promise.all(S.meetings.filter((m) => m.recording).map((m) => remove2(m.recording.key).catch(() => {
+    })));
+    [STORE_KEY, NOTE_DRAFT_KEY, BACKUP_KEY, LOCK_KEY, NAMES_KEY, KEPT_KEY].forEach((k) => localStorage.removeItem(k));
+    globalThis.location?.reload();
+  }
+  async function emailTicket(email) {
+    const go = await confirmDialog("Confirm with an email code", `We send a code to ${email}. It is valid for 10 minutes.`, { confirmLabel: "Send a code" });
+    if (!go) return null;
+    try {
+      await start(email);
+    } catch (e) {
+      toast(e.message, { ms: 6e3 });
+      return null;
+    }
+    const code = await promptDialog("Enter the code from the email", { placeholder: "000000", confirmLabel: "Continue" });
+    if (!code) return null;
+    try {
+      return (await verify(email, code.replace(/\D/g, ""))).ticket;
+    } catch (e) {
+      toast(e.message, { ms: 6e3 });
+      return null;
+    }
+  }
+  function bindAccountSection(root = app) {
+    const q = (s) => root.querySelector(s);
+    q("[data-signin]")?.addEventListener("click", () => openSignIn());
+    if (!signedIn()) return;
+    if (!devices && !loading) loadDevices();
+    q("[data-load-devices]")?.addEventListener("click", loadDevices);
+    q("[data-sync-now]")?.addEventListener("click", async () => {
+      const s = await now();
+      toast(s.state === "synced" ? "Synced" : syncLine());
+      rerender();
+    });
+    q("[data-accept]")?.addEventListener("click", async () => {
+      if (await acceptThenSync({ again: true })) toast("Accepted");
+      rerender();
+    });
+    q("[data-restore-backup]")?.addEventListener("click", async () => {
+      const info2 = info();
+      if (!info2) return;
+      const ok = await confirmDialog("Restore this device's old data?", "This signs this device out and puts back what was here before sign-in. Your account keeps its data.", { confirmLabel: "Sign out and restore", danger: true });
+      if (!ok) return;
+      const records = backupRecords();
+      await signOut({ keepData: true });
+      if (records) replaceRecords(records);
+      localStorage.removeItem(KEPT_KEY);
+      dropBackup();
+      toast("Restored");
+      rerender();
+    });
+    root.querySelectorAll("[data-signout-device]").forEach((b) => b.addEventListener("click", async () => {
+      const d = devices?.devices.find((x) => x.id === b.dataset.signoutDevice);
+      if (!await confirmDialog(`Sign out ${d?.label || "this device"}?`, "It signs out at its next contact with Stack'd.", { confirmLabel: "Sign out", danger: true })) return;
+      try {
+        await signOutDevice(b.dataset.signoutDevice);
+        toast("Signed out");
+      } catch (e) {
+        toast(e.message);
+      }
+      loadDevices();
+    }));
+    q("[data-signout-all]")?.addEventListener("click", () => signOutFlow({ everywhere: true }));
+    q("[data-signout]")?.addEventListener("click", () => signOutFlow());
+    q("[data-export]")?.addEventListener("click", async () => {
+      try {
+        const done3 = await saveFile(await exportData(), "stackd-account.json");
+        if (done3 === "handed") toast("Your data was exported");
+        else if (done3 !== "cancelled") toast("This device cannot save files.");
+      } catch (e) {
+        toast(e.message || "The file could not be written.");
+      }
+    });
+    q("[data-delete-account]")?.addEventListener("click", async () => {
+      const keep2 = await choiceDialog(
+        "Delete your account?",
+        `This removes the account and everything synced to it, on the server and for every device. Recordings stay on the devices that made them. ${STORE_LINKS} The steps are also at ${DELETION_URL}.`,
+        [{ id: "keep", label: "Keep a copy here" }, { id: "remove", label: "Remove from here too", danger: true }]
+      );
+      if (!keep2) return;
+      const ticket = await emailTicket(current()?.email);
+      if (!ticket) return;
+      const typed = await promptDialog("Type DELETE to confirm", { placeholder: "DELETE", confirmLabel: "Delete account" });
+      if (typed !== "DELETE") {
+        if (typed !== null) toast("Nothing was deleted.");
+        return;
+      }
+      try {
+        await deleteAccount({ ticket, keepData: keep2 === "keep" });
+        devices = null;
+        if (keep2 === "remove") await removeLocalData();
+        toast("Your account was deleted");
+        rerender();
+      } catch (e) {
+        toast(e.message, { ms: 6e3 });
+      }
+    });
+  }
+
   // src/ui/lockscreen.js
   function lockHTML() {
     return `
@@ -10723,14 +10794,14 @@ ${xref}
   var GONE = () => `App lock was turned off: this ${onMac() ? "Mac has no password" : isDesktop() ? "PC has no Windows Hello" : "iPhone has no passcode"} any more.`;
   function lockSectionHTML() {
     if (!possible()) return "";
-    const now2 = setting(), label = AFTER.find(([v]) => v === now2)[1];
+    const now2 = setting(), label2 = AFTER.find(([v]) => v === now2)[1];
     const name = `<span data-lock-name>${esc(nameOf2(null))}</span>`;
     return `
       <span class="section-title list-label" id="settings-lock">App lock</span>
       <div class="card list-card">
         <div class="set-row set-wrap">
           <span class="lrow-icon">${icon("lock", 18)}</span>
-          <div class="set-text"><span class="set-title">${esc(label)}</span><span class="set-sub">${now2 === "off" ? `The app opens without asking. It can ask for ${name} first.` : `${name} opens it on this device. It locks the screen; it does not encrypt your data.`}</span></div>
+          <div class="set-text"><span class="set-title">${esc(label2)}</span><span class="set-sub">${now2 === "off" ? `The app opens without asking. It can ask for ${name} first.` : `${name} opens it on this device. It locks the screen; it does not encrypt your data.`}</span></div>
           <button class="btn btn-sm btn-secondary" data-lock-after aria-haspopup="menu" aria-label="Change the app lock">Change</button>
         </div>
         ${possible2() && now2 !== "off" ? `
@@ -10751,20 +10822,21 @@ ${xref}
     status2().then(({ kind }) => root.querySelectorAll("[data-lock-name]").forEach((n) => {
       n.textContent = nameOf2(kind);
     }));
-    btn.addEventListener("click", () => openMenu(btn, AFTER.map(([v, label]) => ({
-      label,
+    btn.addEventListener("click", () => openMenu(btn, AFTER.map(([v, label2]) => ({
+      label: label2,
       checked: setting() === v,
       onClick: async () => {
         if (v === setting()) return;
+        const wasOff = setting() === "off";
         const r = await change(v);
         if (r === "unavailable") {
           noticeDialog("Nothing to unlock with yet", onMac() ? "Set a password for this Mac first: System Settings › Touch ID & Password, or Login Password on a Mac without Touch ID." : isDesktop() ? "Set up Windows Hello first: Windows Settings › Accounts › Sign-in options. A face, a fingerprint or a PIN for Windows will do." : "Set a passcode on this iPhone first: Settings › Face ID & Passcode.");
           return;
         }
-        if (r === "ok" && v === "off") showNames(false);
+        if (r === "ok" && (v === "off" || wasOff)) showNames(false);
         if (r === "ok") {
           syncWidgets({ now: true });
-          toast(v === "off" ? "App lock is off" : `App lock: ${label.toLowerCase()}`);
+          toast(v === "off" ? "App lock is off" : `App lock: ${label2.toLowerCase()}`);
           rerender();
         }
       }
@@ -10832,10 +10904,10 @@ ${xref}
     </div>
   </div>`;
   }
-  var addRowHTML = (attr, label) => `
+  var addRowHTML = (attr, label2) => `
   <div class="set-row set-add">
     <span class="lrow-icon dashed">${icon("plus", 18)}</span>
-    <input class="set-input" ${attr} placeholder="${label}" maxlength="32" autocomplete="off" aria-label="${label}">
+    <input class="set-input" ${attr} placeholder="${label2}" maxlength="32" autocomplete="off" aria-label="${label2}">
   </div>`;
   function settingsHTML() {
     const page2 = settingsPageHTML();
@@ -10878,7 +10950,7 @@ ${xref}
             <span class="set-sub">Today is ${fmtDate(todayISO(), S.dateFormat)}</span>
           </div>
           <div class="segmented solid" role="radiogroup" aria-label="Date format">
-            ${DATE_FORMATS.map(([f, label]) => `<button class="seg ${S.dateFormat === f ? "active" : ""}" role="radio" aria-checked="${S.dateFormat === f}" data-date-format="${f}" title="${fmtDate(todayISO(), f)}" aria-label="${label}, for example ${fmtDate(todayISO(), f)}">${label}</button>`).join("")}
+            ${DATE_FORMATS.map(([f, label2]) => `<button class="seg ${S.dateFormat === f ? "active" : ""}" role="radio" aria-checked="${S.dateFormat === f}" data-date-format="${f}" title="${fmtDate(todayISO(), f)}" aria-label="${label2}, for example ${fmtDate(todayISO(), f)}">${label2}</button>`).join("")}
           </div>
         </div>
       </div>
@@ -11250,8 +11322,8 @@ ${xref}
     return { shown: items.length > n ? items.slice(0, n) : items, rest: Math.max(0, items.length - n) };
   }
   var moreHTML = (slot2, rest) => rest ? `<button type="button" class="showmore" data-more-rows="${esc(slot2)}">Show ${Math.min(rest, PAGE)} more<span class="hint"> · ${rest} not shown</span></button>` : "";
-  function pageTitleHTML(label, aria = `${label}. Open the menu`) {
-    return isDesktop2.matches ? `<h1 class="page-title-text">${esc(label)}</h1>` : `<h1 class="page-title-h"><button class="page-title" data-lists aria-label="${esc(aria)}"><span>${esc(label)}</span>${icon("chevronDown")}</button></h1>`;
+  function pageTitleHTML(label2, aria = `${label2}. Open the menu`) {
+    return isDesktop2.matches ? `<h1 class="page-title-text">${esc(label2)}</h1>` : `<h1 class="page-title-h"><button class="page-title" data-lists aria-label="${esc(aria)}"><span>${esc(label2)}</span>${icon("chevronDown")}</button></h1>`;
   }
   function bindPageTitle() {
     app.querySelector("[data-lists]")?.addEventListener("click", () => {
@@ -11271,7 +11343,7 @@ ${xref}
       <button class="sortbtn ${isManualSort() ? "" : "on"}" data-sortbtn aria-haspopup="menu" aria-expanded="${!!UI.sortMenu}">${icon("sort")}${esc(short)}</button>
       ${UI.sortMenu ? `
       <div class="sortmenu" role="menu">
-        ${TASK_SORTS.map(([v, label]) => `<button role="menuitemradio" aria-checked="${S.sort === v}" data-sort="${v}" class="${S.sort === v ? "active" : ""}">${label}</button>`).join("")}
+        ${TASK_SORTS.map(([v, label2]) => `<button role="menuitemradio" aria-checked="${S.sort === v}" data-sort="${v}" class="${S.sort === v ? "active" : ""}">${label2}</button>`).join("")}
       </div>` : ""}
     </span>
   </div>`;
@@ -11887,7 +11959,7 @@ ${xref}
   }
 
   // src/ui/formatbar.js
-  var formatButtonsHTML = () => FORMATS.map(([cmd, label, glyph]) => `<button type="button" class="ne-tool ne-fmt" data-fmt="${cmd}" aria-pressed="false" aria-label="${label}" title="${label}"><span class="fmt-glyph fmt-${cmd}">${glyph}</span></button>`).join("") + '<span class="fmt-gap" aria-hidden="true"></span>' + LISTS.map(([cmd, label, name]) => `<button type="button" class="ne-tool ne-fmt" data-fmt="${cmd}" aria-pressed="false" aria-label="${label}" title="${label}">${icon(name, 20)}</button>`).join("");
+  var formatButtonsHTML = () => FORMATS.map(([cmd, label2, glyph]) => `<button type="button" class="ne-tool ne-fmt" data-fmt="${cmd}" aria-pressed="false" aria-label="${label2}" title="${label2}"><span class="fmt-glyph fmt-${cmd}">${glyph}</span></button>`).join("") + '<span class="fmt-gap" aria-hidden="true"></span>' + LISTS.map(([cmd, label2, name]) => `<button type="button" class="ne-tool ne-fmt" data-fmt="${cmd}" aria-pressed="false" aria-label="${label2}" title="${label2}">${icon(name, 20)}</button>`).join("");
   var listMark = (before) => /^[-*•][ \u00a0]$/.test(before) ? "insertUnorderedList" : /^1[.)][ \u00a0]$/.test(before) ? "insertOrderedList" : null;
   var itemAt = (body) => {
     const n = getSelection()?.anchorNode;
@@ -11929,10 +12001,10 @@ ${xref}
     let selected = [...tags];
     const has = (name) => selected.some((s) => s.toLowerCase() === name.toLowerCase());
     const pool = normalizeTags([...selected, ...allTags()]), own3 = listId ? boardTags(listId) : null;
-    const first = own3 ? pool.filter((t2) => own3.has(t2.toLowerCase()) || has(t2)) : pool;
-    const rest = pool.filter((t2) => !first.includes(t2));
+    const first2 = own3 ? pool.filter((t2) => own3.has(t2.toLowerCase()) || has(t2)) : pool;
+    const rest = pool.filter((t2) => !first2.includes(t2));
     let showAll = false;
-    const shown2 = () => [...first, ...rest.filter((t2) => showAll || has(t2))];
+    const shown2 = () => [...first2, ...rest.filter((t2) => showAll || has(t2))];
     const hintText = () => shown2().length ? "Tap to toggle" : rest.length ? "No tags on this board yet" : "No tags yet";
     const moreHTML2 = () => {
       const more = rest.filter((t2) => !has(t2)).length;
@@ -12003,12 +12075,12 @@ ${xref}
       const [typed] = normalizeTags([input.value]);
       input.value = "";
       if (!typed) return;
-      const name = [...first, ...rest].find((t2) => t2.toLowerCase() === typed.toLowerCase()) || typed;
+      const name = [...first2, ...rest].find((t2) => t2.toLowerCase() === typed.toLowerCase()) || typed;
       if (!has(name)) {
         selected.push(name);
         emit2();
       }
-      if (![...first, ...rest].includes(name)) first.unshift(name);
+      if (![...first2, ...rest].includes(name)) first2.unshift(name);
       draw3();
       input.focus();
     };
@@ -12575,14 +12647,14 @@ ${xref}
     const hasTitle = !!n.title.trim();
     const title = noteTitle(n);
     const preview = hasTitle && !isEmpty(n.body) ? firstLine(n.body) : "";
-    const when2 = fmtDateOrRelative(dateLabel2 === "Created" ? n.createdAt : n.updatedAt, S.dateFormat);
+    const when3 = fmtDateOrRelative(dateLabel2 === "Created" ? n.createdAt : n.updatedAt, S.dateFormat);
     return `
   <div class="row nrow" data-id="${n.id}" role="listitem">
     ${colorBarHTML(n.color)}
     <div class="t-main">
       <div class="nrow-line">
         <button type="button" class="t-title nrow-open${hasTitle ? "" : " untitled"}" data-open-note aria-label="${esc(title)}${n.color ? `, ${colorName(n.color)}` : ""}"${grip ? ' aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"' : ""}>${esc(title)}</button>
-        <span class="nrow-date num">${dateLabel2} ${esc(when2)}</span>
+        <span class="nrow-date num">${dateLabel2} ${esc(when3)}</span>
       </div>
       ${noteMetaHTML(n, { links: true })}
       ${preview ? `<span class="nrow-preview">${esc(preview)}</span>` : ""}
@@ -12630,7 +12702,7 @@ ${xref}
       <button class="sortbtn ${S.notesSort !== DEFAULT_SORT ? "on" : ""}" data-sortbtn aria-haspopup="menu" aria-expanded="${UI.sortMenu}">${icon("sort")}${SHORT[S.notesSort]}</button>
       ${UI.sortMenu ? `
       <div class="sortmenu" role="menu">
-        ${NOTES_SORTS.map(([v, label]) => `<button role="menuitemradio" aria-checked="${S.notesSort === v}" data-notes-sort="${v}" class="${S.notesSort === v ? "active" : ""}">${label}</button>`).join("")}
+        ${NOTES_SORTS.map(([v, label2]) => `<button role="menuitemradio" aria-checked="${S.notesSort === v}" data-notes-sort="${v}" class="${S.notesSort === v ? "active" : ""}">${label2}</button>`).join("")}
       </div>` : ""}
     </span>
   </div>`;
@@ -13186,9 +13258,9 @@ ${xref}
       if (!text2) return;
       const key = (it.who || "").trim();
       if (!labels.has(key)) {
-        const label = `S${labels.size + 1}`;
-        labels.set(key, label);
-        speakers[label] = key || null;
+        const label2 = `S${labels.size + 1}`;
+        labels.set(key, label2);
+        speakers[label2] = key || null;
       }
       segments.push({ id: uid2(), speaker: labels.get(key), startMs: it.startMs ?? null, text: text2 });
     });
@@ -13240,8 +13312,8 @@ ${xref}
     const lines2 = String(text2 ?? "").replace(/\r\n?/g, "\n").split("\n");
     const items = [];
     let cur = null;
-    const start2 = (who2, startMs, first) => {
-      cur = { who: who2, startMs, text: first };
+    const start2 = (who2, startMs, first2) => {
+      cur = { who: who2, startMs, text: first2 };
       items.push(cur);
     };
     lines2.forEach((raw) => {
@@ -13292,11 +13364,11 @@ ${xref}
     if (ext === "srt") return parseSRT(text2);
     return parsePasted(text2);
   }
-  function speakerName(t2, label) {
-    const name = t2?.speakers?.[label];
+  function speakerName(t2, label2) {
+    const name = t2?.speakers?.[label2];
     if (name) return name;
-    const n = /^S(\d+)$/.exec(label || "");
-    return n ? `Speaker ${n[1]}` : String(label ?? "");
+    const n = /^S(\d+)$/.exec(label2 || "");
+    return n ? `Speaker ${n[1]}` : String(label2 ?? "");
   }
   function mergeAdjacent(segments) {
     const out = [];
@@ -13384,27 +13456,27 @@ ${xref}
           return;
         }
         const segs = m.transcript.segments;
-        const first = segs.findIndex((s) => s.id === p.dataset.edit);
-        if (first === -1) return;
-        let last2 = first;
-        while (last2 + 1 < segs.length && segs[last2 + 1].speaker === segs[first].speaker) last2 += 1;
-        if (last2 > first) m.transcript.segments.splice(first + 1, last2 - first);
+        const first2 = segs.findIndex((s) => s.id === p.dataset.edit);
+        if (first2 === -1) return;
+        let last2 = first2;
+        while (last2 + 1 < segs.length && segs[last2 + 1].speaker === segs[first2].speaker) last2 += 1;
+        if (last2 > first2) m.transcript.segments.splice(first2 + 1, last2 - first2);
         const wasStale = !!m.minutes && m.transcript.updatedAt > m.minutes.transcriptUpdatedAt;
         editSegment(m.id, p.dataset.edit, text2);
         if (m.minutes && !wasStale) rerender();
       });
     });
     root.querySelectorAll("[data-speaker]").forEach((b) => b.addEventListener("click", async () => {
-      const label = b.dataset.speaker;
-      const current4 = m.transcript.speakers[label] || "";
-      const name = await promptDialog(`Name for ${speakerName(m.transcript, label)}`, {
+      const label2 = b.dataset.speaker;
+      const current4 = m.transcript.speakers[label2] || "";
+      const name = await promptDialog(`Name for ${speakerName(m.transcript, label2)}`, {
         value: current4,
-        placeholder: speakerName({ speakers: {} }, label),
+        placeholder: speakerName({ speakers: {} }, label2),
         confirmLabel: "Rename",
         allowEmpty: true
       });
       if (name === null) return;
-      renameSpeaker(m.id, label, name);
+      renameSpeaker(m.id, label2, name);
     }));
   }
 
@@ -13427,14 +13499,14 @@ ${xref}
     if (!plansShown()) return "";
     const state3 = aiButtonState("summarise");
     const planErr = err && (err.code === "plan_required" || err.code === "allowance_exhausted");
-    const label = err && !planErr ? "Retry" : m.minutes ? "Regenerate" : "Summarise into minutes and actions";
+    const label2 = err && !planErr ? "Retry" : m.minutes ? "Regenerate" : "Summarise into minutes and actions";
     return `
   <div class="cta" data-cta="summarise">
     ${err && !planErr ? `<div class="notice"><span>${esc(err.message)}</span></div>` : ""}
     ${err?.code === "allowance_exhausted" ? `<div class="notice"><span>${esc(err.message)}</span><button type="button" class="btn btn-sm btn-ghost" data-plan-sheet="allowance_exhausted">Upgrade</button></div>` : ""}
     <span class="cta-row">
       <button type="button" class="btn ${m.minutes ? "btn-secondary" : "btn-primary"} ${state3.locked ? "is-locked" : ""}" data-summarise ${offline ? "disabled" : ""} ${state3.locked ? 'data-locked="1"' : ""}>
-        ${icon(state3.locked ? "lock" : "sparkle", 18)}${label}
+        ${icon(state3.locked ? "lock" : "sparkle", 18)}${label2}
       </button>
       ${state3.hint ? `<span class="hint cta-hint">${esc(state3.hint)}</span>` : ""}
     </span>
@@ -13542,15 +13614,15 @@ ${xref}
   function openMoveCopy({ mode, task = null, listId = null, lane = null, title = null, onConfirm }) {
     const pick2 = task ? { listId: task.listId, lane: task.lane } : { listId: listId || S.currentList, lane: lane || firstLane(listId || S.currentList) };
     const isMove = mode === "move";
-    const label = title || (isMove ? "Move to" : mode === "copy" ? "Copy to" : "Add to board");
+    const label2 = title || (isMove ? "Move to" : mode === "copy" ? "Copy to" : "Add to board");
     const confirmLabel = isMove ? "Move" : mode === "copy" ? "Copy" : "Choose";
     const ov = document.createElement("div");
     ov.className = "overlay";
     ov.innerHTML = `
-  <div class="sheet" role="dialog" aria-label="${esc(label)}">
+  <div class="sheet" role="dialog" aria-label="${esc(label2)}">
     <div class="sheet-handle"></div>
     <div class="sheet-head">
-      <span class="section-title">${esc(label)}</span>
+      <span class="section-title">${esc(label2)}</span>
       <button class="icon-btn" data-close aria-label="Close">${icon("x")}</button>
     </div>
     <div class="chip-group">
@@ -14068,13 +14140,13 @@ ${xref}
   }
   function meetingRowHTML(m) {
     const title = meetingTitle(m);
-    const when2 = fmtDateOrRelative(m.createdAt, S.dateFormat);
+    const when3 = fmtDateOrRelative(m.createdAt, S.dateFormat);
     return `
   <div class="row nrow mrow" data-id="${m.id}" role="button" tabindex="0" aria-label="${esc(title)}">
     <div class="t-main">
       <div class="nrow-line">
         <span class="t-title ${m.title.trim() ? "" : "untitled"}">${esc(title)}</span>
-        <span class="nrow-date num">${esc(when2)}</span>
+        <span class="nrow-date num">${esc(when3)}</span>
       </div>
       ${meetingChipsHTML(m)}
     </div>
@@ -14090,7 +14162,7 @@ ${xref}
       <button class="sortbtn ${S.meetingsSort !== DEFAULT_SORT2 ? "on" : ""}" data-sortbtn aria-haspopup="menu" aria-expanded="${UI.sortMenu}">${icon("sort")}${SHORT2[S.meetingsSort]}</button>
       ${UI.sortMenu ? `
       <div class="sortmenu" role="menu">
-        ${MEETINGS_SORTS.map(([v, label]) => `<button role="menuitemradio" aria-checked="${S.meetingsSort === v}" data-meetings-sort="${v}" class="${S.meetingsSort === v ? "active" : ""}">${label}</button>`).join("")}
+        ${MEETINGS_SORTS.map(([v, label2]) => `<button role="menuitemradio" aria-checked="${S.meetingsSort === v}" data-meetings-sort="${v}" class="${S.meetingsSort === v ? "active" : ""}">${label2}</button>`).join("")}
       </div>` : ""}
     </span>
     ${isDesktop2.matches ? `<button class="btn btn-primary btn-sm" data-new-meeting>${icon("plus", 18)}New meeting</button>` : ""}
@@ -15085,8 +15157,8 @@ ${xref}
       if (x < y) runs.push([x, y]);
       a = b;
     }
-    const [first, ...rest] = runs;
-    let title = first ? capital(said(text2, toks, first[0], first[1])) : "";
+    const [first2, ...rest] = runs;
+    let title = first2 ? capital(said(text2, toks, first2[0], first2[1])) : "";
     const extra = rest.map(([a, b]) => said(text2, toks, a, b));
     if (title.length > MAX_TITLE2) title = title.slice(0, MAX_TITLE2).trimEnd();
     const needs = [];
@@ -15599,9 +15671,9 @@ ${xref}
     });
     const sheet2 = ov.querySelector(".voice-sheet");
     const q = (s) => sheet2.querySelector(s);
-    const head = (label) => `
+    const head = (label2) => `
     <div class="sheet-handle"></div>
-    <div class="sheet-head"><span class="section-title">${esc(label)}</span>
+    <div class="sheet-head"><span class="section-title">${esc(label2)}</span>
       <button class="icon-btn" data-close aria-label="Close">${icon("x")}</button></div>`;
     const bindClose = () => q("[data-close]")?.addEventListener("click", () => close());
     function drawListen({ note = "", canListen = true } = {}) {
@@ -15732,9 +15804,9 @@ ${xref}
     }
     const said2 = () => `<p class="v-said">You said: <q>${esc(heardText)}</q></p>`;
     const notes = (list3) => list3?.length ? `<ul class="v-notes">${list3.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : "";
-    const row2 = (key, ic, label, value, { muted = false, warn = false } = {}) => `
+    const row2 = (key, ic, label2, value, { muted = false, warn = false } = {}) => `
     <button class="v-row${warn ? " warn" : ""}" data-row="${key}">
-      <span class="k">${icon(ic, 16)}${esc(label)}</span>
+      <span class="k">${icon(ic, 16)}${esc(label2)}</span>
       <span class="v${muted ? " muted" : ""}">${esc(value)}</span>${icon("chevronRight", 18)}
     </button>`;
     function taskCard(r) {
@@ -16049,9 +16121,9 @@ ${xref}
     return { close };
   }
   function dueLabel(due, dueTime) {
-    const { label, days } = fmtDue(due);
+    const { label: label2, days } = fmtDue(due);
     const day = (/* @__PURE__ */ new Date(`${due}T12:00:00`)).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
-    const words2 = days >= 0 && days < 7 ? `${label === day.split(" ")[0] ? "" : `${label} · `}${day}` : day;
+    const words2 = days >= 0 && days < 7 ? `${label2 === day.split(" ")[0] ? "" : `${label2} · `}${day}` : day;
     return dueTime ? `${words2}, ${dueTime}` : words2;
   }
   function hints() {
@@ -16181,7 +16253,7 @@ ${xref}
   }
   function timeHTML(t2) {
     const w = workTime(t2);
-    const row2 = (label, value) => `<div class="kv-row"><span class="kv-label">${label}</span><span class="kv-val static">${esc(value)}</span></div>`;
+    const row2 = (label2, value) => `<div class="kv-row"><span class="kv-label">${label2}</span><span class="kv-val static">${esc(value)}</span></div>`;
     const added = row2("Added", fmtDateLong(toISO(new Date(t2.createdAt))));
     const onTime = w.late === null ? "" : w.late ? `${daysText(w.late)} late` : "on time";
     let body;
@@ -16448,8 +16520,8 @@ ${xref}
     app.querySelector("[data-due]").addEventListener("click", schedule);
     app.querySelector("[data-reminder]").addEventListener("click", schedule);
     app.querySelector("[data-due-clear]")?.addEventListener("click", () => clearSchedule(t2.id));
-    app.querySelector("[data-recur]").addEventListener("click", (e) => openMenu(e.currentTarget, RECUR_OPTIONS.map(([v, label]) => ({
-      label,
+    app.querySelector("[data-recur]").addEventListener("click", (e) => openMenu(e.currentTarget, RECUR_OPTIONS.map(([v, label2]) => ({
+      label: label2,
       checked: t2.recur === v,
       onClick: () => {
         if (v !== t2.recur) setSchedule(t2.id, { ...t2, due: t2.due || (v === "none" ? null : todayISO()), recur: v });
@@ -16551,9 +16623,9 @@ ${xref}
     const left = archived ? 0 : daysLeft(t2.deletedAt, RETENTION_DAYS);
     const status4 = archived ? `Archived ${fmtRelative(t2.archivedAt)}` : left === 0 ? "Removed today" : `Removed in ${left} day${left === 1 ? "" : "s"}`;
     const note = scheduleNote(t2);
-    const row2 = (label, value) => `
+    const row2 = (label2, value) => `
         <div class="kv-row">
-          <span class="kv-label">${label}</span>
+          <span class="kv-label">${label2}</span>
           <span class="kv-val static">${value}</span>
         </div>`;
     return `
@@ -16697,7 +16769,7 @@ ${xref}
     const rows = kind === "notes" ? notes.map((n) => noteRowHTML2(n, tab)) : kind === "meetings" ? meetings.map((m) => meetingRowHTML2(m, tab)) : kind === "boards" ? boards3.map((l) => boardRowHTML(l, tab)) : tasks.map((t2) => taskRowHTML(t2, tab));
     const disclaimer = `Tasks, notes, meetings and boards stay here for ${RETENTION_DAYS} days, then they are removed permanently.`;
     const empty2 = tab === "archived" ? `Nothing archived yet. Archive ${kind} you are done with but want to keep.` : kind === "tasks" ? "Nothing in Deleted." : `No deleted ${kind}.`;
-    const seg = (k, label, n) => `<button class="seg ${kind === k ? "active" : ""}" data-kind="${k}" role="tab" aria-selected="${kind === k}">${label} · ${n}</button>`;
+    const seg = (k, label2, n) => `<button class="seg ${kind === k ? "active" : ""}" data-kind="${k}" role="tab" aria-selected="${kind === k}">${label2} · ${n}</button>`;
     return `
   <div class="screen">
     <header class="page-head">
@@ -16856,10 +16928,10 @@ ${xref}
     return parts + (hidden ? `<button type="button" class="showmore" data-agenda-more>Show ${Math.min(hidden, PAGE2)} more<span class="hint"> · ${hidden} not shown</span></button>` : "");
   }
   function sortHTML() {
-    const label = AGENDA_SORTS.find(([v]) => v === S.agendaSort)?.[1] || "Sort";
+    const label2 = AGENDA_SORTS.find(([v]) => v === S.agendaSort)?.[1] || "Sort";
     return `
     <span class="sortwrap">
-      <button class="sortbtn on" data-agenda-sortbtn aria-haspopup="menu" aria-expanded="${!!UI.sortMenu}">${icon("sort")}${esc(label)}</button>
+      <button class="sortbtn on" data-agenda-sortbtn aria-haspopup="menu" aria-expanded="${!!UI.sortMenu}">${icon("sort")}${esc(label2)}</button>
       ${UI.sortMenu ? `
       <div class="sortmenu" role="menu">
         ${AGENDA_SORTS.map(([v, l]) => `<button role="menuitemradio" aria-checked="${S.agendaSort === v}" data-agenda-sort="${v}" class="${S.agendaSort === v ? "active" : ""}">${l}</button>`).join("")}
@@ -16948,9 +17020,149 @@ ${xref}
     });
   }
 
+  // src/ui/periodsheet.js
+  var MONTHS3 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  var WEEKDAYS3 = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  var first = (iso2) => `${iso2.slice(0, 7)}-01`;
+  var long = (iso2) => (/* @__PURE__ */ new Date(`${iso2}T12:00:00`)).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+  function openPeriodSheet({ view: view3, format, onPick }) {
+    const today = todayISO(), shown2 = spanOf(view3, today);
+    const anchor = shown2.start <= today && today <= shown2.end ? today : shown2.start;
+    let step = "grid", unit = view3.type === "custom" ? "month" : view3.type;
+    let at = first(anchor);
+    let lastYear = Math.max(+today.slice(0, 4), +anchor.slice(0, 4));
+    let a = view3.type === "custom" ? shown2.start : null, b = view3.type === "custom" ? shown2.end : null;
+    const opener = document.activeElement;
+    const { ov, close } = overlay('<div class="sheet period-sheet" role="dialog" aria-modal="true" aria-labelledby="ps-title"></div>', { onClose: () => {
+      if (opener?.isConnected) opener.focus({ preventScroll: true });
+    } });
+    const sheet2 = ov.firstElementChild;
+    const pick2 = (v) => {
+      close();
+      onPick(v);
+    };
+    const cell = (type, day, text2, said2) => {
+      const p = periodOf(type, day), on = view3.type === type && p.start === shown2.start, now2 = p.start <= today && today <= p.end;
+      return `<button type="button" class="ps-cell ${on ? "is-on" : ""} ${now2 ? "is-now" : ""}" data-pick="${p.start}" aria-pressed="${on}" ${now2 ? 'aria-current="date"' : ""} ${said2 ? `aria-label="${esc(said2)}"` : ""} ${p.start > today ? "disabled" : ""}>${esc(text2)}</button>`;
+    };
+    function grid() {
+      if (unit === "year") {
+        return {
+          title: `${lastYear - 11} – ${lastYear}`,
+          prev: "Earlier years",
+          next: "Later years",
+          end: `${lastYear + 1}-01-01`,
+          cells: Array.from({ length: 12 }, (_, i) => lastYear - 11 + i).map((y) => cell("year", `${y}-01-01`, String(y))).join("")
+        };
+      }
+      if (unit === "month") {
+        const y = at.slice(0, 4);
+        return {
+          title: y,
+          prev: "Previous year",
+          next: "Next year",
+          end: `${+y + 1}-01-01`,
+          cells: MONTHS3.map((m, i) => {
+            const d = `${y}-${String(i + 1).padStart(2, "0")}-01`;
+            return cell("month", d, m, periodLabel("month", { start: d }));
+          }).join("")
+        };
+      }
+      const weeks = [], last2 = addDays(addMonths(at, 1), -1);
+      for (let p = periodOf("week", at); p.start <= last2; p = periodOf("week", addDays(p.end, 1))) weeks.push(p);
+      return {
+        title: fmtMonth(+at.slice(0, 4), +at.slice(5, 7) - 1),
+        prev: "Previous month",
+        next: "Next month",
+        end: addMonths(at, 1),
+        cells: weeks.map((p) => cell("week", p.start, periodLabel("week", p, format).replace(/,? \d{4}$/, ""), periodLabel("week", p, format))).join("")
+      };
+    }
+    const head = (title, back) => `
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      ${back ? `<button type="button" class="icon-btn" data-k="back" aria-label="Back">${icon("chevronLeft")}</button>` : ""}
+      <span class="section-title" id="ps-title">${title}</span>
+      <button type="button" class="icon-btn" data-k="close" aria-label="Close">${icon("x")}</button>
+    </div>`;
+    const nav = (title, prev, next2, off) => `
+    <div class="cal-nav">
+      <button type="button" class="cal-btn" data-k="prev" aria-label="${prev}">${icon("chevronLeft", 18)}</button>
+      <span class="cal-title" aria-live="polite">${esc(title)}</span>
+      <button type="button" class="cal-btn" data-k="next" aria-label="${next2}" ${off ? "disabled" : ""}>${icon("chevronRight", 18)}</button>
+    </div>`;
+    function gridHTML() {
+      const g = grid();
+      return `${head("Period")}
+    <div class="segmented ps-units" role="group" aria-label="Period">
+      ${PERIODS.map(([v, l]) => `<button type="button" class="seg ${unit === v ? "active" : ""}" data-k="unit-${v}" data-unit="${v}" aria-pressed="${unit === v}">${l}</button>`).join("")}
+    </div>
+    ${nav(g.title, g.prev, g.next, g.end > today)}
+    <div class="ps-grid is-${unit}">${g.cells}</div>
+    <button type="button" class="ps-custom" data-k="custom"><span>Custom range…</span>${icon("chevronRight", 18)}</button>`;
+    }
+    function calendarHTML() {
+      const lo = a && b && b < a ? b : a, hi = a && b && b < a ? a : b;
+      const days = monthGrid(+at.slice(0, 4), +at.slice(5, 7) - 1).map((c) => {
+        if (!c.inMonth) return '<span aria-hidden="true"></span>';
+        const end = c.iso === lo || c.iso === hi;
+        const cls = ["cal-day", c.iso === today && "today", end && "sel", lo && hi && c.iso > lo && c.iso < hi && "in-range"].filter(Boolean).join(" ");
+        const said2 = long(c.iso) + (c.iso === lo ? ", first day" : c.iso === hi ? ", last day" : "");
+        return `<button type="button" class="${cls}" data-day="${c.iso}" data-k="d${c.iso}" aria-pressed="${end}" aria-label="${said2}" ${c.iso > today ? "disabled" : ""}>${c.day}</button>`;
+      }).join("");
+      const status4 = !a ? "Tap the first day" : !b ? "Now tap the last day" : `${periodLabel("custom", { start: lo, end: hi }, format)} · ${daysText(daysBetween(lo, hi) + 1)}`;
+      return `${head("Custom range", true)}
+    ${nav(fmtMonth(+at.slice(0, 4), +at.slice(5, 7) - 1), "Previous month", "Next month", addMonths(at, 1) > today)}
+    <div class="cal">
+      <div class="cal-grid" aria-hidden="true">${WEEKDAYS3.map((w) => `<span class="cal-wd">${w}</span>`).join("")}</div>
+      <div class="cal-grid">${days}</div>
+    </div>
+    <p class="hint ps-status" role="status">${esc(status4)}</p>
+    <div class="dialog-actions"><button type="button" class="btn btn-primary" data-k="done" ${a ? "" : "disabled"}>Done</button></div>`;
+    }
+    function paint(key) {
+      sheet2.innerHTML = step === "grid" ? gridHTML() : calendarHTML();
+      (sheet2.querySelector(`[data-k="${key}"]:not([disabled])`) || sheet2.querySelector(".is-on, .cal-day.sel") || sheet2.querySelector('[data-k="close"]')).focus({ preventScroll: true });
+    }
+    sheet2.addEventListener("click", (e) => {
+      const t2 = e.target.closest("button");
+      if (!t2 || t2.disabled) return;
+      const k = t2.dataset.k;
+      if (t2.dataset.pick) return pick2(onView(unit, t2.dataset.pick, today));
+      if (t2.dataset.unit) {
+        unit = t2.dataset.unit;
+        return paint(k);
+      }
+      if (t2.dataset.day) {
+        if (!a || b) {
+          a = t2.dataset.day;
+          b = null;
+        } else b = t2.dataset.day;
+        return paint(k);
+      }
+      if (k === "close") return close();
+      if (k === "custom") {
+        step = "custom";
+        if (a) at = first(a);
+        return paint();
+      }
+      if (k === "back") {
+        step = "grid";
+        return paint("custom");
+      }
+      if (k === "done") return pick2({ type: "custom", start: !b || a < b ? a : b, end: !b || a > b ? a : b });
+      const dir = k === "next" ? 1 : -1;
+      if (step === "grid" && unit === "year") lastYear += 12 * dir;
+      else at = addMonths(at, step === "grid" && unit === "month" ? 12 * dir : dir);
+      return paint(k);
+    });
+    paint();
+  }
+
   // src/ui/stats.js
   var TITLE2 = "Statistics";
-  var view2 = { period: "week", boardId: null };
+  var view2 = { type: "week", on: null };
+  var boardId = null;
   function openStats() {
     UI.screen = "stats";
     UI.sortMenu = false;
@@ -16958,41 +17170,49 @@ ${xref}
     rerender();
   }
   var BEFORE = { week: "the week before", month: "the month before", year: "the year before" };
-  var THIS = { week: "this week", month: "this month", year: "this year" };
   var shared2 = () => activeLists().some((l) => l.share);
-  function barHTML() {
-    const name = view2.boardId ? listById(view2.boardId).name : "All boards";
-    const item = (id, label) => `<button role="menuitemradio" aria-checked="${view2.boardId === id}" data-stats-board="${id || ""}" class="${view2.boardId === id ? "active" : ""}">${esc(label)}</button>`;
+  var label = (v) => periodLabel(v.type, spanOf(v), S.dateFormat);
+  var isNow = (span, today = todayISO()) => span.start <= today && today <= span.end;
+  var when2 = (span) => view2.type !== "custom" && isNow(span) ? `this ${view2.type}` : ["month", "year"].includes(view2.type) ? `in ${label(view2)}` : label(view2);
+  function periodHTML() {
+    const back = stepView(view2, -1), on = stepView(view2, 1), now2 = isNow(spanOf(view2));
+    const arrow = (dir, to, name) => `<button type="button" class="st-arrow" data-stats-step="${dir}" ${to ? `aria-label="${name}: ${esc(label(to))}"` : `disabled aria-label="${name}"`}>${icon(dir < 0 ? "chevronLeft" : "chevronRight", 20)}</button>`;
     return `
-      <div class="viewbar st-head">
-        <div class="segmented" role="group" aria-label="Period">
-          ${PERIODS.map(([v, l]) => `<button class="seg ${view2.period === v ? "active" : ""}" data-stats-period="${v}" aria-pressed="${view2.period === v}">${l}</button>`).join("")}
-        </div>
-        <span class="sortwrap">
-          <button class="sortbtn ${view2.boardId ? "on" : ""}" data-stats-boardbtn aria-haspopup="menu" aria-expanded="${!!UI.sortMenu}" aria-label="Boards: ${esc(name)}"><span class="chip-text">${esc(name)}</span>${icon("chevronDown", 14)}</button>
-          ${UI.sortMenu ? `<div class="sortmenu st-menu" role="menu">${item(null, "All boards")}${activeLists().map((l) => item(l.id, l.name)).join("")}</div>` : ""}
-        </span>
-      </div>`;
+      <div class="st-period">
+        ${arrow(-1, back, "Previous")}
+        <button type="button" class="st-pill num" data-stats-pick aria-haspopup="dialog" aria-label="Change the period: ${esc(label(view2))}"><span aria-live="polite">${esc(label(view2))}</span></button>
+        ${arrow(1, on, "Next")}
+      </div>
+      ${now2 ? "" : `<button type="button" class="st-now" data-stats-now>${icon("undo", 14)}${view2.type === "custom" ? "This week" : `This ${view2.type}`}</button>`}`;
   }
-  var rowsHTML = (rows, label) => {
+  function boardHTML() {
+    const name = boardId ? listById(boardId).name : "All boards";
+    const item = (id, text2) => `<button role="menuitemradio" aria-checked="${boardId === id}" data-stats-board="${id || ""}" class="${boardId === id ? "active" : ""}">${esc(text2)}</button>`;
+    return `
+        <span class="sortwrap st-boards">
+          <button class="sortbtn ${boardId ? "on" : ""}" data-stats-boardbtn aria-haspopup="menu" aria-expanded="${!!UI.sortMenu}" aria-label="Boards: ${esc(name)}"><span class="chip-text">${esc(name)}</span>${icon("chevronDown", 14)}</button>
+          ${UI.sortMenu ? `<div class="sortmenu st-menu" role="menu">${item(null, "All boards")}${activeLists().map((l) => item(l.id, l.name)).join("")}</div>` : ""}
+        </span>`;
+  }
+  var rowsHTML = (rows, label2) => {
     const max = Math.max(...rows.map((r) => r.n), 1);
-    return `<ul class="st-rows" aria-label="${label}">${rows.map((r) => `
+    return `<ul class="st-rows" aria-label="${label2}">${rows.map((r) => `
           <li><span class="st-name">${esc(r.name)}</span><span class="st-track" aria-hidden="true">${r.n ? `<span style="width:${100 * r.n / max}%"></span>` : ""}</span><span class="st-n num">${r.n}</span></li>`).join("")}</ul>`;
   };
   function completedHTML(s) {
     const max = Math.max(...s.buckets.map((b) => b.n));
     const top = s.buckets.findIndex((b) => b.n === max);
     const under = [
-      s.previous === null ? "" : `${s.previous} ${BEFORE[view2.period]}`,
+      s.previous === null ? "" : `${s.previous} ${BEFORE[view2.type] || `the ${daysText(daysBetween(s.start, s.end) + 1)} before`}`,
       s.onTime === null ? "" : `${s.onTime}% on time`
     ].filter(Boolean).join(" · ");
     return `
       <section class="card st-card">
         <h2>Completed</h2>
         <p class="st-big num">${s.completed}</p>
-        <p class="st-sub">${under || (s.completed ? THIS[view2.period] : `Nothing finished ${THIS[view2.period]} yet`)}</p>
+        <p class="st-sub">${esc(!s.completed && (!s.since || s.end < s.since) && !isNow(s) ? "Nothing was recorded yet back then" : under || (s.completed ? when2(s) : isNow(s) ? `Nothing finished ${when2(s)} yet` : "Nothing finished"))}</p>
         ${max ? `
-        <div class="st-cols" role="img" aria-label="${s.buckets.map((b) => `${b.said} ${b.n}`).join(", ")}">
+        <div class="st-cols ${s.buckets.length > 14 ? "is-many" : ""}" role="img" aria-label="${s.buckets.map((b) => `${b.said} ${b.n}`).join(", ")}">
           ${s.buckets.map((b, i) => `
           <div class="st-col ${i === top ? "is-top" : ""}">
             <span class="st-plot">${b.n ? `<span class="st-val num">${b.n}</span><span class="st-bar" style="height:${100 * b.n / max}%"></span>` : ""}</span>
@@ -17002,14 +17222,14 @@ ${xref}
       </section>`;
   }
   function boardsHTML2(s) {
-    if (view2.boardId || !s.boards.length) return "";
+    if (boardId || !s.boards.length) return "";
     const rows = s.boards.slice(0, 6).map((x) => ({ name: x.list.name, n: x.n }));
     const rest = s.boards.slice(6).reduce((n, x) => n + x.n, 0);
     if (rest) rows.push({ name: "Other boards", n: rest });
     return `
       <section class="card st-card">
         <h2>By board</h2>
-        <p class="st-sub">Completed ${THIS[view2.period]}</p>
+        <p class="st-sub">Completed ${esc(when2(s))}</p>
         ${rowsHTML(rows, "Completed by board")}
       </section>`;
   }
@@ -17029,45 +17249,46 @@ ${xref}
       </section>`;
   }
   function longestHTML(s) {
-    if (!s.longest.length) return "";
+    if (!s.longest.length || !isNow(s)) return "";
     return `
       <section class="card st-card">
         <h2>In progress the longest</h2>
         <div class="st-long">
           ${s.longest.map(({ task: t2, days }) => `
-          <button type="button" data-stats-open="${t2.id}"><span class="st-what"><span class="st-title">${esc(t2.title)}</span>${view2.boardId ? "" : `<span class="st-where">${esc(listById(t2.listId)?.name || "")}</span>`}</span><span class="st-n num">${daysText(days)}</span></button>`).join("")}
+          <button type="button" data-stats-open="${t2.id}"><span class="st-what"><span class="st-title">${esc(t2.title)}</span>${boardId ? "" : `<span class="st-where">${esc(listById(t2.listId)?.name || "")}</span>`}</span><span class="st-n num">${daysText(days)}</span></button>`).join("")}
         </div>
       </section>`;
   }
   function bodyHTML() {
-    if (view2.boardId && listById(view2.boardId)?.status !== "active") view2.boardId = null;
-    const s = statistics({ tasks: S.tasks, lists: S.lists, me: me(), period: view2.period, boardId: view2.boardId });
+    if (boardId && listById(boardId)?.status !== "active") boardId = null;
+    const s = statistics({ tasks: S.tasks, lists: S.lists, me: me(), span: spanOf(view2), boardId });
     const notes = [
       s.since ? `Counts tasks finished since ${fmtDate(s.since)}. Older ones have no finish date.` : "Counts tasks you finish from now on. Older ones have no finish date.",
       shared2() ? "On shared boards, only the tasks you finish." : ""
     ].filter(Boolean).join(" ");
-    return { bar: barHTML(), body: `
+    return { period: periodHTML(), boards: boardHTML(), body: `
     <div class="st-grid">${completedHTML(s)}${timeHTML2(s)}${boardsHTML2(s)}${longestHTML(s)}</div>
     <p class="hint st-note">${esc(notes)}</p>` };
   }
   function statsHTML() {
-    const { bar: bar2, body } = bodyHTML();
+    const { period, boards: boards3, body } = bodyHTML();
     return `
   <div class="screen">
     <header class="page-head">
-      <div class="page-title-row">${pageTitleHTML(TITLE2)}</div>
-      ${bar2}
+      <div class="page-title-row">${pageTitleHTML(TITLE2)}${boards3}</div>
+      <div class="st-when">${period}</div>
     </header>
     <div class="scroll-area">${body}</div>
   </div>`;
   }
   function statsMainHTML() {
-    const { bar: bar2, body } = bodyHTML();
+    const { period, boards: boards3, body } = bodyHTML();
     return `
     <header class="main-head">
       <h1 class="page-title-text">${TITLE2}</h1>
       <span class="main-head-gap"></span>
-      ${bar2}
+      <div class="st-when">${period}</div>
+      ${boards3}
     </header>
     <div class="st-wide">${body}</div>`;
   }
@@ -17076,11 +17297,18 @@ ${xref}
       bindPageTitle();
       bindScrollShadow();
     }
-    app.querySelectorAll("[data-stats-period]").forEach((b) => b.addEventListener("click", () => {
-      view2.period = b.dataset.statsPeriod;
+    const show4 = (next2, focus) => {
+      if (!next2) return;
+      view2 = next2;
       UI.sortMenu = false;
       rerender();
-    }));
+      const area = app.querySelector(".scroll-area, .main");
+      if (area) area.scrollTop = 0;
+      if (focus) (app.querySelector(`${focus}:not([disabled])`) || app.querySelector("[data-stats-pick]"))?.focus({ preventScroll: true });
+    };
+    app.querySelectorAll("[data-stats-step]").forEach((b) => b.addEventListener("click", () => show4(stepView(view2, Number(b.dataset.statsStep)), `[data-stats-step="${b.dataset.statsStep}"]`)));
+    app.querySelector("[data-stats-now]")?.addEventListener("click", () => show4({ type: view2.type === "custom" ? "week" : view2.type, on: null }, "[data-stats-pick]"));
+    app.querySelector("[data-stats-pick]").addEventListener("click", () => openPeriodSheet({ view: view2, format: S.dateFormat, onPick: (v) => show4(v, "[data-stats-pick]") }));
     app.querySelector("[data-stats-boardbtn]").addEventListener("click", (e) => {
       e.stopPropagation();
       UI.sortMenu = !UI.sortMenu;
@@ -17088,7 +17316,7 @@ ${xref}
     });
     app.querySelectorAll("[data-stats-board]").forEach((b) => b.addEventListener("click", (e) => {
       e.stopPropagation();
-      view2.boardId = b.dataset.statsBoard || null;
+      boardId = b.dataset.statsBoard || null;
       UI.sortMenu = false;
       rerender();
     }));
@@ -17339,8 +17567,8 @@ ${xref}
   }
   var tabOf = (screen) => screen === "list" ? "lists" : screen;
   function mobileNavHTML() {
-    const item = (screen, label, name) => `
-    <button class="nav-item ${tabOf(UI.screen) === screen ? "active" : ""}" data-nav="${screen}" aria-label="${label}"${tabOf(UI.screen) === screen ? ' aria-current="page"' : ""}>
+    const item = (screen, label2, name) => `
+    <button class="nav-item ${tabOf(UI.screen) === screen ? "active" : ""}" data-nav="${screen}" aria-label="${label2}"${tabOf(UI.screen) === screen ? ' aria-current="page"' : ""}>
       <span class="nav-icon">${icon(name, 24)}</span>
       ${screen === "lists" && invitations().length ? '<span class="nav-dot" aria-hidden="true"></span>' : ""}
       <span class="nav-item-indicator"></span>
@@ -17633,7 +17861,7 @@ ${xref}
     const focusAddsub = document.activeElement?.classList?.contains("addsub-input");
     const banner = moveBannerHTML();
     if (waiting()) {
-      document.querySelectorAll(".overlay").forEach((o) => o.remove());
+      dismissOverlays();
       syncInert();
       app.innerHTML = approvalHTML();
       bindApproval();
@@ -17695,7 +17923,7 @@ ${xref}
   var wasLocked = locked();
   onLockChange((on) => {
     if (on) {
-      document.querySelectorAll(".overlay, .menu-popover, .menu-backdrop").forEach((o) => o.remove());
+      dismissOverlays();
       dismissToast({ now: true });
     }
     syncInert();
@@ -17772,6 +18000,7 @@ ${xref}
     e.preventDefault();
     if (!document.querySelector(".overlay")) openVoice({ typing: true });
   });
+  setWho(() => finisherCode(current()?.userId));
   setMediaRemover((keys) => keys.forEach((k) => remove2(k).catch(() => {
   })));
   cleanUpDeleted();

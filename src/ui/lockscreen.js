@@ -69,6 +69,7 @@ export function bindLockSection(root = app) {
     label, checked: lock.setting() === v,
     onClick: async () => {
       if (v === lock.setting()) return;
+      const wasOff = lock.setting() === 'off';
       const r = await lock.change(v);
       if (r === 'unavailable') {
         noticeDialog('Nothing to unlock with yet', onMac()
@@ -78,7 +79,7 @@ export function bindLockSection(root = app) {
           : 'Set a passcode on this iPhone first: Settings › Face ID & Passcode.');
         return;
       }
-      if (r === 'ok' && v === 'off') widgets.showNames(false);   // turned on again, the names are hidden again
+      if (r === 'ok' && (v === 'off' || wasOff)) widgets.showNames(false);   // each time it is turned on, the names start hidden
       if (r === 'ok') { widgets.syncWidgets({ now: true }); toast(v === 'off' ? 'App lock is off' : `App lock: ${label.toLowerCase()}`); rerender(); }
     },
   }))));

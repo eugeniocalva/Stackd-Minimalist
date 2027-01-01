@@ -1,7 +1,7 @@
 /* Checks for the numbers on the Statistics page (src/stats.js, PRD 1.7.0
    part J) — `npm run check`. */
 import assert from 'node:assert/strict';
-import { statistics, completions, periodOf } from '../src/stats.js';
+import { statistics, completions, periodOf, customPeriod, spanOf, stepView, onView, periodLabel } from '../src/stats.js';
 
 const T = '2026-12-31';                      // a Thursday
 const at = (iso, h = 12) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d, h).getTime(); };
@@ -26,6 +26,35 @@ for (const p of ['week', 'month', 'year']) for (const d of [T, '2027-03-28', '20
   const x = periodOf(p, d);
   assert.deepEqual([x.buckets[0].from, x.buckets.at(-1).to], [x.start, x.end], `${p} ${d}: the bars cover the period`);
   x.buckets.slice(1).forEach((b, i) => assert.equal((at(b.from) - at(x.buckets[i].to)) > 0 && b.from > x.buckets[i].to, true));
+}
+
+/* moving through time (decision 200) */
+const W = { type: 'week', on: null }, M = { type: 'month', on: null };
+assert.deepEqual([stepView(W, 1, T), stepView(M, 1, T), stepView({ type: 'year', on: null }, 1, T)], [null, null, null], 'not into the future');
+assert.deepEqual(stepView(W, -1, T), { type: 'week', on: '2026-12-21' });
+assert.deepEqual(stepView({ type: 'week', on: '2026-12-21' }, 1, T), W, 'back at the current week, it is the current week again');
+let m = M; for (let i = 0; i < 14; i++) m = stepView(m, -1, '2027-03-31');
+assert.deepEqual(m, { type: 'month', on: '2026-01-01' }, 'from the 31st, no month is skipped');
+assert.deepEqual(onView('month', '2026-12-05', T), M); assert.deepEqual(onView('year', '2024-06-01', T), { type: 'year', on: '2024-01-01' });
+assert.equal(spanOf(W, '2027-01-04').start, '2027-01-04', 'this week goes on with the calendar');
+const C = (start, end) => ({ type: 'custom', start, end });
+assert.deepEqual(stepView(C('2026-12-01', '2026-12-10'), -1, T), C('2026-11-21', '2026-11-30'), 'a range by its own length');
+assert.deepEqual(stepView(C('2026-10-01', '2026-11-30'), -1, T), C('2026-08-01', '2026-09-30'), 'whole months by whole months');
+assert.deepEqual([stepView(C('2026-10-01', '2026-11-30'), 1, T), stepView(C('2026-12-20', '2026-12-31'), 1, T)], [C('2026-12-01', '2027-01-31'), null]);
+for (const [a, b, n] of [['2026-12-01', '2026-12-31', 31], ['2026-12-31', '2026-12-31', 1], ['2026-10-01', '2026-12-31', 14], ['2026-01-01', '2026-12-31', 12], ['2024-02-10', '2026-12-31', 35], ['2020-06-01', '2026-12-31', 7], ['2026-12-10', '2026-12-01', 10]]) {
+  const x = customPeriod(a, b);
+  assert.deepEqual([x.buckets.length, x.buckets[0].from, x.buckets.at(-1).to], [n, x.start, x.end], `${a} to ${b}`);
+  x.buckets.slice(1).forEach((k, i) => assert.equal(at(k.from) - at(x.buckets[i].to) > 0 && k.from <= k.to, true));
+}
+assert.equal(customPeriod('2026-10-01', '2026-11-30').before, '2026-08-01');
+const L = (t, a, b, f) => periodLabel(t, { start: a, end: b }, f);
+assert.deepEqual([L('week', '2026-12-28', '2027-01-03'), L('week', '2026-12-21', '2026-12-27'), L('week', '2026-12-21', '2026-12-27', 'mdy'), L('month', '2026-11-01'), L('year', '2026-01-01'), L('custom', '2026-11-07', '2026-11-07'), L('custom', '2025-11-07', '2026-02-01')],
+  ['28 Dec – 3 Jan 2027', '21 – 27 Dec 2026', 'Dec 21 – 27, 2026', 'November 2026', '2026', '7 Nov 2026', '7 Nov 2025 – 1 Feb 2026']);
+{
+  const tasks = [done('2026-12-22'), done('2026-12-23'), done('2026-12-16'), done('2026-12-30')];
+  const x = stats(tasks, { span: spanOf({ type: 'week', on: '2026-12-21' }, T) });
+  assert.deepEqual([x.completed, x.previous, x.buckets.map((b) => b.n).join('')], [2, 1, '0110000'], 'a week gone by');
+  assert.equal(stats(tasks, { span: customPeriod('2026-12-16', '2026-12-30') }).completed, 4);
 }
 
 /* nothing yet */
@@ -56,6 +85,10 @@ const fam = [done('2026-12-30', { listId: 'fam', doneBy: 'me' }), done('2026-12-
   card({ listId: 'fam', completions: [{ at: at('2026-12-30'), by: 'me' }, { at: at('2026-12-30'), by: 'you' }] })];
 assert.equal(completions({ tasks: fam, lists, me: 'me' }).length, 2);
 assert.equal(completions({ tasks: fam, lists, me: null }).length, 0, 'signed out, nobody is me');
+/* finished by somebody else on a shared board, then brought onto a board of one's own */
+const brought = [done('2026-12-30', { doneBy: 'you' }), done('2026-12-30', { doneBy: 'me' }), done('2026-12-30'), card({ completions: [{ at: at('2026-12-30'), by: 'you' }, { at: at('2026-12-30') }] })];
+assert.equal(completions({ tasks: brought, lists, me: 'me' }).length, 3, "theirs is not mine");
+assert.equal(completions({ tasks: brought, lists, me: null }).length, 5, 'signed out, they cannot be told apart');
 
 /* on time, by the due day */
 s = stats([done('2026-12-29', { due: '2026-12-29' }), done('2026-12-29', { due: '2026-12-28' }), done('2026-12-29', { due: '2027-02-01' }), done('2026-12-29')]);

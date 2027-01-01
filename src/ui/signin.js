@@ -21,6 +21,8 @@ import { icon } from './icons.js';
 import * as account from '../account.js';
 import * as agesignal from '../agesignal.js';
 import * as sync from '../sync.js';
+import * as lock from '../lock.js';
+import { client } from '../net.js';
 import { TERMS_URL, PRIVACY_URL } from '../legal.js';
 import { rerender } from '../store.js';
 
@@ -274,8 +276,15 @@ export async function askAccept({ again = false } = {}) {
     ov.querySelector('[data-ok]').addEventListener('click', () => close(true));
     ov.querySelector('[data-cancel]').focus();
   });
+  if (!yes && lock.locked()) { acceptAsked = false; return false; }   // the lock closed it, not the person: asked again once it is open
   if (!yes) { toast('Sync waits until you accept them in Settings.', { ms: 6000 }); return false; }
-  try { await account.accept(); } catch (e) { acceptAsked = false; toast(e.message, { ms: 8000 }); return false; }
+  try { await account.accept(); } catch (e) {
+    /* this app is older than the documents: it cannot show or accept the new ones, and asking again would not help */
+    const old = e.code === 'accept_required';
+    acceptAsked = old;
+    toast(old ? (client() === 'web' ? 'Reload this page to accept the new version.' : 'Update the app to accept the new version. Sync waits until then.') : e.message, { ms: 8000 });
+    return false;
+  }
   return true;
 }
 /** A device that already syncs was stopped by new documents: ask, then go on. */
@@ -296,6 +305,7 @@ async function firstSyncFlow() {
   const uid = account.current()?.userId;
   /* review: after a first sync that failed, the next try (a poll, a focus) keeps the answer given, without asking again */
   if (choice === 'ask') choice = answered?.userId === uid ? answered.choice : await openMergeDialog(p.local, p.remote);
+  if (!choice && lock.locked()) return;              // the lock closed the question: it comes back with the next try
   if (!choice) choice = 'merge';                     // closing the dialog keeps everything (the default)
   answered = { userId: uid, choice };
   try { await sync.firstSync(choice); answered = null; } catch (e) {

@@ -5,7 +5,7 @@
 import './src/boot.js'; // first: tells index.html's file:// fallback the modules started
 import {
   S, UI, HOME, AWAY_MS, isDesktop, setRenderer, setAfterCommit, setSaveFailed, rerender, commit, taskById,
-  setMediaRemover, cardPage, meetingById, setRecording, recoverTake,
+  setMediaRemover, setWho, cardPage, meetingById, setRecording, recoverTake,
   forgetPlan,
 } from './src/store.js';
 import { initReminders, syncReminders } from './src/notify.js';
@@ -37,7 +37,7 @@ import { startSync, acceptThenSync } from './src/ui/signin.js';
 import { purgeOld as purgeOldBackup } from './src/backup.js';
 import * as media from './src/media.js';
 import { isRecording, recordingMeetingId } from './src/ui/recorder.js';
-import { toast, dismissToast, noticeDialog, focusKey, refocus, caretOf, putCaret, syncInert } from './src/ui/primitives.js';
+import { toast, dismissToast, dismissOverlays, noticeDialog, focusKey, refocus, caretOf, putCaret, syncInert } from './src/ui/primitives.js';
 import { openPlanRequired, openAllowanceUsed } from './src/ui/paywall.js';
 import { openVoice } from './src/ui/voice.js';
 import { openSheet } from './src/ui/addsheet.js';
@@ -135,7 +135,7 @@ function draw() {
   const banner = moveBannerHTML();   // '' except on the old address
   /* a minor whose parent has not approved the app (docs/prd-age-signals.md §04, 4):
      before onboarding too */
-  if (agesignal.waiting()) { document.querySelectorAll('.overlay').forEach((o) => o.remove()); syncInert(); app.innerHTML = approvalHTML(); bindApproval(); return; }   // 1.7.0 (BUG-55): the page is no longer behind a sheet
+  if (agesignal.waiting()) { dismissOverlays(); syncInert(); app.innerHTML = approvalHTML(); bindApproval(); return; }   // 1.7.0 (BUG-55): the page is no longer behind a sheet
   if (!S.onboarded) { app.innerHTML = banner + onboardingHTML(); bindOnboarding(); bindMoveBanner(); return; }
   /* a locked app shows the lock screen and nothing else (PRD-accounts AC-07.1) */
   if (lock.locked()) { app.innerHTML = lockHTML(); bindLock(); return; }
@@ -189,7 +189,7 @@ purgeOldBackup();
 let wasLocked = lock.locked();
 lock.onLockChange((on) => {
   if (on) {   // open sheets, menus and messages close on lock: they lie above the lock screen
-    document.querySelectorAll('.overlay, .menu-popover, .menu-backdrop').forEach((o) => o.remove());
+    dismissOverlays();
     dismissToast({ now: true });
   }
   syncInert();   // 1.7.0 (BUG-55): and the lock screen is not left inert behind them
@@ -258,8 +258,7 @@ document.addEventListener('keydown', (e) => {
   e.preventDefault();
   if (!document.querySelector('.overlay')) openVoice({ typing: true });
 });
-/* setWho() (store.js) is not called yet: who finished a card on a shared board is
-   written down only once the privacy page says so (PRD 1.7.0 §19.6) */
+setWho(() => sync.finisherCode(account.current()?.userId));
 setMediaRemover((keys) => keys.forEach((k) => media.remove(k).catch(() => {})));
 sync.cleanUpDeleted();   // 1.7.0 (BUG-26): signed in, after the first pull instead (sync.js)
 /* recordings on disk that no meeting references: a crash mid-recording left

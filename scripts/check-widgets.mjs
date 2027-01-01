@@ -49,6 +49,12 @@ t = add({ due: '2026-12-31', recur: 'daily' });
 assert.equal(store.tickedInWidget({ id: t.id, at, due: '2026-12-30' }), false, 'a round already finished elsewhere');
 assert.equal(store.tickedInWidget({ id: t.id, at, due: '2026-12-31' }), true);
 assert.deepEqual([t.done, t.completions.at(-1).at, t.due > '2026-12-31'], [false, at, true], 'a repeating task goes on to its next day');
+/* ticked on its day, the app opened days later: the next round is the day after the tick, not the day after today */
+{
+  const day = (n) => { const d = new Date(Date.now() + n * 86400000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  t = add({ due: day(-3), recur: 'daily' }); assert.ok(store.tickedInWidget({ id: t.id, at: Date.now() - 3 * 86400000, due: day(-3) })); assert.equal(t.due, day(-2));
+  t = add({ due: day(-3), recur: 'daily' }); store.toggleDone(t.id); assert.equal(t.due, day(1), 'ticked in the app today: as before');
+}
 t = add(); t.status = 'deleted'; assert.equal(store.tickedInWidget({ id: t.id, at }), false, 'a deleted task stays deleted');
 
 /* ── the bridge: the new snapshot is written before the ticks go ─────── */

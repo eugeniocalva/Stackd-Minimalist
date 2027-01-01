@@ -1216,3 +1216,29 @@ not have been good enough either: the entry above was incomplete.
   PC with roaming credentials it can follow the user's own Windows account.
 - **After this review:** `VERSION` set to `stackd-v1.7.0` (it was `1.5.0`;
   1.6.0 was never released on its own), for iPhone build 34 and Windows build 4.
+
+## Security review: 2027-01-01, what came after 2026-12-30 (part J, J5)
+
+- **Reviewed:** `95c6553` to `f1900bd` and the uncommitted work of 2027-01-01:
+  the Mac app, the website's settings, accepting changed documents, the dates on
+  cards, Statistics, the iPhone widgets, the workflows that sign and upload, and
+  the privacy page of 2027-01-01 against the code.
+- **How:** `/security-review`, by one separate reviewer, reading the code. No
+  live service was called and no secrets file was opened. Not reviewed: the
+  Store packaging script, written meanwhile; it runs by hand on trusted input.
+- **Result: no finding of high or medium severity.** One was avoided before the
+  review: writing the account's id on shared cards, as planned, would have given
+  it to everybody on the board, and a plan is tied to it. A one-way code is
+  written instead (decision 202).
+- **Known and left:** somebody on a shared board can copy your code onto other
+  cards and so raise your own count in Statistics. It gives them nothing.
+- **Bugs found on the way, all fixed:**
+
+| What went wrong | Now | Covered by |
+|---|---|---|
+| A daily task ticked in a widget, the app opened the next day: that day's round was skipped | the next round is counted from the day of the tick | `check-widgets` |
+| The app locked while "The Terms and the Privacy Policy changed" was open: the first sync waited for an answer for ever | the lock closes the question properly and it is asked again after unlocking; the Merge question too | a real browser with a stand-in for Face ID; not a check |
+| A card somebody else finished on a shared board counted as yours once it was on your own board; the earlier rounds of a repeating card stopped counting when it moved onto a shared one | theirs does not count, yours go on counting | `check-stats`, `check-store` |
+| "Show task names in widgets" could still be on from an earlier lock | it starts off each time the lock is turned on, and "Remove from this device" clears it | by reading |
+| An app older than the documents asked to accept them again and again, and could not | it asks once and says to update the app, or to reload the page. Builds up to 37 still do it, so the new builds go out before the server | by reading |
+| The privacy page did not mention the Mac app | it does | by reading |

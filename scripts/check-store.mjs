@@ -951,6 +951,8 @@ assert.equal(S.meetings.length, 0);
   assert.deepEqual(t.completions, [{ at: clock, by: 'user_a' }]);
   t = add(); store.toggleDone(t.id); assert.equal(t.doneBy, null);
   store.moveTask(t.id, shared, 'done'); assert.equal(t.doneBy, 'user_a', 'finished by me, then moved onto a shared board');
+  t = add(); t.recur = 'daily'; t.due = '2026-12-01'; t.completions = [{ at: 5 }, { at: 6, by: 'user_b' }];
+  store.moveTask(t.id, shared, t.lane); assert.deepEqual(t.completions, [{ at: 5, by: 'user_a' }, { at: 6, by: 'user_b' }], 'and the earlier rounds of a repeating card');
   store.setWho(() => null);
   Date.now = realNow;
 }

@@ -14,7 +14,7 @@ export const DELETION_URL = `${APP_ORIGIN}/account-deletion.html`;
    versions it accepted (AC-02.8); scripts/check-origins.mjs fails when a
    page's date and its constant drift apart. */
 export const TERMS_VERSION = '2026-12-30';     // 1.7.0 §17 H1: who runs the studio, how the age is checked
-export const PRIVACY_VERSION = '2026-12-30';   // 1.7.0 §17 H1: who runs the studio, both AI companies by name, what is deleted when
+export const PRIVACY_VERSION = '2027-01-01';   // 1.7.0 §19 J5: when a task was worked on, who finished it on a shared board, the iPhone's widgets
 
 /** The app's name where the phone shows it: "Minimalist" under the icon and
     in the iPhone's Settings and Screen Time (PRD 1.7.0, decision 96);

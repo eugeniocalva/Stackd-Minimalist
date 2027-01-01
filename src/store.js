@@ -5,7 +5,7 @@
 
 import { uid } from './util.js';
 import {
-  daysFrom, nextOccurrence, addDays, daysBetween, reminderInstant, isOverdue,
+  toISO, daysFrom, nextOccurrence, addDays, daysBetween, reminderInstant, isOverdue,
   defaultDateFormat, isDateFormat, setDefaultDateFormat, fmtDate, fmtClock, anchorDayOf } from './dates.js';
 import { reminderKey } from './reminders.js';
 import { sanitize, toText, isEmpty } from './richtext.js';
@@ -614,7 +614,7 @@ const leaveDetail = (id) => { if (UI.detailId === id) { UI.detailId = null; UI.s
    completions: [{ at, by? }], a repeating card's own, newest last. */
 const MAX_COMPLETIONS = 400;                 // a daily card's last year and a bit
 let whoAmI = () => null;
-/** app.js: the signed-in account's id, or null. */
+/** app.js: the signed-in person's code (sync.js, finisherCode), or null. */
 export function setWho(fn) { whoAmI = fn; }
 export const me = () => whoAmI();
 const byOn = (listId) => (listById(listId)?.share ? whoAmI() : null);
@@ -668,9 +668,8 @@ export function tickedInWidget({ id, at, due = null }) {
   const now = Date.now(), when = Number.isFinite(at) && at > 0 ? Math.min(at, now) : now;
   const repeats = t.recur !== 'none' && !!t.due;
   if (repeats && due && due !== t.due) return false;
-  toggleDone(id);
-  if (repeats) { t.lastCompletedAt = when; t.completions.at(-1).at = when; }
-  else t.doneAt = Math.max(when, t.startedAt || 0);
+  if (repeats) rollForward(id, { at: when });
+  else { toggleDone(id); t.doneAt = Math.max(when, t.startedAt || 0); }
   return true;
 }
 
@@ -1443,8 +1442,10 @@ export const clearSchedule = (id) => setSchedule(id, {});
 
 /** Completing a recurring task: advance due (and start by the same number
     of days), reset subtasks, count the completion. Lane and done state are
-    untouched. Returns what Undo needs, or null when not applicable. */
-export function rollForward(id) {
+    untouched. at: when it was finished, for a circle tapped in a widget some
+    days before the app opens: the round after that day is next, not skipped.
+    Returns what Undo needs, or null when not applicable. */
+export function rollForward(id, { at = Date.now() } = {}) {
   const t = taskById(id);
   if (!t || t.status !== 'active' || t.recur === 'none' || !t.due) return null;
   const prev = {
@@ -1455,13 +1456,13 @@ export function rollForward(id) {
   /* 1.7.0 (BUG-41): a series from before 1.7.0 (an old backup, an older
      device) has no recurDay: its due date is the day it was set for, kept */
   t.recurDay = t.recurDay ?? anchorDayOf(t.due, t.recur);
-  const nextDue = nextOccurrence(t.due, t.recur, undefined, t.recurDay);
+  const nextDue = nextOccurrence(t.due, t.recur, toISO(new Date(at)), t.recurDay);
   if (t.start) t.start = addDays(t.start, daysBetween(t.due, nextDue));
   t.due = nextDue;
   armReminder(t);
   t.subtasks.forEach((s) => { s.done = false; });
   t.completedCount += 1;
-  t.lastCompletedAt = Date.now();
+  t.lastCompletedAt = at;
   const by = byOn(t.listId);
   t.completions = [...(t.completions || []), { at: t.lastCompletedAt, ...(by ? { by } : {}) }].slice(-MAX_COMPLETIONS);
   t.startedAt = null;                                  // the next round has not begun
@@ -1490,7 +1491,11 @@ export function moveTask(id, listId, lane) {
   if (lane === DONE_LANE && t.listId === listId) rememberOrigin(t); else doneOrigin.delete(t.id);
   t.listId = listId; t.lane = lane; t.order = nextOrder();
   t.done = lane === 'done';
-  if (wasDone && t.done && t.doneAt && !t.doneBy && !listById(was.listId)?.share) t.doneBy = byOn(listId);   // finished by me, now on a shared board
+  const by = listById(was.listId)?.share ? null : byOn(listId);
+  if (by) {                                                // what I finished on my own board, now on a shared one
+    if (wasDone && t.done && t.doneAt && !t.doneBy) t.doneBy = by;
+    if (t.completions?.length) t.completions = t.completions.map((c) => (c.by ? c : { ...c, by }));
+  }
   stampWork(t, was);
   if (wasDone && !t.done) armReminder(t);
   S.currentList = listId;

@@ -21,7 +21,7 @@
 <body>
 <main>
   <h1>Privacy Policy</h1>
-  <p class="meta">Stack'd Minimalist · effective 2026-12-30 · applies from version 1.7.0</p>
+  <p class="meta">Stack'd Minimalist · effective 2027-01-01 · applies from version 1.7.0</p>
 
   <p>Stack'd is a to-do, notes and meetings app. It works without an
   account: then everything you put in it stays on your device and none of it
@@ -46,20 +46,33 @@
   the phone has and how much of its allowance is left. The id is not made
   from anything about you.</p>
 
-  <h2>The Windows app</h2>
-  <p>It keeps the same things in the same way, on the PC and in your
-  Windows user only; if you sign in, the key that keeps you signed in is in
-  Windows Credential Manager. Exports go where you choose to save them.
-  Uninstalling keeps the app's data for a later install, unless you tick
-  "Delete the application data". The app shows its pages with Microsoft
-  Edge WebView2, a part of Windows that Microsoft provides under its own
-  privacy statement.</p>
+  <h2>The iPhone's widgets</h2>
+  <p>So that the widgets can show your tasks, the app keeps a small copy on
+  the phone that only the app and its widgets can read: the names of your
+  boards, your open tasks with their dates, and how many tasks you finished
+  each day. The widgets send nothing anywhere. Widgets can be seen without
+  opening the app, the ones on the Lock Screen even while the phone is
+  locked. While the app lock is on, they leave out the names of your tasks,
+  unless you choose to show them; numbers and the name of a board you picked
+  stay.</p>
+
+  <h2>The Windows app and the Mac app</h2>
+  <p>They keep the same things in the same way, on the computer and in
+  your own user account there. If you sign in, the key that keeps you signed
+  in is in Windows Credential Manager or in the Mac's Keychain. Exports go
+  where you choose to save them.</p>
+  <p>On Windows, uninstalling keeps the app's data for a later install,
+  unless you tick "Delete the application data". On a Mac, macOS may also
+  keep it after you delete the app. If you have an account, signing out with
+  "Remove from this device" deletes it first. The Windows app shows its pages with Microsoft Edge
+  WebView2, a part of Windows that Microsoft provides under its own privacy
+  statement.</p>
 
   <h2>With an account</h2>
   <table>
     <tr><th>What we store</th><th>Why</th><th>For how long</th></tr>
     <tr><td>Your email address</td><td>to identify your account and send the account emails listed below</td><td>until you delete the account</td></tr>
-    <tr><td>Your boards, lanes, tasks, notes and meetings, with their transcripts, speaker names, minutes and actions, your priority levels, labels and date format</td><td>to keep your devices the same (sync)</td><td>until you delete them or the account; an item deleted for good leaves a marker for 90 days so your other devices learn of it, then nothing</td></tr>
+    <tr><td>Your boards, lanes, tasks (with when work on them began and ended), notes and meetings, with their transcripts, speaker names, minutes and actions, your priority levels, labels and date format</td><td>to keep your devices the same (sync)</td><td>until you delete them or the account; an item deleted for good leaves a marker for 90 days so your other devices learn of it, then nothing</td></tr>
     <tr><td>Your devices: kind (for example "iPhone"), when each signed in and was last used</td><td>to show you where you are signed in and let you sign a device out</td><td>a device unused for 90 days is signed out and removed</td></tr>
     <tr><td>That you confirmed you are 18 or over, and when (never your birth year); which version of these documents you accepted, and when</td><td>to show that registration followed the rules</td><td>until you delete the account</td></tr>
     <tr><td>The random id of each device you signed in on</td><td>so a plan bought before you signed in stays yours</td><td>until you delete the account</td></tr>
@@ -70,10 +83,12 @@
   that made them. Your data is encrypted while it travels between your
   device and our server.</p>
   <p>The app lock, if you turn it on, asks your iPhone (Face ID, Touch ID
-  or its passcode) or Windows Hello to confirm it is you. Your face, your
-  finger and those codes stay with iOS or Windows; the app only learns yes
-  or no, and our server learns nothing. The lock covers the screen; it does
+  or its passcode), Windows Hello or your Mac (Touch ID or its password) to
+  confirm it is you. Your face, your finger and those codes stay with iOS,
+  Windows or macOS; the app only learns yes or no, and our server learns nothing. The lock covers the screen; it does
   not encrypt your data on the device.</p>
+  <p>Statistics are worked out on your device, from your tasks. They are not
+  sent to us.</p>
   <p>We use this data only to provide the account and sync. The legal basis
   is the contract with you (the account you asked for) and, for the limits
   against abuse, our legitimate interest in keeping the service working. Account emails are
@@ -84,7 +99,12 @@
   <p>When you share a board, the people you invite see and change its cards
   and lanes, and see your email address. When you are on someone else's
   board, its owner and the other people on it see your email address and
-  what you add. An invitation keeps the invited email address until it is
+  what you add. With each card they also receive when work on it began and
+  ended and, once it is finished, a code that stands for the person who
+  finished it. Your app uses the code to count only your own finished tasks
+  in Statistics, and shows no one else's. It is made from your account in a
+  way that cannot be turned back into it, and it stays on the card for as
+  long as the card exists. An invitation keeps the invited email address until it is
   accepted, declined, withdrawn, or 30 days have passed. The board and its
   cards are stored on our server until its owner deletes it; when the
   owner deletes their account, the boards they shared are deleted too.</p>
