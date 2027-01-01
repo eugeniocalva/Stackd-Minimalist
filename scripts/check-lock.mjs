@@ -216,7 +216,7 @@ assert.deepEqual([account.signedIn(), later.locked()], [true, false]);
 assert.deepEqual(JSON.parse(mem.get(account.ACCOUNT_KEY)), { userId: 'u'.repeat(24), email: 'x@example.com', sessionId: 's' });
 assert.deepEqual([[...vault.keys()], mem.has('stackd-lockout')], [['stackd-session'], false]);
 /* and no screen or text speaks of one any more */
-for (const f of ['src/ui/signin.js', 'src/ui/account.js', 'src/ui/lockscreen.js', 'src/account.js', 'privacy.html', 'terms.html', 'account-deletion.html']) {
+for (const f of ['src/ui/signin.js', 'src/ui/account.js', 'src/ui/lockscreen.js', 'src/account.js', 'privacy.html', 'terms.html', 'account-deletion.html', 'support.html']) {
   const said = readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/A face, a fingerprint or a PIN for Windows/i, '');
   assert.ok(!/\bPIN\b/.test(said), `${f} still speaks of a PIN`);
 }

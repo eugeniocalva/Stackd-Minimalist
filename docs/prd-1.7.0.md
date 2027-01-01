@@ -1798,6 +1798,7 @@ Asked by the owner on 2026-12-31; researched, drawn and decided the same day.
 | 203 | The name on the privacy page and in the terms (the owner, 2027-01-01; replaces decisions 169 and 177) | **Stack'd Development Studio, Ermesinde, Portugal**: no person's name on either page. The terms take the date 2027-01-01 too, so both are accepted once |
 | 204 | The store listings (L-1 to L-6, answered 2027-01-01; H-6 and H-7 in part) | Subtitle "Tasks, boards and notes"; Productivity in all three stores; the first screenshot is All open tasks; publisher "Stack'd Development Studio"; the listing says transcription understands English, other languages in an update; the stores' own forms give the age rating |
 | 205 | When the studio website goes live, and the old github.io address (the owner, 2027-01-01; replaces decision 172's day) | **Just after the app is out in all three stores:** App Store, Microsoft Store and Mac App Store. github.io stays as it is until then |
+| 206 | A support page for Minimalist (the owner, 2027-01-01) | Its own, at minimalist.stackdplatform.com/support.html, because the stores ask for one before the studio website goes live |
 
 ### 19.3 How it is built
 

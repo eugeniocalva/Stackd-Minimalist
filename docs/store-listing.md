@@ -77,8 +77,8 @@ Privacy: https://minimalist.stackdplatform.com/privacy.html
 
 **Addresses:** privacy policy https://minimalist.stackdplatform.com/privacy.html ·
 marketing https://stackdplatform.com/minimalist (only once the studio website is
-live) · support: a page with a contact is required, and today `/support` is
-Finance's, so the Minimalist page has to carry one.
+live) · support https://minimalist.stackdplatform.com/support.html (online since
+2027-01-01; add how to cancel a plan when the plans go on sale).
 
 **Subscriptions (H4),** one group, "Stack'd Minimalist plans", in this order of
 level: Max €29.99, Pro €19.99, Plus €9.99, each a month. Display names "Max",

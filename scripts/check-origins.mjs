@@ -62,7 +62,7 @@ const allowed = (url) => OWN.some((o) => under(url, o)) || PAGES.some((p) => und
   || NAMESPACES.includes(url) || LOCAL.test(url);
 
 const SHELL_FILES = present([
-  'index.html', 'privacy.html', 'terms.html', 'account-deletion.html', 'manifest.webmanifest',
+  'index.html', 'privacy.html', 'terms.html', 'account-deletion.html', 'support.html', 'manifest.webmanifest',
   'app.js', 'sw.js', '_headers', ...walk('src'), ...walk('styles'),
 ]);
 /* a scheme and a host, or a protocol-relative reference right after a quote, "(" or "=" */
@@ -100,7 +100,7 @@ for (const [page, version] of [['terms.html', TERMS_VERSION], ['privacy.html', P
 {
   const version = (read('sw.js').match(/const VERSION = 'stackd-v(\d+)\.(\d+)/) || []).slice(1).map(Number);
   const releasing = version.length === 2 && (version[0] > 1 || version[1] >= 6);
-  for (const page of present(['privacy.html', 'terms.html', 'account-deletion.html'])) {
+  for (const page of present(['privacy.html', 'terms.html', 'account-deletion.html', 'support.html'])) {
     const n = (read(page).match(/\[OWNER:/g) || []).length;
     if (n && releasing) problems.push(`${page}: ${n} [OWNER: …] placeholder(s) left; fill them before the release`);
     else if (n) console.log(`check-origins: ${page} has ${n} [OWNER: …] placeholder(s) to fill before 1.6.0`);
@@ -123,7 +123,7 @@ for (const h of ['Referrer-Policy: no-referrer', 'X-Content-Type-Options: nosnif
 }
 
 /* script-src 'self' only holds while the pages carry no inline script */
-for (const page of present(['index.html', 'privacy.html', 'terms.html', 'account-deletion.html'])) {
+for (const page of present(['index.html', 'privacy.html', 'terms.html', 'account-deletion.html', 'support.html'])) {
   const html = read(page);
   if (/<script\b(?![^>]*\bsrc\s*=)/i.test(html)) problems.push(`${page}: inline <script> (the Content-Security-Policy would block it)`);
   if (/<[^>]+\son[a-z]+\s*=/i.test(html)) problems.push(`${page}: inline event handler (the Content-Security-Policy would block it)`);

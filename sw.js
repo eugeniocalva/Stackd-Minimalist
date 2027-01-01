@@ -8,7 +8,7 @@ const SHELL = [
   /* 1.7.0 (BUG-86): the legal pages open offline too (the app links to them) */
   'privacy.html',
   'terms.html',
-  'account-deletion.html',
+  'account-deletion.html', 'support.html',
   'app.js',
   'src/boot.js',
   'src/pretheme.js',

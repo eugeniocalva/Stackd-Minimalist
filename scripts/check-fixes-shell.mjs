@@ -287,7 +287,7 @@ check('BUG-57 the Privacy Policy covers voice adding and the store age check', (
   assert.equal((html.match(/effective (\d{4}-\d{2}-\d{2})/) || [])[1], legal.PRIVACY_VERSION);
 });
 check('BUG-57 the legal pages\' links have 4.5:1 in both themes', () => {
-  for (const page of ['privacy.html', 'terms.html', 'account-deletion.html']) {
+  for (const page of ['privacy.html', 'terms.html', 'account-deletion.html', 'support.html']) {
     const html = read(page);
     const light = Object.fromEntries([...html.match(/:root \{([^}]*)\}/)[1].matchAll(/--([a-z]+): (#[0-9a-f]{6})/g)].map((m) => [m[1], m[2]]));
     const darkBlock = html.match(/prefers-color-scheme: dark\) \{ :root \{([^}]*)\}/)[1];
@@ -352,9 +352,9 @@ check('BUG-85 an empty cell in the wide table has 4.5:1 and a name', () => withT
 
 /* ── BUG-86: the legal pages open offline ── */
 
-check('BUG-86 the service worker precaches the three legal pages', () => {
+check('BUG-86 the service worker precaches the public pages', () => {
   const shellList = [...read('sw.js').match(/const SHELL = \[([\s\S]*?)\];/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
-  for (const page of ['privacy.html', 'terms.html', 'account-deletion.html']) assert.ok(shellList.includes(page), `${page} is in SHELL`);
+  for (const page of ['privacy.html', 'terms.html', 'account-deletion.html', 'support.html']) assert.ok(shellList.includes(page), `${page} is in SHELL`);
 });
 
 if (failed.length) {
