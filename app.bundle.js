@@ -3590,7 +3590,7 @@
   var TERMS_URL = `${APP_ORIGIN}/terms.html`;
   var PRIVACY_URL = `${APP_ORIGIN}/privacy.html`;
   var DELETION_URL = `${APP_ORIGIN}/account-deletion.html`;
-  var TERMS_VERSION = "2026-12-30";
+  var TERMS_VERSION = "2027-01-01";
   var PRIVACY_VERSION = "2027-01-01";
   var appName = () => globalThis.Capacitor?.isNativePlatform?.() ? "Minimalist" : globalThis.__TAURI__?.core ? "Stack'd Minimalist" : "Stack'd";
   function isLegacyOrigin(host = globalThis.location?.hostname || "") {

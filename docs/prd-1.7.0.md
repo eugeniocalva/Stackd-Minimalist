@@ -1567,7 +1567,7 @@ in stackd-site. Pushing stackd-site's `main` is what publishes it.
 | H-2 | ~~The review account's email address~~ Decision 170 | H1 |
 | H-3 | ~~Transcripts through AssemblyAI's EU address~~ Decision 168 | H4 |
 | H-4 | Transcription understands English only today: add other languages before selling it, or say so in the listing | H4 |
-| H-5 | How long the old github.io address stays | H2 |
+| H-5 | How long the old github.io address stays: **answered, decision 205** | H2 |
 | H-6 | The publisher name in the Microsoft Store | H3 |
 | H-7 | Listing text, category, and the screenshots, shown as mock-ups first. Text drafted in [store-listing.md](store-listing.md), questions L-1 to L-6 | H3, H5 |
 
@@ -1795,6 +1795,9 @@ Asked by the owner on 2026-12-31; researched, drawn and decided the same day.
 | 200 | Moving through the dates in Statistics | As Stack'd Finance's Analytics: ‹ the period › under the title; an arrow goes one period back or on, a tap on the name opens Week, Month or Year and "Custom range…", and "This week" brings you back. Not into the future, where nothing can be finished yet. "In progress the longest" shows only for a period with today in it, because it is about today (asked 2027-01-01) |
 | 201 | Adding by voice from the Home Screen | Its own widget, "Add by voice", for the Home Screen and the Lock Screen; the choice inside the Add widget (198) stays (asked 2027-01-01) |
 | 202 | How a shared card says who finished it | A one-way code made from the account, never the account's id: the others on the board receive it, and a plan is tied to the id (found in J5, 2027-01-01) |
+| 203 | The name on the privacy page and in the terms (the owner, 2027-01-01; replaces decisions 169 and 177) | **Stack'd Development Studio, Ermesinde, Portugal**: no person's name on either page. The terms take the date 2027-01-01 too, so both are accepted once |
+| 204 | The store listings (L-1 to L-6, answered 2027-01-01; H-6 and H-7 in part) | Subtitle "Tasks, boards and notes"; Productivity in all three stores; the first screenshot is All open tasks; publisher "Stack'd Development Studio"; the listing says transcription understands English, other languages in an update; the stores' own forms give the age rating |
+| 205 | When the studio website goes live, and the old github.io address (the owner, 2027-01-01; replaces decision 172's day) | **Just after the app is out in all three stores:** App Store, Microsoft Store and Mac App Store. github.io stays as it is until then |
 
 ### 19.3 How it is built
 

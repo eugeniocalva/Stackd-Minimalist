@@ -1,28 +1,28 @@
 # Store listings (draft, 2027-01-01)
 
 For H3 (Microsoft Store), H5 (App Store) and I5 (Mac App Store) in
-[prd-1.7.0.md](prd-1.7.0.md). **Nothing here is agreed or entered anywhere
-yet.** It is built from the website's Minimalist page, which the owner agreed.
+[prd-1.7.0.md](prd-1.7.0.md). **The choices in section 1 are agreed;
+nothing is entered in a store yet.** It is built from the website's Minimalist page, which the owner agreed.
 Every claim is something 1.7.0 does. A line marked **plans** needs the plans to
 be on sale (H4); without H4 it must go. Character limits are in brackets;
 check them again in the store's own form.
 
-## 1. To decide
+## 1. Decided (2027-01-01, decision 204)
 
-| # | Question | Claude's suggestion |
+| # | Question | Answer |
 |---|---|---|
-| L-1 | The subtitle under the name on the App Store (30) | **A** "Tasks, boards and notes" · **B** "To-do boards, notes, meetings" · **C** "Everything to do, in one place". A: the plainest, and the words people search |
+| L-1 | The subtitle under the name on the App Store (30) | "Tasks, boards and notes" |
 | L-2 | Category | Productivity in all three stores |
 | L-3 | The first screenshot | All open tasks: the page the app opens on |
 | L-4 | Publisher name in the Microsoft Store (H-6) | "Stack'd Development Studio", as on the website |
-| L-5 | Transcription understands English only (H-4) | Say so in the listing, as below; other languages in an update |
-| L-6 | Age rating: accounts are for 18 and over, the app without one is for everybody | Answer Apple's and Microsoft's questions as they are, and let the form give the rating; do not raise it by hand |
+| L-5 | Transcription understands English only (H-4) | The listing says so, as below; other languages in an update |
+| L-6 | Age rating: accounts are for 18 and over, the app without one is for everybody | Apple's and Microsoft's questions are answered as they are, and the form gives the rating; it is not raised by hand |
 
 ## 2. App Store, iPhone (and later the Mac)
 
 **Name (30):** Stack'd Minimalist
 
-**Subtitle (30):** see L-1
+**Subtitle (30):** Tasks, boards and notes
 
 **Promotional text (170):** Everything you have to do, in one quiet place. Boards, tasks, notes and meetings, with widgets and voice. Works offline and without an account.
 
