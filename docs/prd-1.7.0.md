@@ -1777,6 +1777,10 @@ Asked by the owner on 2026-12-31; researched, drawn and decided the same day.
 | 193 | Counting | Reopened: out of the count, the first start is kept. Back to the first column: the start is cleared. A repeating task: one per completion, no time. On time: by the due day, only cards with a due date |
 | 194 | Page details | Weeks start on Monday; all boards or one; the page says since when it counts, as older cards have no finish date |
 | 195 | Version, and how fresh widgets are | All in 1.7.0. A tick in a widget is saved at once and synced when the app next opens; changes from other devices show after the app was opened |
+| 196 | How the widgets look | As drawn on 2026-12-31, in the iPhone's own font, light and dark |
+| 197 | A task ticked in a widget | Stays crossed out for about 6 seconds, a second tap takes the tick back; then it goes and the next one moves up |
+| 198 | The Add widget | One button; New task or Add by voice is chosen in Edit Widget, New task to start with |
+| 199 | Which iPhones have widgets | iOS 17 and newer; none on older ones, where the app itself still runs |
 
 ### 19.3 How it is built
 
@@ -1847,14 +1851,15 @@ only from five tasks with a start. The longest in progress takes every board in
 Boards, shared ones too. Until `doneBy` is switched on (J5), finished tasks on
 shared boards are not counted.
 
-**J4, the widgets, is being drawn (2026-12-31).** The widgets are in
+**J4, the widgets: the design is agreed (2026-12-31, decisions 196 to 199).** The whole app compiles with them on GitHub's Mac. The widgets are in
 `widgets/ios` (SwiftUI), the app's side in `src/widgets.js` and
 `plugins/widgets`, checked by `check-widgets`. `scripts/ios/add-widgets.rb` adds
 them to the iPhone project. "iOS to TestFlight" has a "widget pictures" option:
 it draws them with their own code in the iPhone simulator and compiles the app
-with them, without signing. Not in a TestFlight build yet: the App Group, the
-widget's App ID and the signing come after the owner has chosen the design.
-One change from the plan: the widgets need iOS 17; on iOS 16 there are none.
+with them, without signing. Not in a TestFlight build yet: the signing
+comes next: the owner made the App Group
+`group.com.eugeniocalva.stackd` and the App ID `com.eugeniocalva.stackd.widgets`
+and turned the group on for both App IDs (2027-01-01); then a dry run, then TestFlight.
 
 ### 19.7 Sources (read 2026-12-31)
 
